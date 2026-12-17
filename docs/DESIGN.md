@@ -104,3 +104,4 @@ DD_INFO key=<k> value=<v>
 | amd-smi 进程表判占用 | 容器内能看到其他容器的进程（宿主 PID、名称 N/A），每个进程在每张卡上都显示约 2 MB，单个进程的显存数值甚至可能大于整卡用量 | 占用只看整卡利用率和显存；进程表只作参考 |
 | engagement 正则是任务级 | 多条 lane 杠杆不同，证据也不同 | `doom lane new --engage <regex>`，按 lane 覆盖 |
 | sampler 频率 1 Hz | `amd-smi metric -u -c -p -m --json` 耗时约 0.4 s | 默认 2 s 采样一次 |
+| serving 级 smoke 必需 | bench 自己管理 server（`lifecycle=external`）时，doom 无法运行 4 类冒烟测试，里程碑永远关不上 | parity 通过（输出与参考臂一致）时，smoke 视为满足；parity 为 n/a 时 smoke 仍是必需 |

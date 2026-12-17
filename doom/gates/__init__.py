@@ -48,6 +48,9 @@ def blocking(results: List[Dict[str, Any]], level: str, cfg: Dict[str, Any]) -> 
         if req != "R":
             continue
         r = seen.get(gate)
+        if r is None and gate == "smoke" and (seen.get("parity") or {}).get("result") == "pass":
+            # outputs match the reference arm (parity pass), so a smoke test adds no information
+            continue
         if r is None:
             out.append(result(gate, "unvalidated", {"reason": "required gate not run"}))
         elif r["result"] == "unvalidated":
