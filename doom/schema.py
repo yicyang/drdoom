@@ -35,6 +35,7 @@ DEFAULTS: Dict[str, Any] = {
         "bench": "",
         "bench_quick": "",
         "parity": "",
+        "accuracy": "",
         "canary": "",
     },
     "env": {},
@@ -103,7 +104,8 @@ DEFAULTS: Dict[str, Any] = {
 # Changing any of these after freeze invalidates the baseline (re-freeze required).
 CONTRACT_KEYS = (
     "kind", "repos", "metric.name", "metric.direction", "metric.aggregate", "metric.weights",
-    "metric.level", "metric.rank_agg", "commands", "env", "gpu.count", "workload", "serving.launch",
+    "metric.level", "metric.rank_agg", "commands.bench", "commands.bench_quick", "commands.canary",
+    "commands.setup", "env", "gpu.count", "workload", "serving.launch",
 )
 # Changing these is recorded as a goalpost move but does not invalidate measurements.
 GOALPOST_KEYS = ("goal", "metric.target", "metric.min_improve", "budget", "gates", "title")

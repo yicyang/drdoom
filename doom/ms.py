@@ -543,6 +543,18 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
                                              cfg["budget"]["timeout_s"], lane=lane, tag="parity")
                 pr = _with_lease(task, run_par, exclusive=False)
             gates_res.append(g_parity.evaluate(pr, pcmd, "step" if level == "serving" else level))
+        acmd = cfg["commands"].get("accuracy")
+        if acmd:
+            # task-provided accuracy smoke (e.g. external-lifecycle benches): 0 pass, 1 fail, else unvalidated
+            def run_acc(ls):
+                env = cmd_adapter.arm_env(task, arms["C"], 13, ls.env() if ls else {})
+                return runner.record_run(task, cmd_adapter.substitute(acmd, arms["C"]),
+                                         next(iter(arms["C"]["repos"].values()), None), env,
+                                         cfg["budget"]["timeout_s"], lane=lane, tag="accuracy")
+            ar = _with_lease(task, run_acc)
+            res_ = "pass" if ar.ok else ("fail" if ar.rc == 1 else "unvalidated")
+            from .gates import result as _gres
+            gates_res.append(_gres("smoke", res_, {"rc": ar.rc, "log": ar.log, "tail": ar.output[-600:]}))
         # official measurement -------------------------------------------------------
         letters = {"F": "F", "P": "P", "C": "C"} if three else {"A": "P", "B": "C"}
         ufn = _unit_fn(task, arms, fr.get("required_keys"), ref_clock=fr.get("ref_clock") or None, lane=lane,

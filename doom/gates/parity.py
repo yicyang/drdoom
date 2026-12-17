@@ -1,7 +1,8 @@
 """Numeric parity gate for kernel/layer/step: a task command comparing candidate vs reference.
 
 Contract: the parity command runs in the candidate worktree with DOOM_REF_<REPO> pointing to the
-reference worktree; exit 0 = pass, 1 = fail, anything else (or missing) = unvalidated.
+reference worktree; exit 0 = pass, 1 = fail, 3 = n/a because the reference arm is itself
+nondeterministic (then the accuracy smoke becomes required), anything else = unvalidated.
 """
 from __future__ import annotations
 
@@ -21,6 +22,9 @@ def evaluate(run_result: Any, cmd: str, level: str) -> Dict[str, Any]:
         return result("parity", "unvalidated", {"reason": "timeout"})
     if run_result.rc == 0:
         return result("parity", "pass", {"log": run_result.log})
+    if run_result.rc == 3:
+        return result("parity", "n/a", {"na_ok": True, "reason": "baseline_nondeterministic",
+                                        "smoke_required": True, "log": run_result.log})
     if run_result.rc == 1:
         return result("parity", "fail", {"log": run_result.log, "tail": run_result.output[-800:]})
     return result("parity", "unvalidated", {"rc": run_result.rc, "log": run_result.log})

@@ -3,26 +3,71 @@
   "goal": "复现 SDMA AR overlap：prefill-only 16x12K 吞吐，chunks=4 对关闭",
   "kind": "pipeline",
   "category": "comm-overlap",
-  "triage": {"route": "manual"},
+  "triage": {
+    "route": "manual"
+  },
   "repos": [
-    {"name": "sglang_sdma", "path": "/root/workspace/qwen35_35b_tp2_ar_overlap/sglang_sdma", "role": "dep"},
-    {"name": "pilot", "path": "/root/workspace/doomsday/examples/moe-layer-tp", "role": "dep"}
+    {
+      "name": "sglang_sdma",
+      "path": "/root/workspace/qwen35_35b_tp2_ar_overlap/sglang_sdma",
+      "role": "dep"
+    },
+    {
+      "name": "pilot",
+      "path": "/root/workspace/doomsday/examples/moe-layer-tp",
+      "role": "dep"
+    }
   ],
-  "metric": {"name": "input_tok_s", "direction": "max", "level": "serving", "min_improve": 0.02, "target": 1.10},
+  "metric": {
+    "name": "input_tok_s",
+    "direction": "max",
+    "level": "serving",
+    "min_improve": 0.02,
+    "target": 1.1
+  },
   "commands": {
     "bench": "bash /root/workspace/doomsday/examples/moe-layer-tp/bench_prefill.sh",
     "correctness": "",
-    "parity": "bash /root/workspace/doomsday/examples/moe-layer-tp/parity_greedy.sh"
+    "parity": "bash /root/workspace/doomsday/examples/moe-layer-tp/parity_greedy.sh",
+    "accuracy": "bash /root/workspace/doomsday/examples/moe-layer-tp/accuracy_smoke.sh"
   },
-  "env": {"PILOT_ROOT": "/root/workspace/qwen35_35b_tp2_ar_overlap"},
-  "gpu": {"count": 2, "max_use": 5, "max_vram_gb": 20, "wait_s": 21600, "neighbors_idle": false},
-  "serving": {"lifecycle": "external", "max_noise": 0.025},
-  "verify": {"blocks": 4, "max_verdicts": 2},
-  "freeze": {"units": 4},
-  "budget": {"timeout_s": 3600, "max_hours": 72},
+  "env": {
+    "PILOT_ROOT": "/root/workspace/qwen35_35b_tp2_ar_overlap"
+  },
+  "gpu": {
+    "count": 2,
+    "max_use": 5,
+    "max_vram_gb": 20,
+    "wait_s": 21600,
+    "neighbors_idle": false
+  },
+  "serving": {
+    "lifecycle": "external",
+    "max_noise": 0.025
+  },
+  "verify": {
+    "blocks": 4,
+    "max_verdicts": 2
+  },
+  "freeze": {
+    "units": 4
+  },
+  "budget": {
+    "timeout_s": 3600,
+    "max_hours": 72
+  },
   "gates": {
-    "spec": "ask", "plan": "ask",
-    "engage": {"level": "observed", "log_patterns": ["\\[pilot\\] SDMA_PIPELINED"], "absent_in_ref": true}
+    "spec": "ask",
+    "plan": "ask",
+    "engage": {
+      "level": "observed",
+      "log_patterns": [
+        "\\[pilot\\] SDMA_PIPELINED"
+      ],
+      "absent_in_ref": true
+    }
   },
-  "git": {"push": "ask"}
+  "git": {
+    "push": "ask"
+  }
 }

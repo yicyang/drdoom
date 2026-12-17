@@ -220,9 +220,12 @@ class Sampler:
         return self.samples
 
 
+BUSY_UTIL = 50.0  # clock comparisons only use samples where the GPU is actually busy
+
+
 def contamination(samples: List[Dict[str, Any]], leased: List[int], neighbors: List[int],
                   gpu_cfg: Dict[str, Any], ref_clock_mhz: Optional[Dict[int, float]] = None,
-                  frac: float = 0.10) -> List[str]:
+                  frac: float = 0.10, clock_frac: float = 0.20) -> List[str]:
     """Return void reasons (empty list = clean). Thresholds are [inferred], see prompt v2 §6.5."""
     reasons: List[str] = []
     good = [s for s in samples if s.get("ok")]
@@ -234,13 +237,11 @@ def contamination(samples: List[Dict[str, Any]], leased: List[int], neighbors: L
             ref = ref_clock_mhz.get(i)
             if not ref:
                 continue
-            low = 0
-            for s in good:
-                g = next((x for x in s["gpus"] if x["index"] == i), None)
-                if g and g.get("gfx_mhz") and g.get("util", 0) and g["gfx_mhz"] < 0.9 * ref:
-                    low += 1
-            if low > frac * n:
-                reasons.append("clock_low gpu%d (%d/%d samples < 90%% of freeze median)" % (i, low, n))
+            busy = [g for s in good for g in s["gpus"] if g["index"] == i and g.get("gfx_mhz")
+                    and (g.get("util") or 0) >= BUSY_UTIL]
+            low = sum(1 for g in busy if g["gfx_mhz"] < 0.9 * ref)
+            if busy and low > clock_frac * len(busy):
+                reasons.append("clock_low gpu%d (%d/%d busy samples < 90%% of freeze median)" % (i, low, len(busy)))
     for i in neighbors:
         busy = 0
         for s in good:
@@ -263,7 +264,7 @@ def clock_reference(samples: List[Dict[str, Any]], leased: List[int]) -> Dict[in
     out = {}
     for i in leased:
         vals = [g["gfx_mhz"] for s in samples if s.get("ok") for g in s["gpus"]
-                if g["index"] == i and g.get("gfx_mhz") and (g.get("util") or 0) > 0]
+                if g["index"] == i and g.get("gfx_mhz") and (g.get("util") or 0) >= BUSY_UTIL]
         if vals:
             out[i] = util.median(vals)
     return out

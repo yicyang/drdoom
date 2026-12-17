@@ -47,6 +47,14 @@ def garble_stats(text: str) -> Dict[str, float]:
             "n_ngrams": len(grams)}
 
 
+_SUBSUP = str.maketrans("₀₁₂₃₄₅₆₇₈₉⁰¹²³⁴⁵⁶⁷⁸⁹", "01234567890123456789")
+
+
+def normalize_text(text: str) -> str:
+    """Unicode sub/superscript digits -> ASCII (e.g. "H₂O" -> "H2O")."""
+    return text.translate(_SUBSUP)
+
+
 def _norm_num(s: str) -> Optional[float]:
     try:
         return float(s.replace(",", ""))
@@ -71,8 +79,8 @@ def answer_ok(text: str, expected: Any) -> bool:
     ``expected``; strings: case-insensitive whole-word (CJK: substring) match."""
     if isinstance(expected, (list, tuple)):
         return any(answer_ok(text, e) for e in expected)
-    t = final_text(text)
-    exp = str(expected).strip()
+    t = normalize_text(final_text(text))
+    exp = normalize_text(str(expected).strip())
     ev = _norm_num(exp) if _NUM.fullmatch(exp) else None
     if ev is not None:
         cands = [_norm_num(m) for m in _MARKERS.findall(t)]
@@ -106,9 +114,12 @@ def check_output(text: Optional[str], finish_reason: Any = None, item: Optional[
     st = garble_stats(text)
     if st["nonprint_ratio"] > th["nonprint_ratio"]:
         reasons.append("garbled_nonprintable(%.3f)" % st["nonprint_ratio"])
-    if st["n_ngrams"] >= th["min_ngrams"] and st["repeat4_ratio"] > th["repeat4_ratio"]:
+    correct = None if item.get("expected") is None else answer_ok(text, item["expected"])
+    # Correct answers may legitimately repeat (e.g. "2 x 2 x 2 ..."); only flag them when extreme.
+    rep_limit = th["repeat4_ratio"] if not correct else max(th["repeat4_ratio"], 0.8)
+    if st["n_ngrams"] >= th["min_ngrams"] and st["repeat4_ratio"] > rep_limit:
         reasons.append("garbled_repetition(%.3f)" % st["repeat4_ratio"])
-    if item.get("expected") is not None and not answer_ok(text, item["expected"]):
+    if correct is False:
         reasons.append("wrong_answer(expected %s)" % item["expected"])
     for s in item.get("must_contain") or []:
         if s not in final_text(text):
@@ -135,9 +146,13 @@ def query(base_url: str, prompt: str, max_tokens: int = 1024, endpoint: str = "c
         body["stop"] = stop
     if endpoint == "chat":
         body["messages"] = [{"role": "user", "content": prompt}]
+        # Reasoning models (e.g. Qwen3.5) can spend the whole budget thinking; ask for a direct answer.
+        body["chat_template_kwargs"] = {"enable_thinking": False}
         resp = _post(base_url.rstrip("/") + "/v1/chat/completions", body, timeout)
         ch = (resp.get("choices") or [{}])[0]
-        return {"text": (ch.get("message") or {}).get("content") or "", "finish_reason": ch.get("finish_reason")}
+        msg = ch.get("message") or {}
+        text = msg.get("content") or msg.get("reasoning_content") or ""
+        return {"text": text, "finish_reason": ch.get("finish_reason")}
     body["prompt"] = prompt
     resp = _post(base_url.rstrip("/") + "/v1/completions", body, timeout)
     ch = (resp.get("choices") or [{}])[0]
