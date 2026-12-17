@@ -447,6 +447,9 @@ def next_action(t: Task) -> Dict[str, Any]:
         return act("await_user", "doom await", "unanswered gate(s): %s" % [g["data"].get("gate") for g in pend])
     if not t.events.last("decide", pred=lambda e: e["data"].get("gate") == "spec") and t.cfg["gates"]["spec"] == "ask":
         return act("spec_gate", 'doom brief "<一次问齐的需求>" --ask --gate spec', "spec not confirmed")
+    if not t.cfg["commands"].get("bench") and not t.events.last("freeze"):
+        return act("write_bench", 'doom set commands.bench="<cmd>" --why "..."',
+                   "no bench command yet: write one that prints DD_METRIC lines (skill doom-measure)")
     if st == "spec":
         return act("preflight" if t.kind != "kernel" else "freeze",
                    "doom preflight" if t.kind != "kernel" else "doom freeze", "start")
@@ -670,6 +673,79 @@ def cmd_extract(a, out: Out) -> None:
     out.emit({"child": child.id, "dir": child.dir},
              "已抽出子任务 %s；子任务完成后用 doom overlay apply <name> --type worktree --env <repo>=<child-wt>"
              " 回填到父任务的 lane，并按父任务的主验收层级重新验收" % child.id)
+
+
+def cmd_prompt(a, out: Out) -> None:
+    """One-sentence optimization request -> draft task + one spec gate (+ optional agent launch)."""
+    from . import intent as intent_mod
+    from . import runtime as rt
+
+    text = " ".join(a.text).strip()
+    if not text:
+        raise DoomError('usage: doom prompt "<一句话优化目标>"')
+    skills_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "skills")
+    existing = a.task
+    result: Dict[str, Any] = {}
+    if existing:
+        # follow-up instruction for an existing task: recorded as a steer the agent must acknowledge
+        t = Task(existing)
+        ev = t.events.append("steer", {"text": text, "stop": False, "via": "prompt"}, by="user")
+        result.update(task=t.id, follow_up=True, steer_seq=ev["seq"])
+        prompt_text = intent_mod.orchestrator_prompt(t.id, text, skills_dir, follow_up=True)
+        txt = "已把追加指令记为 steer #%d（agent 必须 note --ack）" % ev["seq"]
+    else:
+        it = intent_mod.parse(text)
+        cfg, qs = intent_mod.draft_config(it, a.repo)
+        tid = a.id or intent_mod.task_id(it)
+        spec = intent_mod.spec_text(it, cfg, qs)
+        result.update(task=tid, intent={k: v for k, v in it.items() if k != "evidence"},
+                      evidence=it.get("evidence"), questions=qs, config=cfg)
+        if a.dry_run and not a.run:
+            out.emit(result, spec + "\n\n（--dry-run：没有创建任务）")
+            return
+        if a.dry_run:
+            t = None
+        else:
+            t = Task.create(tid, cfg)
+            util.write_json(t.path("notes", "intent.json"), result)
+            util.write_text(t.path("SPEC.md"), _spec_md(t) + "\n## doom prompt 解析\n\n" + spec + "\n")
+            t.events.append("intent", {"text": text, "parsed": result["intent"], "questions": qs})
+            t.events.append("brief", {"text": spec, "ask": True, "gate": "spec"})
+            if a.yes:
+                t.events.append("decide", {"text": "用户用 --yes 接受全部推荐答案", "gate": "spec",
+                                           "quote": text, "default": True})
+        prompt_text = intent_mod.orchestrator_prompt(tid, text, skills_dir)
+        txt = spec + ("\n\n已创建任务 %s；%s" % (tid, "已按推荐答案确认 spec（--yes）" if a.yes else
+                                                 "请回答上面的问题：doom decide \"<答复>\" --gate spec --quote \"<原话>\" -t %s"
+                                                 % tid) if not a.dry_run else "")
+    if a.run:
+        runtime = rt.resolve(a.runtime, config.load())
+        cmd = rt.command(runtime, prompt_text, config.load(), model=a.model)
+        result.update(runtime=runtime, agent_cmd=cmd)
+        if a.dry_run:
+            txt += "\n\n将启动（--dry-run 未执行）：%s" % " ".join(shlex.quote(c) for c in cmd)
+        else:
+            from . import revive
+
+            t = Task(result["task"])
+            log = t.path("notes", "agent-%s.log" % time.strftime("%Y%m%d-%H%M%S"))
+            env_cwd = a.cwd or (t.cfg["repos"][0]["path"] if t.cfg["repos"] else t.dir)
+            os.environ["DOOM_TASK"] = t.id
+            if a.foreground:
+                import subprocess
+
+                rc = subprocess.call(cmd, cwd=env_cwd)
+                result.update(agent_rc=rc)
+                txt += "\n\nagent 已退出（rc=%s）" % rc
+            else:
+                info = revive.default_runner(cmd, env_cwd, log)
+                result.update(agent_pid=info.get("pid"), agent_log=log)
+                txt += "\n\n已在后台启动 %s agent（pid %s），日志：%s\n查看进度：doom status -t %s；看板：doom serve" % (
+                    runtime, info.get("pid"), log, t.id)
+            t.events.append("agent.launch", {"runtime": runtime, "cmd": cmd[:2] + ["<prompt>"] + cmd[3:],
+                                             "pid": result.get("agent_pid"), "log": result.get("agent_log"),
+                                             "foreground": bool(a.foreground)})
+    out.emit(result, txt)
 
 
 def cmd_hw(a, out: Out) -> None:
@@ -949,6 +1025,19 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--gpus", type=int)
     s.add_argument("--engage", action="append")
 
+    s = add("prompt", cmd_prompt, "one-sentence optimization request -> task + spec gate (+ agent)",
+            formatter_class=argparse.RawDescriptionHelpFormatter, epilog=PROMPT_EPILOG)
+    s.add_argument("text", nargs="+", help="一句话优化目标；对已有任务（-t）则是追加指令")
+    s.add_argument("--id", help="task id (default: derived from model + metric + time)")
+    s.add_argument("--repo", action="append", help="target repo path (repeatable); paths in the text are also used")
+    s.add_argument("--yes", action="store_true", help="accept all recommended answers for the spec gate")
+    s.add_argument("--run", action="store_true", help="launch an agent (Claude Code / Copilot) to drive the task")
+    s.add_argument("--runtime", choices=("auto", "claude", "copilot"), default="auto")
+    s.add_argument("--model", help="agent model override")
+    s.add_argument("--foreground", action="store_true", help="run the agent in this terminal")
+    s.add_argument("--cwd", help="agent working directory (default: first target repo)")
+    s.add_argument("--dry-run", action="store_true", help="only show the parse / agent command")
+
     s = add("hw", cmd_hw, "hardware table / calibration")
     s.add_argument("action", choices=("show", "calibrate"))
     s.add_argument("--gpu")
@@ -982,6 +1071,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--verbose", action="store_true")
     return p
 
+
+PROMPT_EPILOG = """examples:
+  doom prompt "把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 降 15%，模型 /models/Qwen3.5-35B" \\
+      --repo /root/workspace/sglang --dry-run
+  doom prompt "优化 /root/workspace/aiter 里的 rmsnorm kernel，延迟降低 30%" --yes --run
+  doom prompt -t <task> "先别动 MoE，优先看 all-reduce overlap" --run
+see docs/PROMPT.md"""
 
 NO_REMINDERS = {"new", "config", "lease", "kb", "serve", "notify", "watch", "hw", "install-skills",
                 "selftest", None}

@@ -7,6 +7,9 @@ description: Orchestrate a long-horizon Doomsday (doom CLI) GPU inference optimi
 
 你是编排者：负责做判断、派活、转达 gate。**数字只来自 `doom` 命令**：不要自己计时，不要手写性能数字。
 
+## 任务从哪里来
+用户可能直接给一句话，例如“把 X 在 TP2、并发 16 下的 TPOT 降 15%”。这时先运行 `doom prompt "<原话>" --dry-run` 看解析结果，再去掉 `--dry-run` 创建任务。解析结果和待问问题记录在 `$DOOM_HOME/tasks/<task>/notes/intent.json`，spec gate 已经挂好。用户之后追加的话会以 steer 的形式出现在“doom 提醒”里。用法见仓库里的 `docs/PROMPT.md`。
+
 ## 每一步之前
 1. 运行 `doom next -t <task> --json`，按它给的 `action` 做。要偏离时，先用 `doom note --kind plan "<原因>"` 写明原因。
 2. 先处理每条命令输出末尾的“doom 提醒”：未答的 gate 转达给人；未确认的 steer 处理完后执行 `doom note --ack N`。

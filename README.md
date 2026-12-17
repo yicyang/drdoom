@@ -19,7 +19,20 @@ bash examples/toy-pipeline/demo.sh              # 两层流程完整演示
 
 演示内容：分诊 → 配置杠杆（graph）→ 通信 overlap lane → 抽出 kernel 子任务并优化 → 回填到父任务并按 step 级重新验收 → 反例（kernel 单独测快 2×、端到端 flat，被拒绝）→ 学习报告 + 最终报告 + 审计。
 
-## 典型用法（真实任务）
+## 一句话下达优化命令
+
+```bash
+doom prompt "把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 降 15%，模型 /models/Qwen3.5-35B-A3B-PTPC-FP8" \
+    --repo /root/workspace/sglang --dry-run                  # 先看解析结果
+doom prompt "<同一句话>" --repo /root/workspace/sglang --id q35   # 创建任务，挂一个 spec gate（问题都附推荐答案）
+doom decide "按推荐" --gate spec --quote "按推荐" -t q35
+doom prompt -t q35 "开始优化" --run                           # 后台启动 Claude Code / Copilot，按 doom skill 推进
+doom prompt -t q35 "先别动 MoE，优先看 all-reduce overlap"     # 中途追加指令（steer，agent 必须确认）
+```
+
+完整说明见 [docs/PROMPT.md](docs/PROMPT.md)。
+
+## 典型用法（真实任务，逐条命令）
 
 ```bash
 export DOOM_HOME=/root/workspace/.doomsday       # 默认值；不要放 /tmp
@@ -47,6 +60,7 @@ agent 的用法写在 `skills/` 里：`doom install-skills --runtime both`（Cla
 | `templates/` | task.kernel / layer / pipeline.json，SPEC、LEARN、ENTRY、card、lane_brief |
 | `knowledge/` | 经验卡与生成的 INDEX（`doom kb check`） |
 | `examples/` | `toy-kernel`、`toy-pipeline`（CPU 演示）、`moe-layer-tp`（试点 A：SDMA AR overlap 复现模板） |
+| `docs/PROMPT.md` | `doom prompt` 使用说明（一句话下达优化命令） |
 | `docs/DESIGN.md` | 模块接口、事件类型、实现时对规划的修正 |
 | `docs/PILOT-A.md` | 真实 GPU 试点 A 的结果与它暴露的问题 |
 | `tests/` | 约 170 个单元测试与端到端测试（`python3 -m unittest discover -s tests -t .`） |
