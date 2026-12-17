@@ -776,7 +776,11 @@ def push(task, n: Optional[int] = None) -> Dict[str, Any]:
     if not m:
         raise DoomError("no closed milestone M%s" % n)
     mode = task.cfg["git"]["push"]
-    if mode in ("ask", "first-ask"):
+    spec_ok = bool(task.cfg["git"].get("url")) and task.events.last(
+        "decide", pred=lambda e: e["data"].get("gate") == "spec")
+    if mode == "spec" and not spec_ok:
+        raise Refused("push target comes from the spec, but the spec gate is not answered yet")
+    if mode in ("ask", "first-ask") and not spec_ok:
         ok = task.events.last("decide", pred=lambda e: e["data"].get("gate") == "push")
         if not ok:
             if not any(g["data"].get("gate") == "push" for g in guard.pending_gates(task)):
@@ -785,7 +789,8 @@ def push(task, n: Optional[int] = None) -> Dict[str, Any]:
             raise Refused("push target not confirmed (gate push)")
     manifest_p = task.path("milestones", "M%d" % m["n"], "publish.json")
     man = util.read_json(manifest_p, None) or {"n": m["n"], "tag": m["tag"], "repos": {}}
-    remote = task.cfg["git"].get("remote") or "origin"
+    # a push target approved with the spec is used directly as the remote URL
+    remote = task.cfg["git"].get("url") or task.cfg["git"].get("remote") or "origin"
     for r in task.target_repos():
         st = man["repos"].get(r["name"], {})
         if st.get("status") == "ok":

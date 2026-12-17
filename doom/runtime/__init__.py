@@ -111,3 +111,36 @@ def subagent_command(runtime: str, prompt: str, cfg: Optional[Dict[str, Any]] = 
                      model: Optional[str] = None) -> List[str]:
     """Command for a detached read-only/implementation sub-agent run (e.g. an independent reviewer)."""
     return command(runtime, prompt, cfg, model=model)
+
+
+def install_commands(commands_src_dir: str, runtime: str = "claude", scope: str = "user",
+                     project_root: Optional[str] = None, dry_run: bool = False,
+                     home: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Install the ``/doom`` chat command.
+
+    Claude Code: ``doom.md`` -> ``~/.claude/commands/`` (user) or ``<repo>/.claude/commands/`` (project).
+    Copilot (VS Code prompt files): ``doom.prompt.md`` -> ``<repo>/.github/prompts/`` (project scope only;
+    unverified, see spike S7). Copilot user scope is skipped because the user prompt folder is per VS Code profile.
+    """
+    runtimes = list(RUNTIMES) if runtime == "both" else [runtime]
+    home = home or os.path.expanduser("~")
+    out: List[Dict[str, Any]] = []
+    for rt in runtimes:
+        if rt == "claude":
+            src = os.path.join(commands_src_dir, "doom.md")
+            root = os.path.join(home, ".claude", "commands") if scope == "user" else \
+                os.path.join(os.path.abspath(project_root or "."), ".claude", "commands")
+            dst = os.path.join(root, "doom.md")
+        else:
+            src = os.path.join(os.path.dirname(commands_src_dir), "templates", "copilot", "doom.prompt.md")
+            if scope != "project" or not project_root:
+                out.append({"runtime": rt, "command": "/doom", "action": "skip",
+                            "reason": "Copilot prompt files are installed per project: use --project <repo>"})
+                continue
+            dst = os.path.join(os.path.abspath(project_root), ".github", "prompts", "doom.prompt.md")
+        out.append({"runtime": rt, "command": "/doom", "src": src, "dst": dst,
+                    "action": "replace" if os.path.exists(dst) else "install", "dry_run": dry_run})
+        if not dry_run:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(src, dst)
+    return out

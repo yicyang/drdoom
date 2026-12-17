@@ -144,7 +144,7 @@ def parse(text: str) -> Dict[str, Any]:
             break
     # repos ----------------------------------------------------------------
     repos = []
-    for p in re.findall(r"(/[\w./+-]+)", t):
+    for p in re.findall(r"(?<![\w.:])(/[\w./+-]+)", t):
         p = p.rstrip("/。，,")
         if p == out.get("model_path"):
             continue
@@ -152,6 +152,25 @@ def parse(text: str) -> Dict[str, Any]:
             repos.append(p)
     if repos:
         out["repos"] = repos
+    # benchmark reference ("对标 X") and push target ("推送到 URL 的 B 分支") --------
+    m = re.search(r"(?:对标|对照|相对于|相比|\bvs\.?|versus|benchmark against)\s*[:：]?\s*([^\s，,。；;、]+)", t, re.I)
+    if m:
+        out["reference"] = m.group(1)
+        ev("reference", m.group(0))
+    m = re.search(r"(?:推送到|推到|push\s+to)\s*[:：]?\s*((?:https?://|git@)?[\w.@:/~+-]+?)(?=\s*(?:的|$|[，,。；;\s]))"
+                  r"(?:\s*的\s*([\w./+-]+?)\s*分支)?(?=$|[，,。；;\s])", t, re.I)
+    if m:
+        url = m.group(1).rstrip("/")
+        if re.match(r"^(github\.com|gitlab\.com|[\w.-]+\.\w+)/", url) and not url.startswith(("http", "git@")):
+            url = "https://" + url
+        out["push_url"] = url
+        if m.group(2):
+            out["push_branch"] = m.group(2)
+        ev("push", m.group(0))
+    if "push_branch" not in out:
+        m = re.search(r"(?:分支|branch)\s*[:：]?\s*([\w./+-]+)", t, re.I)
+        if m and out.get("push_url"):
+            out["push_branch"] = m.group(1)
     # kind / level ---------------------------------------------------------
     kernel_word = re.search(r"\bkernel\b|算子|核函数", low)
     if kernel_word and not out.get("concurrency") and out.get("level_hint") not in ("serving",):
@@ -235,6 +254,11 @@ def draft_config(intent: Dict[str, Any], repos: Optional[List[str]] = None) -> T
             cfg["commands"]["bench"] = _sglang_bench(intent, port)
     if hints and "quant" in hints:
         cfg.setdefault("gates", {})["accuracy"] = {"gsm8k": True, "gsm8k_tol": 0.01, "gsm8k_n": 200}
+    if intent.get("reference"):
+        cfg["metric"]["reference"] = intent["reference"]
+    if intent.get("push_url"):
+        # the push target is approved together with the spec (no separate push gate later)
+        cfg["git"] = {"url": intent["push_url"], "branch": intent.get("push_branch", ""), "push": "spec"}
     qs: List[Dict[str, Any]] = []
 
     def q(key: str, ask: str, recommend: str, required: bool = True) -> None:
@@ -257,25 +281,53 @@ def draft_config(intent: Dict[str, Any], repos: Optional[List[str]] = None) -> T
         q("metric.target", "目标提升多少？", "10%")
     if not (intent.get("tp") or intent.get("gpus")) and intent["kind"] != "kernel":
         q("gpu.count", "用几张卡（并行布局）？", "按模型默认 TP")
+    if not intent.get("reference"):
+        q("metric.reference", "性能对标什么（对照实现 / 版本 / 历史数字）？",
+          "对标冻结基线（当前版本）；有对照实现时写进 bench 的 DD_REF 行")
     if hints and "quant" in hints:
         q("gates.accuracy", "量化的精度参考和容差？", "gsm8k 5-shot greedy 200 题，容差 0.01；外加 4 类冒烟")
+    else:
+        q("gates.accuracy", "精度参考？", "kernel/layer：与参考实现对比的正确性测试；serving：输出一致性（基线自身不确定时降级为"
+          " 4 类冒烟）", required=False)
     q("gates.engage", "新路径执行的证据（日志行或 kernel 名）？", "由编排者在每条 lane 用 --engage 指定", required=False)
-    q("git", "里程碑推送到哪个远端 / 分支？", "先只在本地 tag，推送前再问", required=False)
+    if not intent.get("push_url"):
+        q("git", "里程碑推送到哪个远端 / 分支？（批准需求即同时批准推送目标，之后推送不再单独问）",
+          "只在本地 tag，不推送")
     return cfg, qs
 
 
 def spec_text(intent: Dict[str, Any], cfg: Dict[str, Any], qs: List[Dict[str, Any]]) -> str:
+    """The single spec gate, in five parts: understanding & assumptions, open questions,
+    performance target & reference, accuracy reference, push target."""
     m = cfg["metric"]
-    lines = ["需求确认（由 doom prompt 解析，一次问齐）：", "原话：%s" % intent["text"],
-             "理解：kind=%s level=%s 指标=%s（%s）目标=%s 路线=%s%s" % (
-                 cfg["kind"], m["level"], m["name"], "越小越好" if m["direction"] == "min" else "越大越好",
-                 util.fmt_pct(m["target"]), cfg["triage"]["route"],
-                 "，杠杆提示=%s" % ",".join(intent.get("category_hints", [])) if intent.get("category_hints") else "")]
     wl = cfg.get("workload") or {}
+    git = cfg.get("git") or {}
+    lines = ["需求确认（唯一一次必答；回答“按推荐”即全部采用推荐答案）", "原话：%s" % intent["text"], "",
+             "1. 理解与假设：kind=%s，level=%s，路线=%s%s；仓库=%s" % (
+                 cfg["kind"], m["level"], cfg["triage"]["route"],
+                 "，杠杆提示=%s" % ",".join(intent.get("category_hints", [])) if intent.get("category_hints") else "",
+                 ", ".join(r["path"] for r in cfg.get("repos", [])) or "（未给出）")]
     if wl:
-        lines.append("workload：%s" % ", ".join("%s=%s" % kv for kv in sorted(wl.items())))
-    for i, x in enumerate(qs, 1):
-        lines.append("Q%d%s %s 推荐：%s" % (i, "" if x["required"] else "（可选）", x["ask"], x["recommend"]))
+        lines.append("   workload：%s" % ", ".join("%s=%s" % kv for kv in sorted(wl.items())))
+    lines.append("2. 待回答的问题：")
+    open_qs = [x for x in qs if x["key"] not in ("metric.reference", "gates.accuracy", "git")]
+    for i, x in enumerate(open_qs, 1):
+        lines.append("   Q%d%s %s 推荐：%s" % (i, "" if x["required"] else "（可选）", x["ask"], x["recommend"]))
+    if not open_qs:
+        lines.append("   无")
+    ref = m.get("reference")
+    refq = next((x for x in qs if x["key"] == "metric.reference"), None)
+    lines.append("3. 性能目标与对照来源：%s %s（%s），目标 %s；对照：%s" % (
+        m["name"], "越小越好" if m["direction"] == "min" else "越大越好", m["level"], util.fmt_pct(m["target"]),
+        ref or "（未给出）推荐：%s" % refq["recommend"] if refq else ref))
+    accq = next((x for x in qs if x["key"] == "gates.accuracy"), None)
+    lines.append("4. 精度参考：%s" % ("推荐：%s" % accq["recommend"] if accq else "按任务类型默认"))
+    gitq = next((x for x in qs if x["key"] == "git"), None)
+    if git.get("url"):
+        lines.append("5. 推送目标：%s%s（批准需求即批准推送，之后不再单独问）" % (
+            git["url"], " 分支 %s" % git["branch"] if git.get("branch") else "（分支默认 doom/<task>/milestones）"))
+    else:
+        lines.append("5. 推送目标：（未给出）推荐：%s" % (gitq["recommend"] if gitq else "只在本地 tag"))
     return "\n".join(lines)
 
 

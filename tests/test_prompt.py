@@ -52,3 +52,41 @@ class PromptCliTest(DoomTestCase):
         d = self.doom("prompt", "TTFT 1.2x", "--dry-run")
         self.assertIn("questions", d)
         self.assertEqual(self.doom("status")["tasks"].__len__(), 2)  # dry-run created nothing
+
+
+class OneSentenceContractTest(DoomTestCase):
+    """做什么、对标什么、推到哪里：spec 批准即批准推送目标。"""
+
+    def test_reference_and_push_target_parsed(self):
+        it = intent.parse("把 TPOT 降 15%，TP2，并发 16，对标 aiter_ptpc，推送到 github.com/me/sglang 的 doom/q35 分支")
+        self.assertEqual(it["reference"], "aiter_ptpc")
+        self.assertEqual((it["push_url"], it["push_branch"]), ("https://github.com/me/sglang", "doom/q35"))
+        cfg, qs = intent.draft_config(it)
+        self.assertEqual(cfg["git"], {"url": "https://github.com/me/sglang", "branch": "doom/q35", "push": "spec"})
+        self.assertNotIn("git", [q["key"] for q in qs])
+        text = intent.spec_text(it, cfg, qs)
+        for part in ("1. 理解与假设", "2. 待回答的问题", "3. 性能目标与对照来源", "4. 精度参考", "5. 推送目标"):
+            self.assertIn(part, text)
+
+    def test_spec_approval_covers_push(self):
+        import os
+        import subprocess
+
+        repo = self.toy_repo()
+        bare = os.path.join(self.tmp, "remote.git")
+        subprocess.run(["git", "init", "-q", "--bare", bare], check=True)
+        r = self.doom("prompt", "优化 %s 里的 rmsnorm kernel，延迟降低 30%%，对标 naive，推送到 %s 的 doom/k 分支" % (repo, bare),
+                      "--id", "k2")
+        self.assertEqual(r["config"]["git"]["url"], bare)
+        self.doom("decide", "按推荐", "--gate", "spec", "--quote", "按推荐", "-t", "k2")
+        self.doom("set", "commands.bench=python3 bench.py", "commands.correctness=python3 tests/test_kernel.py",
+                  'gates.engage.log_patterns=["\\\\[toy\\\\] impl=fast"]', "--why", "spec 答复", "-t", "k2")
+        self.doom("freeze", "-t", "k2")
+        self.doom("lane", "new", "f", "-t", "k2", "--env", "TOY_IMPL=fast")
+        self.doom("ms", "plan", "fast", "--expect", "1.4", "--lanes", "f", "-t", "k2")
+        self.doom("ms", "prep", "--lane", "f", "-t", "k2")
+        self.doom("ms", "close", "--what", "a", "--why", "b", "--next", "c", "-t", "k2")
+        p = self.doom("ms", "push", "-t", "k2")               # no separate push gate
+        self.assertEqual(p["repos"]["toyrepo"]["branch"], "doom/k")
+        out = subprocess.run(["git", "-C", bare, "branch", "--list", "doom/k"], capture_output=True, text=True).stdout
+        self.assertIn("doom/k", out)

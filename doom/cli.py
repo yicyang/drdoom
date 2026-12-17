@@ -829,9 +829,17 @@ def cmd_install_skills(a, out: Out) -> None:
 
     src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "skills")
     runtimes = ["claude", "copilot"] if a.runtime == "both" else [a.runtime]
-    res = [rt_install(src, r, "project" if a.project else "user", project_root=a.project, dry_run=a.dry_run)
-           for r in runtimes]
-    out.emit({"installed": res})
+    from .runtime import install_commands
+
+    scope = "project" if a.project else "user"
+    res = [rt_install(src, r, scope, project_root=a.project, dry_run=a.dry_run) for r in runtimes]
+    cmds = [install_commands(os.path.join(os.path.dirname(src), "commands"), r, scope, project_root=a.project,
+                             dry_run=a.dry_run) for r in runtimes]
+    lines = ["%s：%d 个 skill → %s" % (r, len(x), os.path.dirname(x[0]["dst"]) if x else "-")
+             for r, x in zip(runtimes, res)]
+    lines += ["%s：/doom 命令 %s" % (c["runtime"], c.get("dst") or "跳过（%s）" % c.get("reason"))
+              for x in cmds for c in x]
+    out.emit({"installed": res, "commands": cmds}, "\n".join(lines))
 
 
 def cmd_selftest(a, out: Out) -> None:

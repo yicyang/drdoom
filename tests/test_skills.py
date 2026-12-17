@@ -31,3 +31,23 @@ class SkillsTest(unittest.TestCase):
                   "templates/task.layer.json", "templates/task.pipeline.json", "examples/moe-layer-tp/task.json"):
             with open(os.path.join(ROOT, p)) as f:
                 json.load(f)
+
+
+class InstallCommandsTest(unittest.TestCase):
+    def test_doom_slash_command_install(self):
+        import tempfile
+
+        from doom.runtime import install, install_commands
+
+        home = tempfile.mkdtemp()
+        proj = tempfile.mkdtemp()
+        res = install_commands(os.path.join(ROOT, "commands"), "both", "user", home=home)
+        self.assertTrue(os.path.isfile(os.path.join(home, ".claude", "commands", "doom.md")))
+        self.assertEqual([r["action"] for r in res if r["runtime"] == "copilot"], ["skip"])
+        install_commands(os.path.join(ROOT, "commands"), "both", "project", project_root=proj)
+        self.assertTrue(os.path.isfile(os.path.join(proj, ".claude", "commands", "doom.md")))
+        self.assertTrue(os.path.isfile(os.path.join(proj, ".github", "prompts", "doom.prompt.md")))
+        with open(os.path.join(home, ".claude", "commands", "doom.md"), encoding="utf-8") as f:
+            self.assertIn("$ARGUMENTS", f.read())
+        install(os.path.join(ROOT, "skills"), "claude", "project", project_root=proj)
+        self.assertTrue(os.path.isfile(os.path.join(proj, ".claude", "skills", "doom-orchestrator", "SKILL.md")))

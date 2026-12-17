@@ -21,6 +21,11 @@ bash examples/toy-pipeline/demo.sh              # 两层流程完整演示
 
 ## 一句话下达优化命令
 
+**在 Claude Code / Copilot 的对话框里**：先执行一次 `doom install-skills --runtime both`，然后在对话框输入
+`/doom 把 Qwen3.5-35B 在 TP2、并发 16 下的 TPOT 降 15%`。也可以直接说“用 doom 把……降 15%”。
+
+**在终端里**：
+
 ```bash
 doom prompt "把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 降 15%，模型 /models/Qwen3.5-35B-A3B-PTPC-FP8" \
     --repo /root/workspace/sglang --dry-run                  # 先看解析结果

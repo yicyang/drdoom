@@ -2,6 +2,9 @@
   "name": "doomsday",
   "version": "0.1.0",
   "description": "Doomsday (doom CLI): long-horizon GPU inference performance optimization harness for AMD Instinct — kernel and whole-model pipeline levels, trustworthy measurements, auto triage, learning reports.",
-  "author": {"name": "yicyang"},
-  "skills": "./skills"
+  "author": {
+    "name": "yicyang"
+  },
+  "skills": "./skills",
+  "commands": "./commands"
 }

@@ -1,5 +1,34 @@
 # 用一句话下达优化命令：`doom prompt` 使用说明
 
+## 0. 在对话框里怎么用（Claude Code / Copilot）
+
+**对话框里不需要输入 `doom prompt`**。`doom prompt` 是终端命令，由 agent 替你执行。对话框里有两种写法：
+
+**写法一：`/doom` 斜杠命令（推荐）**。先在终端执行一次：
+```bash
+export PATH=/root/workspace/doomsday/bin:$PATH
+doom install-skills --runtime both                                 # Claude Code：装 skill 和 /doom 命令（用户级）
+doom install-skills --runtime both --project /root/workspace/sglang # Copilot（VS Code）：在项目里生成 .github/prompts/doom.prompt.md
+```
+然后在对话框里输入：
+```
+/doom 把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 降 15%，模型 /models/Qwen3.5-35B-A3B-PTPC-FP8，改 /root/workspace/sglang
+```
+agent 会先展示解析结果和问题清单，你在对话框里回答即可，比如“按推荐”，或逐条回答。之后 agent 会按 doom 的流程推进，遇到需要你决定的事会停下来问。
+
+**写法二：直接说话**。不用斜杠命令也可以，在对话框里写：
+```
+用 doom 把 Qwen3.5-35B 在 TP2、并发 16 下的 TPOT 降 15%。先读 /root/workspace/doomsday/skills/doom-orchestrator/SKILL.md
+```
+
+**想自己在对话框里执行命令**：Claude Code 里在行首加 `!` 可以直接执行 shell 命令，例如 `!doom status`。Copilot Chat 里请 agent 代为执行，或者在 VS Code 的终端里执行。
+
+> Copilot 的 prompt 文件（`.github/prompts/doom.prompt.md`，在 VS Code Copilot Chat 里输入 `/doom` 调用）和 skill 路径尚未实测（spike S7）。不生效时用写法二。
+
+下面几节是终端里的用法，供想手动操作的人参考。
+
+## 0.1 终端用法概览
+
 `doom prompt` 把一句自然语言的优化目标变成一个 doom 任务：
 
 1. 解析出指标、目标、模型、并行布局、workload、框架、GPU、阶段、任务类型、杠杆提示和仓库路径。解析用的是确定的规则，不依赖大模型，结果可以复现，也能用 `--dry-run` 先预览。
