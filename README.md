@@ -62,7 +62,7 @@ agent 的用法写在 `skills/` 里：`doom install-skills --runtime both`（Cla
 | `examples/` | `toy-kernel`、`toy-pipeline`（CPU 演示）、`moe-layer-tp`（试点 A：SDMA AR overlap 复现模板） |
 | `docs/PROMPT.md` | `doom prompt` 使用说明（一句话下达优化命令） |
 | `docs/DESIGN.md` | 模块接口、事件类型、实现时对规划的修正 |
-| `docs/PILOT-A.md` | 真实 GPU 试点 A 的结果与它暴露的问题 |
+| `docs/PILOT-A.md`、`docs/PILOT-B.md` | 真实 GPU 试点的结果和它们暴露的问题 |
 | `tests/` | 约 170 个单元测试与端到端测试（`python3 -m unittest discover -s tests -t .`） |
 
 ## 退出码
@@ -71,7 +71,7 @@ agent 的用法写在 `skills/` 里：`doom install-skills --runtime both`（Cla
 ## 已知限制（v0.1）
 - 第二批功能未实现：serial chain / precision map / serving knee 分析器，量化 / 任务并行 / 并行布局 / 投机解码 playbook，warm A/B，vLLM 与 ATOM 原生 server 适配器，teachback，`kb promote`。
 - MI300X / MI355X 的硬件表是规格书数值；MI308X 需要在每台机器上运行一次 `doom hw calibrate`（结果写入 `$DOOM_HOME`）。
-- 真实 GPU 试点 A（SDMA AR overlap 复现）已完成，结果见 `docs/PILOT-A.md`。试点 B（整模型 decode + 自动分诊）还没有跑。
+- 真实 GPU 试点 A（SDMA AR overlap 复现：+24.0%，排序 4>2>8）和试点 B（doom 管理的 serving 生命周期，decode TPOT）都已完成，见 `docs/PILOT-A.md`、`docs/PILOT-B.md`。
 - 容器里的 amd-smi 能看到其他容器的进程（宿主 PID，名称为 N/A），但无法对应到本容器的 PID，所以占用判断用显存和利用率阈值。
 - Copilot CLI 的 skill 路径和 `-p` 参数未经实测（runtime/copilot.py 从配置读取）。
 
