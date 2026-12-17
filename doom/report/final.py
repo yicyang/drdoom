@@ -52,7 +52,7 @@ def _final_numbers(v: View) -> str:
             pr = as_ratio(pc) if pc is not None else None
             per.append([k, fmt_value(a, unit_of(k, units)), fmt_value(b, unit_of(k, units)),
                         fmt_ratio(pr) if pr is not None else "—",
-                        "回退" if k in (cv.get("regress_cases") or []) else ""])
+                        "回退" if k in [(c.get("key") if isinstance(c, dict) else c) for c in (cv.get("regress_cases") or [])] else ""])
         if per:
             out.append("\n逐 case（累计验收的单元中位数，%s 臂 vs %s 臂）：\n" % (ref, cand))
             out.append(md_table(["case/指标", ref, cand, "比值（越大越好）", "备注"], per))
@@ -77,7 +77,11 @@ def _decisions(v: View) -> str:
         if d.get("default"):
             delegated.append("按默认值代决")
         if d.get("delegate_until"):
-            delegated.append("委托至 %s" % d.get("delegate_until"))
+            du = d.get("delegate_until")
+            if isinstance(du, (int, float)):
+                import datetime
+                du = datetime.datetime.fromtimestamp(du).astimezone().isoformat(timespec="minutes")
+            delegated.append("委托至 %s" % du)
         rows.append(["#%s" % d.get("_seq"), d.get("gate") or "—", d.get("text", ""), d.get("quote") or "—",
                      "；".join(delegated) or "用户决定", d.get("_by") or ""])
     if not rows:
@@ -120,7 +124,7 @@ def _verify_details(v: View) -> str:
                      fmt_ratio(as_ratio(d.get("r"))), fmt_noise(d.get("noise")), fmt_noise(d.get("thr")).replace("±", ""),
                      "%s/%s (k_min %s)" % (d.get("n_pos"), d.get("n_blocks"), d.get("k_min")),
                      "%s/%s" % (d.get("units_ok", ok), d.get("units_void", len(us) - ok)),
-                     ", ".join(d.get("regress_cases") or []) or "—"])
+                     ", ".join((c.get("key", "?") if isinstance(c, dict) else str(c)) for c in (d.get("regress_cases") or [])) or "—"])
     if not rows:
         return "（没有验收记录）"
     return md_table(["verify", "类型", "臂", "判定", "r", "噪声", "阈值", "同向块", "单元 ok/void", "逐 case 回退"], rows)

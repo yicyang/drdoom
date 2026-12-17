@@ -421,6 +421,10 @@ def plan(task, title: str, expect: Optional[float], category: Optional[str] = No
         raise Refused("milestone M%d is already planned (prep/close it or `doom ms drop`)" % _next_n(task))
     ms = milestones(task)
     n = (ms[-1]["n"] + 1) if ms else (0 if bootstrap else 1)
+    # dropped plans keep their number so every plan stays addressable in reports
+    dropped = [e["data"]["n"] for e in task.events.filter("ms.drop")]
+    if dropped:
+        n = max(n, max(dropped) + 1)
     nf = frozen(task)["noise_floor"] or 0.0
     warn = []
     if expect is None and not bootstrap:

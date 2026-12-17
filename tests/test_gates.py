@@ -49,3 +49,16 @@ class SmokeCheckerRegressionTest(DoomTestCase):
         self.assertEqual(accuracy.check_output(t, "stop", {"expected": 1024}), [])
         garbage = " ".join(["the cat sat on"] * 40)
         self.assertTrue(any("garbled" in r for r in accuracy.check_output(garbage, "stop", {"expected": 7})))
+
+
+class FinalReportRegressionTest(DoomTestCase):
+    def test_regress_cases_as_dicts(self):
+        from doom.core import Task
+        from doom.report import final
+
+        repo = self.toy_repo()
+        t = Task.create("rr", {"repos": [{"path": repo}], "kind": "kernel"})
+        t.events.append("verify", {"verify_id": "v1", "kind": "inc", "verdict": "regressed", "r": 0.9, "n": 1,
+                                   "arms": ["P", "C"], "regress_cases": [{"key": "a/lat", "r": 0.9}]})
+        text = open(final.write(t, done=True), encoding="utf-8").read()
+        self.assertIn("a/lat", text)
