@@ -1,0 +1,789 @@
+"""Freeze, lanes, try, and the milestone lifecycle (prompt v2 §2.1, §5, §6.4)."""
+from __future__ import annotations
+
+import os
+import shutil
+import time
+from typing import Any, Callable, Dict, List, Optional
+
+from . import gitops, guard, lease, machine, overlay, protocol, runner, schema, util, verify
+from .adapters import cmd as cmd_adapter
+from .core import CheckFailed, DoomError, Refused
+from .gates import blocking as gates_blocking
+from .gates import correctness as g_correct
+from .gates import engage as g_engage
+from .gates import parity as g_parity
+from .gates import review as g_review
+
+# --------------------------------------------------------------------------- helpers
+
+
+def _telemetry_enabled(task) -> bool:
+    return task.cfg["gpu"]["count"] > 0 and os.environ.get("DOOM_NO_TELEMETRY") != "1"
+
+
+def _with_lease(task, fn: Callable[[Optional[lease.Lease]], Any], exclusive: bool = True,
+                machine_exclusive: bool = False) -> Any:
+    n = task.cfg["gpu"]["count"]
+    if n <= 0 and not machine_exclusive:
+        return fn(None)
+    explicit = task.cfg["gpu"].get("ids") or None
+    with lease.acquire(n, exclusive=exclusive, machine_exclusive=machine_exclusive, gpus=explicit,
+                       gpu_cfg=task.cfg["gpu"], owner=task.id) as ls:
+        return fn(ls)
+
+
+def _neighbors(indices: List[int]) -> List[int]:
+    if not indices:
+        return []
+    snap = machine.snapshot(with_procs=False)
+    return [g["index"] for g in snap.get("gpus", []) if g["index"] not in indices]
+
+
+def frozen(task) -> Dict[str, Any]:
+    ev = task.events.last("freeze")
+    if not ev:
+        raise Refused("task is not frozen yet (doom freeze)")
+    return ev["data"]
+
+
+def oracle_hashes(task, commits: Dict[str, str]) -> Dict[str, Dict[str, Optional[str]]]:
+    out: Dict[str, Dict[str, Optional[str]]] = {}
+    for r in task.cfg["repos"]:
+        prot = r["scope"]["protect"]
+        if not prot:
+            continue
+        out[r["name"]] = {p: gitops.blob_hash_at(r["path"], commits[r["name"]], p) for p in prot}
+    return out
+
+
+def check_oracle(task, commits: Dict[str, str]) -> List[str]:
+    fr = frozen(task)
+    now = oracle_hashes(task, commits)
+    bad = []
+    for repo, files in fr.get("oracle", {}).items():
+        for p, h in files.items():
+            if now.get(repo, {}).get(p) != h:
+                bad.append("%s:%s" % (repo, p))
+    return bad
+
+
+def check_contract(task) -> None:
+    fr = frozen(task)
+    if fr["contract_hash"] != schema.contract_hash(task.cfg):
+        raise Refused("measurement contract changed since freeze (contract hash %s != %s); re-freeze "
+                      "with `doom freeze --refreeze`" % (schema.contract_hash(task.cfg), fr["contract_hash"]))
+
+
+def milestones(task) -> List[Dict[str, Any]]:
+    closed: Dict[int, Dict[str, Any]] = {}
+    for e in task.events.read():
+        d = e["data"]
+        if e["kind"] == "ms.close":
+            closed[d["n"]] = d
+        elif e["kind"] == "ms.revoke":
+            closed.pop(d["n"], None)
+    return [closed[k] for k in sorted(closed)]
+
+
+def latest_commits(task) -> Dict[str, str]:
+    ms = milestones(task)
+    if ms:
+        return dict(ms[-1]["commits"])
+    return dict(frozen(task)["baseline"])
+
+
+def _vdir(task, vid: str) -> str:
+    return task.mkdir("wt", "_v", vid)
+
+
+def build_arm(task, label: str, commits: Dict[str, str], vid: str, env: Optional[Dict[str, str]] = None,
+              overlays: Optional[List[str]] = None, lane: Optional[str] = None) -> Dict[str, Any]:
+    """Clean detached worktrees at the given commits for all target repos; deps use their path."""
+    repos: Dict[str, str] = {}
+    for r in task.cfg["repos"]:
+        if r["role"] == "target":
+            p = os.path.join(_vdir(task, vid), label, r["name"])
+            gitops.worktree_add(r["path"], p, None, commits[r["name"]])
+            repos[r["name"]] = p
+        else:
+            repos[r["name"]] = r["path"]
+    mans = [overlay.load(task, o) for o in (overlays or [])]
+    oenv = overlay.env_of(mans, dict(os.environ, **(env or {})))
+    arm_env = dict(env or {})
+    arm_env.update(oenv)
+    arm = {"label": label, "repos": repos, "commits": dict(commits), "env": arm_env,
+           "overlay_hashes": [m["hash"] for m in mans],
+           "file_hashes": {f["target"] or f["src"]: f["hash"] for m in mans for f in m.get("files", [])},
+           "cache_dir": task.path("cache", lane or "_verify", label)}
+    declared = sorted(set(task.cfg.get("env", {})) | set(arm_env))
+    arm["identity"] = overlay.arm_identity(arm, declared)
+    return arm
+
+
+def cleanup_arms(task, vid: str, arms: List[Dict[str, Any]]) -> None:
+    for arm in arms:
+        for r in task.cfg["repos"]:
+            if r["role"] == "target" and r["name"] in arm["repos"]:
+                gitops.worktree_remove(r["path"], arm["repos"][r["name"]])
+    shutil.rmtree(task.path("wt", "_v", vid), ignore_errors=True)
+
+
+def _unit_fn(task, arms_by_label: Dict[str, Dict[str, Any]], required: Optional[List[str]],
+             ref_clock: Optional[Dict[int, float]] = None, lane: Optional[str] = None,
+             snap_fn=None):
+    cfg = task.cfg
+    level = cfg["metric"]["level"]
+    serving_doom = level == "serving" and cfg["serving"].get("lifecycle", "doom") == "doom"
+
+    def fn(label: str, block: int, seed: int) -> Dict[str, Any]:
+        arm = arms_by_label[label]
+
+        def inner(ls: Optional[lease.Lease]) -> Dict[str, Any]:
+            idx = ls.indices if ls else []
+            lenv = ls.env(cfg["gpu"].get("env", "HIP_VISIBLE_DEVICES")) if ls else {}
+            if ls and not ls.telemetry_ok and _telemetry_enabled(task):
+                return {"status": "void", "void_reason": "telemetry_unknown", "values": {}}
+            if serving_doom:
+                from .adapters.serving import run_serving_unit  # type: ignore
+
+                return run_serving_unit(task, arm, seed, lease_env=lenv, gpus=idx, required=required)
+            return cmd_adapter.unit(task, arm, seed, cfg["commands"]["bench"],
+                                    timeout_s=cfg["budget"]["timeout_s"], lease_env=lenv, gpus=idx,
+                                    neighbors=_neighbors(idx) if (idx and cfg["gpu"].get("neighbors_idle")) else [],
+                                    ref_clock=ref_clock, required=required,
+                                    telemetry=_telemetry_enabled(task), snap_fn=snap_fn, lane=lane)
+
+        return _with_lease(task, inner)
+
+    return fn
+
+
+def _canary(task, ls_env: Dict[str, str]) -> Optional[float]:
+    c = task.cfg["commands"].get("canary")
+    if not c:
+        return None
+    res = runner.run(c, env=runner.build_env(extra=ls_env), timeout_s=600)
+    p = protocol.parse(res.output)
+    vals = [r["value"] for r in p.refs if r.get("impl") == "canary"] or [r["value"] for r in p.metrics]
+    return util.median(vals)
+
+
+# --------------------------------------------------------------------------- freeze
+
+
+def freeze(task, refreeze: bool = False, units: Optional[int] = None) -> Dict[str, Any]:
+    if task.events.last("freeze") and not refreeze:
+        raise Refused("already frozen; use --refreeze (re-freezing is recorded and invalidates baselines)")
+    cfg = task.cfg
+    if not cfg["commands"]["bench"]:
+        raise DoomError("commands.bench is required before freeze")
+    baseline: Dict[str, str] = {}
+    for r in cfg["repos"]:
+        if not gitops.is_repo(r["path"]):
+            raise DoomError("repo %s is not a git repository: %s" % (r["name"], r["path"]))
+        dirty = gitops.dirty_files(r["path"])
+        if r["role"] == "dep" and dirty:
+            raise Refused("dep repo %s has local changes: %s" % (r["name"], dirty[:5]))
+        baseline[r["name"]] = gitops.rev(r["path"], r["base"] or "HEAD")
+    vid = "freeze-" + runner.new_run_id("f")
+    arm = build_arm(task, "F", {k: v for k, v in baseline.items()}, vid)
+    n = units or cfg["freeze"]["units"]
+    try:
+        fn = _unit_fn(task, {"F": arm}, None)
+        us = []
+        for i in range(n):
+            u = fn("F", i + 1, 1000 + i)
+            u.update(arm="F", block=i + 1, verify_id=vid, t=util.now_ts())
+            task.events.append("unit", {k: u.get(k) for k in ("verify_id", "arm", "block", "status",
+                                                              "void_reason", "values", "duration_s",
+                                                              "run_id", "evidence", "refs")})
+            if u["status"] == "error":
+                raise CheckFailed("baseline bench failed during freeze: %s" % u.get("void_reason"))
+            us.append(u)
+        ok = [u for u in us if u["status"] == "ok"]
+        if len(ok) < 2:
+            raise CheckFailed("freeze needs >= 2 clean units, got %d (void: %s)" % (
+                len(ok), [u.get("void_reason") for u in us if u["status"] != "ok"]))
+        keys = sorted(set.intersection(*[set(u["values"]) for u in ok]))
+        values = {k: util.median([u["values"][k] for u in ok]) for k in keys}
+        noise = util.median([verify.half_range([u["values"][k] for u in ok]) or 0.0 for k in keys]) or 0.0
+        canary = util.median([u.get("refs", {}).get("canary") for u in ok if u.get("refs", {}).get("canary")])
+        durations = [u["duration_s"] for u in ok]
+    finally:
+        cleanup_arms(task, vid, [arm])
+    env_report = util.read_json(task.path("env_report.json"), {}) or {}
+    data = {
+        "baseline": baseline,
+        "contract_hash": schema.contract_hash(cfg),
+        "oracle": oracle_hashes(task, baseline),
+        "invariant_hash": env_report.get("fingerprint_hash"),
+        "noise_floor": noise,
+        "units": len(ok),
+        "values": values,
+        "required_keys": keys,
+        "canary": canary,
+        "unit_s": util.median(durations),
+        "refreeze": refreeze,
+        "verify_id": vid,
+    }
+    task.events.append("freeze", data)
+    if task.state() in ("spec", "preflight"):
+        task.advance("freeze", "frozen", force=task.state() == "spec" and task.kind != "kernel")
+    return data
+
+
+# --------------------------------------------------------------------------- lanes
+
+
+def lane_path(task, lane: str) -> str:
+    return task.path("lanes", "%s.json" % util.slug(lane))
+
+
+def lane_info(task, lane: str) -> Dict[str, Any]:
+    d = util.read_json(lane_path(task, lane), None)
+    if not d:
+        raise DoomError("no such lane %r (doom lane new)" % lane)
+    return d
+
+
+def lane_new(task, lane: str, repos: Optional[List[str]] = None, env: Optional[Dict[str, str]] = None,
+             allowed_env: Optional[List[str]] = None, overlays: Optional[List[str]] = None,
+             base: str = "latest") -> Dict[str, Any]:
+    frozen(task)
+    if os.path.exists(lane_path(task, lane)):
+        raise DoomError("lane %s exists" % lane)
+    commits = latest_commits(task) if base == "latest" else dict(frozen(task)["baseline"])
+    targets = [r for r in task.target_repos() if not repos or r["name"] in repos]
+    wts = {}
+    for r in targets:
+        p = task.path("wt", util.slug(lane), r["name"])
+        gitops.worktree_add(r["path"], p, "doom/%s/%s" % (task.id, util.slug(lane)), commits[r["name"]])
+        gitops.ensure_identity(p)
+        wts[r["name"]] = p
+    info = {"lane": lane, "repos": wts, "base": {k: commits[k] for k in wts}, "env": env or {},
+            "allowed": {"repos": list(wts), "env": sorted(set(allowed_env or []) | set((env or {}).keys()))},
+            "overlays": overlays or [], "cache": task.path("cache", util.slug(lane)), "created": util.now_iso()}
+    util.write_json(lane_path(task, lane), info)
+    task.events.append("lane.new", info, lane=lane)
+    return info
+
+
+def lane_set(task, lane: str, env: Optional[Dict[str, str]] = None, overlays: Optional[List[str]] = None,
+             allowed_env: Optional[List[str]] = None) -> Dict[str, Any]:
+    info = lane_info(task, lane)
+    if env is not None:
+        info["env"].update(env)
+    if overlays is not None:
+        info["overlays"] = overlays
+    if allowed_env:
+        info["allowed"]["env"] = sorted(set(info["allowed"]["env"]) | set(allowed_env))
+    info["allowed"]["env"] = sorted(set(info["allowed"]["env"]) | set(info["env"]))
+    util.write_json(lane_path(task, lane), info)
+    task.events.append("lane.set", {"lane": lane, "env": info["env"], "overlays": info["overlays"]}, lane=lane)
+    return info
+
+
+def lanes(task) -> List[Dict[str, Any]]:
+    d = task.path("lanes")
+    return [util.read_json(os.path.join(d, f), {}) for f in sorted(os.listdir(d)) if f.endswith(".json")] \
+        if os.path.isdir(d) else []
+
+
+def lane_commits(task, lane: str) -> Dict[str, str]:
+    info = lane_info(task, lane)
+    commits = latest_commits(task)
+    for name, wt in info["repos"].items():
+        commits[name] = gitops.rev(wt)
+    return commits
+
+
+# --------------------------------------------------------------------------- try (self-test)
+
+
+def try_(task, lane: str, idea: str, expect: Optional[float], no_bench: bool = False,
+         quick: bool = False) -> Dict[str, Any]:
+    guard.require_can_try(task, lane)
+    fr = frozen(task)
+    check_contract(task)
+    info = lane_info(task, lane)
+    commits = {}
+    with util.file_lock(task.path("lanes", ".%s.lock" % util.slug(lane)), blocking=False) as fd:
+        if fd is None:
+            raise Refused("another try/prep is running on lane %s" % lane)
+        for r in task.target_repos():
+            if r["name"] in info["repos"]:
+                commits[r["name"]] = gitops.snapshot(info["repos"][r["name"]], "[doom try] %s" % idea[:60],
+                                                     r["scope"]["allow"])
+        bad = check_oracle(task, dict(latest_commits(task), **commits))
+        data: Dict[str, Any] = {"lane": lane, "idea": idea, "expect": expect, "commits": commits}
+        if bad:
+            data.update(status="refused", reason="oracle_modified", files=bad)
+            task.events.append("try", data, lane=lane)
+            raise Refused("oracle_modified: protected files changed: %s" % ", ".join(bad))
+        arm = {"label": "lane", "repos": {**{r["name"]: r["path"] for r in task.cfg["repos"]},
+                                          **info["repos"]},
+               "env": dict(info["env"], **overlay.env_of([overlay.load(task, o) for o in info["overlays"]],
+                                                         dict(os.environ))),
+               "cache_dir": info["cache"]}
+        corr = None
+        if task.cfg["commands"]["correctness"]:
+            def run_corr(ls):
+                env = cmd_adapter.arm_env(task, arm, 1, ls.env() if ls else {})
+                return runner.record_run(task, cmd_adapter.substitute(task.cfg["commands"]["correctness"], arm),
+                                         next(iter(info["repos"].values()), None), env,
+                                         task.cfg["budget"]["timeout_s"], lane=lane, tag="correctness")
+            corr = _with_lease(task, run_corr, exclusive=False)
+            data["correctness"] = "pass" if corr.ok else "fail"
+        if corr is not None and not corr.ok:
+            data["status"] = "fail"
+            task.events.append("try", data, lane=lane)
+            return data
+        if not no_bench:
+            bench = task.cfg["commands"]["bench_quick"] if quick and task.cfg["commands"]["bench_quick"] \
+                else task.cfg["commands"]["bench"]
+            saved = task.cfg["commands"]["bench"]
+            task.cfg["commands"]["bench"] = bench
+            try:
+                u = _unit_fn(task, {"lane": arm}, None, lane=lane)("lane", 0, 4242)
+            finally:
+                task.cfg["commands"]["bench"] = saved
+            data["metrics"] = u.get("values")
+            data["unit_status"] = u.get("status")
+            data["void_reason"] = u.get("void_reason")
+            data["run_id"] = u.get("run_id")
+            if u.get("status") == "ok":
+                rs = []
+                for k, v in u["values"].items():
+                    b = fr["values"].get(k)
+                    if b and k.split("/", 1)[-1] == task.cfg["metric"]["name"]:
+                        rs.append(verify.norm(v, task.cfg["metric"]["direction"]) /
+                                  verify.norm(b, task.cfg["metric"]["direction"]))
+                data["self_r"] = util.geomean(rs)
+            data["status"] = "ok" if u.get("status") == "ok" else "fail"
+        else:
+            data["status"] = "ok"
+        data["label"] = "self-test (unpaired; not an official number)"
+        task.events.append("try", data, lane=lane)
+        return data
+
+
+# --------------------------------------------------------------------------- milestones
+
+
+def _next_n(task) -> int:
+    ms = milestones(task)
+    plans = [e["data"]["n"] for e in task.events.filter("ms.plan")]
+    closed = {m["n"] for m in ms}
+    open_plans = [n for n in plans if n not in closed and not _dropped(task, n)]
+    if open_plans:
+        return max(open_plans)
+    return (ms[-1]["n"] + 1) if ms else 1
+
+
+def _dropped(task, n: int) -> bool:
+    evs = [e for e in task.events.read() if e["kind"] in ("ms.plan", "ms.drop") and e["data"].get("n") == n]
+    return bool(evs) and evs[-1]["kind"] == "ms.drop"
+
+
+def current_plan(task) -> Optional[Dict[str, Any]]:
+    n = _next_n(task)
+    ev = task.events.last("ms.plan", pred=lambda e: e["data"]["n"] == n)
+    if ev and not _dropped(task, n) and n not in {m["n"] for m in milestones(task)}:
+        return ev["data"]
+    return None
+
+
+def plan(task, title: str, expect: Optional[float], category: Optional[str] = None,
+         lanes_: Optional[List[str]] = None, basis: str = "", ceiling: Optional[float] = None,
+         bootstrap: bool = False) -> Dict[str, Any]:
+    frozen(task)
+    if current_plan(task):
+        raise Refused("milestone M%d is already planned (prep/close it or `doom ms drop`)" % _next_n(task))
+    ms = milestones(task)
+    n = (ms[-1]["n"] + 1) if ms else (0 if bootstrap else 1)
+    nf = frozen(task)["noise_floor"] or 0.0
+    warn = []
+    if expect is None and not bootstrap:
+        raise DoomError("--expect is required (predicted relative gain, e.g. 0.08)")
+    if expect is not None and expect < 2 * nf:
+        warn.append("expect %.3f < 2 x noise floor %.3f: this A/B cannot answer the question; screen at "
+                    "a lower level or justify with --force" % (expect, nf))
+    promised = ms[-1].get("next") if ms else None
+    deviation = bool(promised and title.strip() and promised.strip() and
+                     not (title.strip() in promised or promised in title.strip()))
+    data = {"n": n, "title": title, "expect": expect, "category": category or task.cfg.get("category"),
+            "lanes": lanes_ or [], "basis": basis, "ceiling": ceiling, "bootstrap": bootstrap,
+            "deviation": deviation, "promised": promised, "warnings": warn}
+    task.events.append("ms.plan", data)
+    gate_mode = task.cfg["gates"]["plan"]
+    first = not ms and not bootstrap
+    if (first or deviation) and gate_mode == "ask" and not guard.delegation(task):
+        task.events.append("brief", {"text": "M%d 计划待批准：%s（预期 %+.1f%%%s）" % (
+            n, title, (expect or 0) * 100, "；偏离上次承诺：%s" % promised if deviation else ""),
+            "ask": True, "gate": "plan"})
+        data["gate"] = "plan"
+    if deviation:
+        task.events.append("deviation", {"what": "plan differs from promised next step",
+                                         "promised": promised, "planned": title})
+    if task.state() in ("freeze", "triage", "learn", "report", "survey", "loop"):
+        try:
+            task.advance("plan", "ms.plan M%d" % n)
+        except Refused:
+            pass
+    return data
+
+
+def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
+         snap_fn=None, sleep=time.sleep) -> Dict[str, Any]:
+    pl = current_plan(task)
+    if not pl:
+        raise Refused("no planned milestone (doom ms plan)")
+    pend = [g for g in guard.pending_gates(task) if g["data"].get("gate") in ("plan", "spec")]
+    if pend and not guard.delegation(task):
+        raise Refused("plan gate not answered yet")
+    check_contract(task)
+    cfg = task.cfg
+    fr = frozen(task)
+    info = lane_info(task, lane)
+    P = latest_commits(task)
+    C = dict(P)
+    for name, wt in info["repos"].items():
+        if gitops.dirty_files(wt):
+            raise Refused("lane %s repo %s has uncommitted changes; run doom try first" % (lane, name))
+        C[name] = gitops.rev(wt)
+    bad = check_oracle(task, C)
+    if bad:
+        raise Refused("oracle_modified: %s" % ", ".join(bad))
+    lane_overlays = info.get("overlays") or []
+    # The reference arm carries the overlays/env that are already part of the last milestone.
+    ms = milestones(task)
+    ref_env = dict(ms[-1].get("env", {})) if ms else {}
+    ref_ovl = list(ms[-1].get("overlays", [])) if ms else []
+    cand_env = dict(ref_env, **info["env"])
+    cand_ovl = sorted(set(ref_ovl) | set(lane_overlays))
+    vid = "v" + runner.new_run_id("v")[1:]
+    level = cfg["metric"]["level"]
+    unit_s = fr.get("unit_s") or 0
+    cheap = unit_s and unit_s < cfg["verify"]["cheap_unit_s"]
+    if cum is None:
+        cum = bool(cheap) or (len(ms) + 1) % cfg["verify"]["cum_every"] == 0
+    three = bool(cheap) and bool(ms)  # F, P, C together when units are cheap and P != F
+    arms_spec = {"P": (P, ref_env, ref_ovl), "C": (C, cand_env, cand_ovl)}
+    if three:
+        arms_spec["F"] = (dict(fr["baseline"]), {}, [])
+    arms: Dict[str, Dict[str, Any]] = {}
+    try:
+        for label, (commits, env, ovl) in arms_spec.items():
+            arms[label] = build_arm(task, label, commits, vid, env=env, overlays=ovl, lane=lane)
+        declared = sorted(set(info["allowed"]["env"]) | set(cand_env) | set(ref_env))
+        differ = overlay.assert_legs_differ(arms["P"], arms["C"], declared)
+        key = verify.verify_key(arms["C"]["identity"], fr["contract_hash"], "inc")
+        prior = verify.prior_verdicts(task, key)
+        if len(prior) >= cfg["verify"]["max_verdicts"] and not force:
+            raise Refused("sampling cap: %d complete verdict(s) already exist for this candidate "
+                          "(verify.max_verdicts=%d); results are pooled, do not re-roll" % (
+                              len(prior), cfg["verify"]["max_verdicts"]))
+        blocks = cfg["verify"]["blocks3"] if three else cfg["verify"]["blocks"]
+        n_units = blocks * (3 if three else 2)
+        est = verify.estimate_seconds(n_units, unit_s)
+        bud_h = cfg["budget"]["max_hours"] - guard.budget(task)["hours"]
+        if est and est / 3600.0 > bud_h and not force:
+            raise Refused("estimated verification time %.1f h exceeds remaining budget %.1f h" % (est / 3600, bud_h))
+        task.events.append("ms.prep", {"n": pl["n"], "lane": lane, "candidate": C, "verify_id": vid,
+                                       "key": key, "three_arm": three, "blocks": blocks,
+                                       "estimate_s": est, "differs_in": differ["differs_in"]}, lane=lane)
+        gates_res: List[Dict[str, Any]] = []
+        # correctness on candidate (shared lease) ------------------------------------
+        ccmd = cfg["commands"]["correctness"]
+        if ccmd:
+            def run_corr(ls):
+                env = cmd_adapter.arm_env(task, arms["C"], 7, ls.env() if ls else {})
+                return runner.record_run(task, cmd_adapter.substitute(ccmd, arms["C"]),
+                                         next(iter(arms["C"]["repos"].values()), None), env,
+                                         cfg["budget"]["timeout_s"], lane=lane, tag="correctness")
+            gates_res.append(g_correct.evaluate(_with_lease(task, run_corr, exclusive=False), ccmd))
+        else:
+            gates_res.append(g_correct.evaluate(None, ""))
+        pcmd = cfg["commands"]["parity"]
+        if level == "serving" and not pcmd and cfg["serving"].get("lifecycle", "doom") == "doom":
+            gates_res.extend(serving_quality_gates(task, arms["P"], arms["C"], lane))
+        else:
+            pr = None
+            if pcmd:
+                def run_par(ls):
+                    extra = {"DOOM_REF_" + k.upper().replace("-", "_"): v for k, v in arms["P"]["repos"].items()}
+                    extra.update(ls.env() if ls else {})
+                    env = cmd_adapter.arm_env(task, arms["C"], 7, extra)
+                    return runner.record_run(task, cmd_adapter.substitute(pcmd, arms["C"]),
+                                             next(iter(arms["C"]["repos"].values()), None), env,
+                                             cfg["budget"]["timeout_s"], lane=lane, tag="parity")
+                pr = _with_lease(task, run_par, exclusive=False)
+            gates_res.append(g_parity.evaluate(pr, pcmd, "step" if level == "serving" else level))
+        # official measurement -------------------------------------------------------
+        letters = {"F": "F", "P": "P", "C": "C"} if three else {"A": "P", "B": "C"}
+        ufn = _unit_fn(task, arms, fr.get("required_keys"), lane=lane, snap_fn=snap_fn)
+        units = verify.run_design(task, vid, letters, blocks, ufn, cfg["verify"]["max_void_retries"],
+                                  wait_s=cfg["verify"]["regime_wait_s"] if _telemetry_enabled(task) else 0,
+                                  lane=lane, sleep=sleep)
+        pooled = units + _prior_units(task, prior)
+        max_noise = cfg["serving"]["max_noise"] if level == "serving" else cfg["verify"]["max_noise"]
+        inc = verify.decide(pooled, "P", "C", cfg, primary=_primary(task), max_noise=max_noise,
+                            expected_blocks=blocks)
+        inc.update(verify_id=vid, key=key, kind="inc", arms=letters, pooled_from=[p["data"]["verify_id"] for p in prior])
+        task.events.append("verify", inc, lane=lane)
+        cumd = None
+        if three:
+            cumd = verify.decide(units, "F", "C", cfg, primary=_primary(task), max_noise=max_noise,
+                                 expected_blocks=blocks)
+            cumd.update(verify_id=vid, key=verify.verify_key(arms["C"]["identity"], fr["contract_hash"], "cum"),
+                        kind="cum", arms=letters, measured=True)
+            task.events.append("verify", cumd, lane=lane)
+        gates_res.append(g_engage.evaluate(units, "P", "C", cfg))
+        if g_review.needed(pl.get("expect"), inc.get("r"), cfg["verify"]["review_ratio"]):
+            gates_res.append({"gate": "review", "result": "unvalidated",
+                              "detail": {"reason": "measured gain > %.1fx expected; independent review "
+                                         "required (doom ms review --outcome ...)" % cfg["verify"]["review_ratio"]}})
+        for g in gates_res:
+            task.events.append("gate", dict(g, verify_id=vid, level=level), lane=lane)
+        cfg_eff = dict(cfg, _review_triggered=any(g["gate"] == "review" for g in gates_res))
+        block = gates_blocking(gates_res, level, cfg_eff)
+        out = {"n": pl["n"], "verify_id": vid, "inc": inc, "cum": cumd, "gates": gates_res,
+               "blocking": block, "candidate": C, "env": cand_env, "overlays": cand_ovl}
+        util.write_json(task.path("milestones", "M%d" % pl["n"], "prep-%s.json" % vid), out)
+        return out
+    finally:
+        cleanup_arms(task, vid, list(arms.values()))
+
+
+def serving_quality_gates(task, ref_arm: Dict[str, Any], cand_arm: Dict[str, Any],
+                          lane: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Four-hash parity + 4-category smoke (+ gsm8k when required) on doom-managed servers."""
+    from .adapters.serving import get_adapter
+    from .gates import accuracy, serving_parity
+    from .gates import requirement
+
+    cfg = task.cfg
+    s = cfg["serving"]
+    outs: Dict[str, Any] = {}
+
+    def lifecycle(arm: Dict[str, Any], label: str) -> None:
+        def inner(ls):
+            env = cmd_adapter.arm_env(task, arm, 11, ls.env() if ls else {})
+            ad = get_adapter(s.get("framework", "sglang"))(
+                {"port": s.get("port", 30000), "startup_s": s["startup_s"], "stall_s": s["stall_s"],
+                 "stop_s": s["stop_s"]}, task.mkdir("runs", runner.new_run_id("q")), env=env,
+                gpus=ls.indices if ls else [])
+            ad.start(cmd_adapter.substitute(s["launch"], arm))
+            try:
+                if ad.wait_ready() != "READY":
+                    outs[label] = {"error": "%s: %s" % (ad.outcome, ad.outcome_reason)}
+                    return
+                url = ad.base_url()
+                o = {"p1": serving_parity.collect(url, seed=0), "p2": serving_parity.collect(url, seed=0)}
+                if label == "C":
+                    o["smoke"] = accuracy.smoke(url)
+                if requirement("gsm8k", "serving", cfg) == "R" or cfg["gates"]["accuracy"].get("gsm8k") is True:
+                    o["gsm8k"] = accuracy.gsm8k(url, n=cfg["gates"]["accuracy"].get("gsm8k_n", 200),
+                                                data_path=cfg["gates"]["accuracy"].get("gsm8k_data"))
+                outs[label] = o
+            finally:
+                ad.stop()
+        _with_lease(task, inner)
+
+    lifecycle(ref_arm, "P")
+    lifecycle(cand_arm, "C")
+    res: List[Dict[str, Any]] = []
+    from .gates import result as gres
+
+    if "error" in outs.get("P", {}) or "error" in outs.get("C", {}):
+        err = outs.get("P", {}).get("error") or outs.get("C", {}).get("error")
+        return [gres("parity", "unvalidated", {"reason": err}), gres("smoke", "unvalidated", {"reason": err})]
+    par = serving_parity.parity(outs["P"]["p1"], outs["P"]["p2"], outs["C"]["p1"], outs["C"]["p2"])
+    if par["result"] == "n/a":
+        par.setdefault("detail", {})["na_ok"] = True
+        task.cfg["gates"].setdefault("required", {})["smoke"] = True
+    res.append(par)
+    res.append(dict(outs["C"]["smoke"], gate="smoke"))
+    if "gsm8k" in outs["C"]:
+        res.append(accuracy.gate_gsm8k(outs["P"].get("gsm8k"), outs["C"]["gsm8k"],
+                                       cfg["gates"]["accuracy"].get("gsm8k_tol", 0.01)))
+    return res
+
+
+def _primary(task) -> Optional[List[str]]:
+    fr = frozen(task)
+    name = task.cfg["metric"]["name"]
+    keys = [k for k in fr.get("required_keys", []) if k.split("/", 1)[-1] == name]
+    return keys or None
+
+
+def _prior_units(task, prior: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    vids = {p["data"]["verify_id"] for p in prior}
+    out = []
+    for e in task.events.filter("unit"):
+        d = e["data"]
+        if d.get("verify_id") in vids:
+            u = dict(d, t=e["ts"])
+            u["block"] = (d["verify_id"], d["block"])
+            # map design letters back to arm labels used by decide (P/C)
+            out.append(u)
+    return out
+
+
+def last_prep(task, n: int) -> Optional[Dict[str, Any]]:
+    d = task.path("milestones", "M%d" % n)
+    if not os.path.isdir(d):
+        return None
+    files = sorted((os.path.getmtime(os.path.join(d, f)), f) for f in os.listdir(d) if f.startswith("prep-"))
+    return util.read_json(os.path.join(d, files[-1][1])) if files else None
+
+
+def review(task, n: int, reviewer: str, findings: str, outcome: Optional[str] = None) -> Dict[str, Any]:
+    data = {"n": n, "reviewer": reviewer, "findings": findings, "outcome": outcome}
+    task.events.append("ms.review", data)
+    if outcome:
+        g = g_review.record(outcome, findings, reviewer)
+        task.events.append("gate", dict(g, level=task.cfg["metric"]["level"]))
+    return data
+
+
+def _review_ok(task, n: int, prep_out: Dict[str, Any]) -> bool:
+    if not any(g["gate"] == "review" for g in prep_out["gates"]):
+        return True
+    ev = task.events.last("ms.review", pred=lambda e: e["data"]["n"] == n and e["data"].get("outcome"))
+    return bool(ev and ev["data"]["outcome"] in ("second-order", "confirmed"))
+
+
+def close(task, n: Optional[int], what: str, why: str, next_step: Optional[str], terminal: bool = False,
+          tests: str = "", diff_summary: str = "", bootstrap: bool = False) -> Dict[str, Any]:
+    from .report import card as card_mod
+
+    pl = current_plan(task)
+    if not pl:
+        raise Refused("no planned milestone to close")
+    n = pl["n"] if n is None else n
+    if n != pl["n"]:
+        raise Refused("milestone to close is M%d" % pl["n"])
+    if not next_step and not terminal:
+        raise Refused("a next-step promise (--next) or --terminal is required")
+    if pl.get("bootstrap") or bootstrap:
+        lane = pl["lanes"][0] if pl["lanes"] else None
+        prep_out = None
+        commits = lane_commits(task, lane) if lane else latest_commits(task)
+        verdict = "bootstrap"
+        env = {}
+        ovl: List[str] = []
+    else:
+        prep_out = last_prep(task, n)
+        if not prep_out:
+            raise Refused("no official verification for M%d (doom ms prep)" % n)
+        inc = prep_out["inc"]
+        if inc.get("verdict") != "accepted":
+            raise Refused("M%d verdict is %r (%s); only 'accepted' can close a performance milestone" % (
+                n, inc.get("verdict"), inc.get("reason", "")))
+        regress = [c for c in inc.get("regress_cases", [])]
+        if regress and not task.events.last("decide", pred=lambda e: e["data"].get("gate") == "regress-M%d" % n):
+            task.events.append("brief", {"text": "M%d 有 case 回退：%s" % (n, [c["key"] for c in regress]),
+                                         "ask": True, "gate": "regress-M%d" % n})
+            raise Refused("per-case regression needs a human decision (gate regress-M%d)" % n)
+        remaining = [g for g in prep_out["blocking"]
+                     if not (g["gate"] == "review" and _review_ok(task, n, prep_out))]
+        if remaining:
+            raise Refused("blocking gates: %s" % ", ".join("%s=%s" % (g["gate"], g["result"]) for g in remaining))
+        if not _review_ok(task, n, prep_out):
+            raise Refused("independent review required before close (doom ms review --outcome ...)")
+        commits = prep_out["candidate"]
+        verdict = inc["verdict"]
+        env = prep_out.get("env", {})
+        ovl = prep_out.get("overlays", [])
+    if prep_out:
+        rv = task.events.last("gate", pred=lambda e: e["data"].get("gate") == "review")
+        if rv and any(g["gate"] == "review" for g in prep_out["gates"]):
+            prep_out = dict(prep_out, gates=[(dict(rv["data"]) if g["gate"] == "review" else g)
+                                             for g in prep_out["gates"]])
+    head = task.events.head()
+    tag = "%s-M%d" % (task.id, n)
+    card = card_mod.render(task, n=n, title=pl["title"], what=what, why=why, plan=pl, prep=prep_out,
+                           tests=tests, diff_summary=diff_summary, next_step=next_step or "（终止）",
+                           chain=head, verdict=verdict)
+    for r in task.target_repos():
+        sha = commits[r["name"]]
+        gitops.tag(r["path"], tag, sha, card)
+        gitops.git(r["path"], "branch", "-f", "doom/%s/milestones" % task.id, sha)
+    util.write_text(task.path("milestones", "M%d" % n, "CARD.md"), card)
+    data = {"n": n, "tag": tag, "title": pl["title"], "commits": commits, "expect": pl.get("expect"),
+            "measured_inc": (prep_out or {}).get("inc", {}).get("r"),
+            "measured_cum": ((prep_out or {}).get("cum") or {}).get("r"),
+            "verdict": verdict, "strong": (prep_out or {}).get("inc", {}).get("strong"),
+            "noise": (prep_out or {}).get("inc", {}).get("noise"),
+            "verify_id": (prep_out or {}).get("verify_id"), "chain": head, "anchor": "local",
+            "next": next_step, "terminal": terminal, "env": env, "overlays": ovl,
+            "what": what, "why": why, "category": pl.get("category")}
+    task.events.append("ms.close", data)
+    if task.state() == "plan":
+        task.advance("loop", "M%d closed" % n)
+    return data
+
+
+def push(task, n: Optional[int] = None) -> Dict[str, Any]:
+    ms = milestones(task)
+    if not ms:
+        raise Refused("no closed milestone")
+    m = ms[-1] if n is None else next((x for x in ms if x["n"] == n), None)
+    if not m:
+        raise DoomError("no closed milestone M%s" % n)
+    mode = task.cfg["git"]["push"]
+    if mode in ("ask", "first-ask"):
+        ok = task.events.last("decide", pred=lambda e: e["data"].get("gate") == "push")
+        if not ok:
+            if not any(g["data"].get("gate") == "push" for g in guard.pending_gates(task)):
+                task.events.append("brief", {"text": "推送前需要确认远端 URL 和分支（gate push）", "ask": True,
+                                             "gate": "push"})
+            raise Refused("push target not confirmed (gate push)")
+    manifest_p = task.path("milestones", "M%d" % m["n"], "publish.json")
+    man = util.read_json(manifest_p, None) or {"n": m["n"], "tag": m["tag"], "repos": {}}
+    remote = task.cfg["git"].get("remote") or "origin"
+    for r in task.target_repos():
+        st = man["repos"].get(r["name"], {})
+        if st.get("status") == "ok":
+            continue
+        branch = task.cfg["git"].get("branch") or "doom/%s/milestones" % task.id
+        res = gitops.push(r["path"], remote, ["%s:refs/heads/%s" % (m["commits"][r["name"]], branch),
+                                              "refs/tags/%s" % m["tag"]])
+        status = "ok" if all(v == "ok" for v in res.values()) else "error"
+        man["repos"][r["name"]] = {"status": status, "detail": res, "remote": remote, "branch": branch}
+        util.write_json(manifest_p, man)
+    allok = all(v["status"] == "ok" for v in man["repos"].values())
+    task.events.append("ms.push", {"n": m["n"], "repos": man["repos"], "complete": allok})
+    if allok:
+        task.events.append("anchor", {"n": m["n"], "level": "external", "chain": m["chain"],
+                                      "via": "git push"})
+    return man
+
+
+def drop(task, n: Optional[int] = None) -> Dict[str, Any]:
+    pl = current_plan(task)
+    if not pl or (n is not None and pl["n"] != n):
+        raise Refused("no open milestone plan to drop")
+    task.events.append("ms.drop", {"n": pl["n"], "title": pl["title"]})
+    return {"dropped": pl["n"]}
+
+
+def revoke(task, remote_ok: bool = False) -> Dict[str, Any]:
+    ms = milestones(task)
+    if not ms:
+        raise Refused("no closed milestone to revoke")
+    m = ms[-1]
+    pushed = task.events.last("ms.push", pred=lambda e: e["data"]["n"] == m["n"] and e["data"].get("complete"))
+    if pushed and not remote_ok:
+        if not task.events.last("decide", pred=lambda e: e["data"].get("gate") == "revoke-remote"):
+            task.events.append("brief", {"text": "M%d 已推送，撤回需要覆盖远端（gate revoke-remote）" % m["n"],
+                                         "ask": True, "gate": "revoke-remote"})
+            raise Refused("M%d was pushed; overwriting the remote needs approval (gate revoke-remote)" % m["n"])
+    prev = ms[-2]["commits"] if len(ms) > 1 else frozen(task)["baseline"]
+    for r in task.target_repos():
+        gitops.git(r["path"], "tag", "-d", m["tag"], check=False)
+        gitops.git(r["path"], "branch", "-f", "doom/%s/milestones" % task.id, prev[r["name"]])
+    task.events.append("ms.revoke", {"n": m["n"], "tag": m["tag"], "remote_ok": remote_ok})
+    return {"revoked": m["n"]}

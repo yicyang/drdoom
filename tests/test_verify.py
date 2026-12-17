@@ -1,0 +1,104 @@
+import itertools
+import random
+
+from tests.helpers import DoomTestCase
+
+from doom import schema, verify
+
+
+def cfg(**over):
+    c = schema.normalize({"id": "x", "metric": {"name": "lat", "direction": "min", "min_improve": 0.02}})
+    for k, v in over.items():
+        c["verify"][k] = v
+    return c
+
+
+def units(ref_vals, cand_vals, ref="P", cand="C", key="a/lat"):
+    out = []
+    t = 0
+    for b, (ra, cb) in enumerate(zip(ref_vals, cand_vals), 1):
+        seq = [(ref, ra), (cand, cb)] if b % 2 else [(cand, cb), (ref, ra)]
+        for arm, v in seq:
+            t += 1
+            out.append({"arm": arm, "block": b, "status": "ok", "values": {key: v}, "t": t})
+    return out
+
+
+class OrderTest(DoomTestCase):
+    def test_two_arm_abba(self):
+        self.assertEqual([a for _, a in verify.order(["A", "B"], 4)], list("ABBAABBA"))
+        with self.assertRaises(ValueError):
+            verify.order(["A", "B"], 3)
+
+    def test_williams_balances_carryover(self):
+        seq = verify.order(["F", "P", "C"], 6)
+        self.assertEqual(len(seq), 18)
+        pairs = {}
+        for k in range(1, 7):
+            arms = [a for b, a in seq if b == k]
+            for x, y in zip(arms, arms[1:]):
+                pairs[(x, y)] = pairs.get((x, y), 0) + 1
+        self.assertEqual(set(pairs.values()), {2})
+        self.assertEqual(len(pairs), 6)
+
+    def test_k_min_table(self):
+        self.assertEqual([verify.k_min(n) for n in (4, 6, 8, 10, 12)], [4, 5, 7, 8, 9])
+
+
+class DecideTest(DoomTestCase):
+    def test_accepted_strong(self):
+        d = verify.decide(units([100, 101, 100, 99], [80, 81, 80, 79]), "P", "C", cfg())
+        self.assertEqual(d["verdict"], "accepted")
+        self.assertTrue(d["strong"])
+        self.assertAlmostEqual(d["r"], 1.25, places=2)
+
+    def test_stack_when_sign_test_fails(self):
+        # median clearly better, but one block goes the wrong way
+        # the reference arm moves against the candidate in block 2: median ratio is high but only 3/4 agree
+        d = verify.decide(units([100, 96, 100, 100], [90, 97, 90, 90]), "P", "C", cfg(max_noise=0.2))
+        self.assertEqual(d["verdict"], "stack")
+        self.assertFalse(d["strong"])
+
+    def test_noisy(self):
+        d = verify.decide(units([100, 120, 90, 110], [80, 100, 70, 95]), "P", "C", cfg())
+        self.assertEqual(d["verdict"], "noisy")
+
+    def test_flat_and_regressed(self):
+        d = verify.decide(units([100, 100.2, 99.9, 100.1], [100.1, 100, 100.2, 99.9]), "P", "C", cfg())
+        self.assertEqual(d["verdict"], "flat")
+        d = verify.decide(units([100, 100, 100, 100], [110, 110.2, 109.9, 110]), "P", "C", cfg())
+        self.assertEqual(d["verdict"], "regressed")
+
+    def test_drift(self):
+        # both arms warm up monotonically by ~6% across the run
+        d = verify.decide(units([100, 98, 96, 94], [97, 95, 93, 91]), "P", "C", cfg())
+        self.assertEqual(d["verdict"], "drift")
+
+    def test_void_when_blocks_missing(self):
+        u = units([100, 100, 100, 100], [80, 80, 80, 80])
+        u[-1]["status"] = "void"
+        d = verify.decide(u, "P", "C", cfg(), expected_blocks=4)
+        self.assertEqual(d["verdict"], "void")
+
+    def test_per_case_regression_and_secondary_metric(self):
+        u = []
+        t = 0
+        for b in range(1, 5):
+            for arm in (("P", "C") if b % 2 else ("C", "P")):
+                t += 1
+                good = arm == "C"
+                u.append({"arm": arm, "block": b, "status": "ok", "t": t,
+                          "values": {"a/lat": 80 if good else 100, "b/lat": 90 if good else 100,
+                                     "c/lat": 110 if good else 100, "c/throughput": 90 if good else 100}})
+        d = verify.decide(u, "P", "C", cfg())
+        keys = {c["key"] for c in d["regress_cases"]}
+        self.assertIn("c/lat", keys)
+        self.assertIn("c/throughput", keys)  # throughput direction inferred as max
+
+    def test_more_samples_do_not_make_acceptance_harder(self):
+        rng = random.Random(1)
+        ref = [100 * (1 + rng.uniform(-0.005, 0.005)) for _ in range(12)]
+        cand = [90 * (1 + rng.uniform(-0.005, 0.005)) for _ in range(12)]
+        for n in (4, 8, 12):
+            d = verify.decide(units(ref[:n], cand[:n]), "P", "C", cfg())
+            self.assertEqual(d["verdict"], "accepted", n)

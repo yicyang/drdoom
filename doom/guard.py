@@ -1,0 +1,182 @@
+"""Guards (budgets, gates, steer acks) and evidence-based liveness (prompt v2 §8.3)."""
+from __future__ import annotations
+
+import os
+import time
+from typing import Any, Dict, List, Optional
+
+from .core import Refused
+
+PROGRESS = ("try", "verify", "ms.plan", "ms.prep", "ms.close", "note", "freeze", "lane.new",
+            "profile", "analyze", "triage", "learn", "report", "state")
+
+
+def pending_gates(task) -> List[Dict[str, Any]]:
+    evs = task.events.read()
+    open_ = {}
+    for e in evs:
+        d = e.get("data", {})
+        if e["kind"] == "brief" and d.get("ask"):
+            open_[d.get("gate") or "q%d" % e["seq"]] = e
+        elif e["kind"] == "decide":
+            open_.pop(d.get("gate"), None)
+            if d.get("gate") == "auto":
+                open_.clear()
+    return list(open_.values())
+
+
+def delegation(task, now: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    now = now or time.time()
+    ev = task.events.last("decide", pred=lambda e: e["data"].get("delegate_until"))
+    if ev and ev["data"]["delegate_until"] > now:
+        return ev["data"]
+    return None
+
+
+def unacked_steers(task) -> List[Dict[str, Any]]:
+    evs = task.events.read()
+    acked = set()
+    for e in evs:
+        if e["kind"] == "note" and e["data"].get("ack"):
+            acked.add(int(e["data"]["ack"]))
+    return [e for e in evs if e["kind"] == "steer" and e["seq"] not in acked]
+
+
+def budget(task, lane: Optional[str] = None) -> Dict[str, Any]:
+    b = task.cfg["budget"]
+    evs = task.events.read()
+    tries = [e for e in evs if e["kind"] == "try" and (lane is None or e.get("lane") == lane)]
+    t0 = evs[0]["ts"] if evs else time.time()
+    hours = (time.time() - t0) / 3600.0
+    streak = 0
+    for e in reversed(tries):
+        if e["data"].get("status") == "ok":
+            break
+        streak += 1
+    no_imp = 0
+    best = None
+    for e in tries:
+        r = e["data"].get("self_r")
+        if r is not None and (best is None or r > best * (1 + task.cfg["metric"]["min_improve"])):
+            best = r
+            no_imp = 0
+        else:
+            no_imp += 1
+    exceeded = []
+    if len([e for e in evs if e["kind"] == "try"]) >= b["max_attempts"]:
+        exceeded.append("max_attempts")
+    if hours >= b["max_hours"]:
+        exceeded.append("max_hours")
+    if lane and streak >= b["max_fail_streak"]:
+        exceeded.append("max_fail_streak")
+    if lane and no_imp >= b["max_no_improve"]:
+        exceeded.append("max_no_improve")
+    return {"attempts": len(tries), "hours": round(hours, 2), "fail_streak": streak,
+            "no_improve": no_imp, "exceeded": exceeded}
+
+
+def _latest_mtime(paths: List[str], limit: int = 5000) -> float:
+    best = 0.0
+    n = 0
+    for root in paths:
+        if not os.path.isdir(root):
+            continue
+        for dp, dns, fns in os.walk(root):
+            dns[:] = [d for d in dns if d not in (".git", "__pycache__", "node_modules")]
+            for fn in fns:
+                n += 1
+                if n > limit:
+                    return best
+                try:
+                    best = max(best, os.path.getmtime(os.path.join(dp, fn)))
+                except OSError:
+                    pass
+    return best
+
+
+def liveness(task, now: Optional[float] = None) -> Dict[str, Any]:
+    now = now or time.time()
+    b = task.cfg["budget"]
+    evs = task.events.read()
+    if not evs:
+        return {"status": "ok"}
+    hb = b["heartbeat_min"] * 60
+    last = evs[-1]
+    idle = now - last["ts"]
+    runs_open = _open_runs(task, now)
+    if runs_open:
+        lost = [r for r in runs_open if r["lost"]]
+        if lost:
+            return {"status": "run_lost", "runs": lost}
+        return {"status": "ok", "running": runs_open}
+    if task.state() == "done" or task.stopped():
+        return {"status": "ok", "final": True}
+    if pending_gates(task) and idle > hb:
+        return {"status": "await_user", "idle_min": round(idle / 60, 1)}
+    progress = [e for e in evs if e["kind"] in PROGRESS]
+    last_prog = progress[-1]["ts"] if progress else evs[0]["ts"]
+    briefs = [e for e in evs if e["kind"] == "brief"]
+    last_brief = briefs[-1]["ts"] if briefs else evs[0]["ts"]
+    if idle > hb:
+        mt = _latest_mtime([task.path("wt"), task.path("notes")])
+        if mt > last["ts"]:
+            return {"status": "no_record", "idle_min": round(idle / 60, 1)}
+        sev = "crit" if idle > 3 * hb else "warn"
+        return {"status": "stale", "severity": sev, "idle_min": round(idle / 60, 1)}
+    if now - last_prog > b["spin_min"] * 60:
+        mt = _latest_mtime([task.path("wt")])
+        if mt < last_prog:
+            return {"status": "spin", "since_progress_min": round((now - last_prog) / 60, 1)}
+    if last_prog > last_brief and now - last_brief > b["report_min"] * 60:
+        return {"status": "no_report", "since_report_min": round((now - last_brief) / 60, 1)}
+    return {"status": "ok"}
+
+
+def _open_runs(task, now: float) -> List[Dict[str, Any]]:
+    out = []
+    root = task.path("runs")
+    if not os.path.isdir(root):
+        return out
+    timeout = task.cfg["budget"]["timeout_s"]
+    for rid in os.listdir(root):
+        p = os.path.join(root, rid)
+        if os.path.exists(os.path.join(p, "cmd.txt")) and not os.path.exists(os.path.join(p, "meta.json")):
+            started = os.path.getmtime(os.path.join(p, "cmd.txt"))
+            out.append({"run_id": rid, "age_s": round(now - started), "lost": now - started > timeout + 300})
+    return out
+
+
+def reminders(task) -> List[str]:
+    out = []
+    for g in pending_gates(task):
+        out.append("待人回答的 gate [%s]：%s（用 doom decide --gate %s 记录答复）" % (
+            g["data"].get("gate"), g["data"].get("text", "")[:80], g["data"].get("gate")))
+    for s in unacked_steers(task):
+        out.append("未确认的 steer #%d：%s（处理后 doom note --ack %d）" % (s["seq"], s["data"].get("text", "")[:80],
+                                                                  s["seq"]))
+    if task.stopped():
+        out.append("任务已被 steer --stop 停止：不要开始新的尝试，整理并收尾")
+    bud = budget(task)
+    if bud["exceeded"]:
+        out.append("预算已用尽：%s" % ", ".join(bud["exceeded"]))
+    lv = liveness(task)
+    if lv["status"] not in ("ok",):
+        out.append("活性：%s %s" % (lv["status"], {k: v for k, v in lv.items() if k != "status"}))
+    ok, problems = task.events.audit()
+    if not ok:
+        out.append("事件日志完整性问题：%s" % "; ".join(problems[:3]))
+    return out
+
+
+def require_can_try(task, lane: str) -> None:
+    if task.stopped():
+        raise Refused("task is stopped (steer --stop)")
+    pg = [g for g in pending_gates(task) if g["data"].get("gate") in ("spec", "plan", "ceiling")]
+    if pg and not delegation(task):
+        raise Refused("unanswered gate(s): %s" % ", ".join(g["data"]["gate"] for g in pg))
+    bud = budget(task, lane)
+    if bud["exceeded"]:
+        raise Refused("budget exhausted: %s" % ", ".join(bud["exceeded"]), detail=bud)
+    un = unacked_steers(task)
+    if un:
+        raise Refused("unacknowledged steer message(s): %s" % ", ".join("#%d" % s["seq"] for s in un))

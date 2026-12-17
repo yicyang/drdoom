@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.doomsday/
+/planning/refs/
+*.egg-info/
+build/
+dist/

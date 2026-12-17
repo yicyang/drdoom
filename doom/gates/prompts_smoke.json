@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "max_tokens": 1024,
+  "note": "Accuracy smoke prompts (prompt v2 §6.7). 'expected' = objective answer (numbers are normalized; strings matched case-insensitively as words); 'must_contain' = substrings the answer must include. Open prompts only get empty / truncated / garbled checks.",
+  "categories": {
+    "math": [
+      {"id": "math-1", "prompt": "What is 17 * 23? Give the final answer as a number.", "expected": "391"},
+      {"id": "math-2", "prompt": "A shop sells pencils at 3 dollars each. Tom buys 12 pencils and pays with a 50 dollar bill. How much change does he get, in dollars?", "expected": "14"},
+      {"id": "math-3", "prompt": "What is the sum of the first 10 positive integers?", "expected": "55"},
+      {"id": "math-4", "prompt": "Solve for x: 3x + 7 = 31. What is x?", "expected": "8"},
+      {"id": "math-5", "prompt": "What is 2 to the power of 10?", "expected": "1024"},
+      {"id": "math-6", "prompt": "A rectangle has length 9 and width 6. What is its area?", "expected": "54"}
+    ],
+    "code": [
+      {"id": "code-1", "prompt": "What does this Python code print?\n\nprint(sum(range(5)))\n\nAnswer with the printed value.", "expected": "10"},
+      {"id": "code-2", "prompt": "What does this Python code print?\n\nprint(len('hello world'))\n\nAnswer with the printed value.", "expected": "11"},
+      {"id": "code-3", "prompt": "What does this Python code print?\n\nx = [3, 1, 2]\nx.sort()\nprint(x[-1] * 10)\n\nAnswer with the printed value.", "expected": "30"},
+      {"id": "code-4", "prompt": "What is the value of the Python expression 7 // 2 + 7 % 2?", "expected": "4"},
+      {"id": "code-5", "prompt": "Write a Python function named is_even(n) that returns True if the integer n is even and False otherwise.", "must_contain": ["def is_even"]},
+      {"id": "code-6", "prompt": "Write a Python function named reverse_string(s) that returns the string s reversed.", "must_contain": ["def reverse_string"]}
+    ],
+    "chinese": [
+      {"id": "zh-1", "prompt": "中国的首都是哪个城市？请直接回答。", "expected": "北京"},
+      {"id": "zh-2", "prompt": "一年有多少个月？请只回答数字。", "expected": "12"},
+      {"id": "zh-3", "prompt": "小明有5个苹果，又买了3个，现在一共有几个苹果？", "expected": "8"},
+      {"id": "zh-4", "prompt": "水的化学式是什么？", "expected": "H2O"},
+      {"id": "zh-5", "prompt": "“床前明月光”的下一句是什么？", "expected": "疑是地上霜"},
+      {"id": "zh-6", "prompt": "请用两三句话介绍一下长城。", "must_contain": ["长城"]}
+    ],
+    "reasoning": [
+      {"id": "reason-1", "prompt": "If all bloops are razzies and all razzies are lazzies, are all bloops definitely lazzies? Answer yes or no.", "expected": "yes"},
+      {"id": "reason-2", "prompt": "Alice is older than Bob. Bob is older than Carol. Who is the youngest? Answer with the name only.", "expected": "Carol"},
+      {"id": "reason-3", "prompt": "A train travels 180 km at a constant speed of 60 km/h. How many hours does the trip take?", "expected": "3"},
+      {"id": "reason-4", "prompt": "I have 3 boxes with 4 red balls each and 2 boxes with 5 blue balls each. How many balls do I have in total? Think step by step.", "expected": "22"},
+      {"id": "reason-5", "prompt": "What number comes next in the sequence 2, 6, 12, 20, 30, ...?", "expected": "42"},
+      {"id": "reason-6", "prompt": "If today is Wednesday, what day of the week will it be 10 days from now?", "expected": "Saturday"}
+    ]
+  }
+}
