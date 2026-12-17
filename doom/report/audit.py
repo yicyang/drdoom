@@ -20,6 +20,16 @@ def audit(task) -> Tuple[bool, List[str]]:
             if rid:
                 meta = util.read_json(task.path("runs", rid, "meta.json"), None)
                 log = task.path("runs", rid, "stdout.log")
+                if meta and "lifecycle" in meta:
+                    # doom-managed serving unit: verify the server log hash recorded as evidence
+                    srv = sorted(f for f in os.listdir(task.path("runs", rid)) if f.startswith("server-")
+                                 and f.endswith(".log"))
+                    want = (d.get("evidence") or {}).get("server_log")
+                    if not srv:
+                        problems.append("serving unit %s: server log missing (evidence_pruned?)" % rid)
+                    elif want and util.sha256_file(task.path("runs", rid, srv[-1])) != want:
+                        problems.append("serving unit %s: server log hash mismatch (raw log edited)" % rid)
+                    continue
                 if not meta or not os.path.exists(log):
                     problems.append("unit %s/%s: raw log missing (evidence_pruned?)" % (d.get("verify_id"), rid))
                     continue

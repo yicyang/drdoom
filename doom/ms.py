@@ -621,7 +621,7 @@ def serving_quality_gates(task, ref_arm: Dict[str, Any], cand_arm: Dict[str, Any
                 if ad.wait_ready() != "READY":
                     outs[label] = {"error": "%s: %s" % (ad.outcome, ad.outcome_reason)}
                     return
-                url = ad.base_url()
+                url = ad.base_url
                 o = {"p1": serving_parity.collect(url, seed=0), "p2": serving_parity.collect(url, seed=0)}
                 if label == "C":
                     o["smoke"] = accuracy.smoke(url)
