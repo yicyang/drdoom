@@ -1,0 +1,48 @@
+{
+  "_comment": "kernel 级任务：单 kernel 微基准，同卡三臂 Williams 设计",
+  "goal": "",
+  "kind": "kernel",
+  "repos": [
+    {
+      "path": "/path/to/repo",
+      "role": "target",
+      "scope": {
+        "allow": [
+          "path/to/kernel/"
+        ],
+        "protect": [
+          "tests/",
+          "bench/"
+        ]
+      }
+    }
+  ],
+  "metric": {
+    "name": "latency_us",
+    "direction": "min",
+    "level": "kernel",
+    "target": 1.2,
+    "min_improve": 0.02
+  },
+  "commands": {
+    "bench": "python3 bench/bench_kernel.py",
+    "correctness": "python3 -m pytest -q tests/test_kernel.py",
+    "canary": ""
+  },
+  "gpu": {
+    "count": 1
+  },
+  "gates": {
+    "spec": "ask",
+    "plan": "ask",
+    "engage": {
+      "level": "observed",
+      "log_patterns": [
+        "<new kernel name regex>"
+      ]
+    }
+  },
+  "git": {
+    "push": "ask"
+  }
+}

@@ -1,0 +1,7668 @@
+{
+ "schemaVersion": 1,
+ "deviceProperties": [
+  {
+   "id": 0,
+   "name": "AMD Instinct MI300X",
+   "numSms": 304,
+   "computeMajor": 9,
+   "computeMinor": 4
+  }
+ ],
+ "distributedInfo": {
+  "backend": "nccl",
+  "rank": 0,
+  "world_size": 2
+ },
+ "record_shapes": 1,
+ "host_name": "fixture-host",
+ "displayTimeUnit": "ms",
+ "baseTimeNanoseconds": 1790000000000000000,
+ "traceEvents": [
+  {
+   "ph": "M",
+   "name": "process_name",
+   "pid": 0,
+   "tid": 0,
+   "ts": 999980.0,
+   "args": {
+    "name": "fixture_TP0"
+   }
+  },
+  {
+   "ph": "M",
+   "name": "process_labels",
+   "pid": 0,
+   "tid": 0,
+   "ts": 999980.0,
+   "args": {
+    "labels": "GPU 0"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "gpu_user_annotation",
+   "name": "step[DECODE bs=1]",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000000.0,
+   "dur": 1000.0,
+   "args": {
+    "External id": 1
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000000.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1001,
+    "device": 0,
+    "stream": 7,
+    "correlation": 1,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 999995.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1001,
+    "correlation": 1
+   }
+  },
+  {
+   "ph": "s",
+   "id": 1,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 999995.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000010.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1002,
+    "device": 0,
+    "stream": 7,
+    "correlation": 2,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000005.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1002,
+    "correlation": 2
+   }
+  },
+  {
+   "ph": "s",
+   "id": 2,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000005.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000020.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1003,
+    "device": 0,
+    "stream": 7,
+    "correlation": 3,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000015.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1003,
+    "correlation": 3
+   }
+  },
+  {
+   "ph": "s",
+   "id": 3,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000015.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000030.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1004,
+    "device": 0,
+    "stream": 7,
+    "correlation": 4,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000025.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1004,
+    "correlation": 4
+   }
+  },
+  {
+   "ph": "s",
+   "id": 4,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000025.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000040.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1005,
+    "device": 0,
+    "stream": 7,
+    "correlation": 5,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000035.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1005,
+    "correlation": 5
+   }
+  },
+  {
+   "ph": "s",
+   "id": 5,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000035.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000050.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1006,
+    "device": 0,
+    "stream": 7,
+    "correlation": 6,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000045.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1006,
+    "correlation": 6
+   }
+  },
+  {
+   "ph": "s",
+   "id": 6,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000045.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000060.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1007,
+    "device": 0,
+    "stream": 7,
+    "correlation": 7,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000055.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1007,
+    "correlation": 7
+   }
+  },
+  {
+   "ph": "s",
+   "id": 7,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000055.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000070.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1008,
+    "device": 0,
+    "stream": 7,
+    "correlation": 8,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000065.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1008,
+    "correlation": 8
+   }
+  },
+  {
+   "ph": "s",
+   "id": 8,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000065.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000080.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1009,
+    "device": 0,
+    "stream": 7,
+    "correlation": 9,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000075.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1009,
+    "correlation": 9
+   }
+  },
+  {
+   "ph": "s",
+   "id": 9,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000075.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000090.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1010,
+    "device": 0,
+    "stream": 7,
+    "correlation": 10,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000085.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1010,
+    "correlation": 10
+   }
+  },
+  {
+   "ph": "s",
+   "id": 10,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000085.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000100.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1011,
+    "device": 0,
+    "stream": 7,
+    "correlation": 11,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000095.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1011,
+    "correlation": 11
+   }
+  },
+  {
+   "ph": "s",
+   "id": 11,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000095.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000110.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1012,
+    "device": 0,
+    "stream": 7,
+    "correlation": 12,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000105.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1012,
+    "correlation": 12
+   }
+  },
+  {
+   "ph": "s",
+   "id": 12,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000105.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000120.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1013,
+    "device": 0,
+    "stream": 7,
+    "correlation": 13,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000115.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1013,
+    "correlation": 13
+   }
+  },
+  {
+   "ph": "s",
+   "id": 13,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000115.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000130.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1014,
+    "device": 0,
+    "stream": 7,
+    "correlation": 14,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000125.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1014,
+    "correlation": 14
+   }
+  },
+  {
+   "ph": "s",
+   "id": 14,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000125.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000140.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1015,
+    "device": 0,
+    "stream": 7,
+    "correlation": 15,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000135.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1015,
+    "correlation": 15
+   }
+  },
+  {
+   "ph": "s",
+   "id": 15,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000135.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000150.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1016,
+    "device": 0,
+    "stream": 7,
+    "correlation": 16,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000145.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1016,
+    "correlation": 16
+   }
+  },
+  {
+   "ph": "s",
+   "id": 16,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000145.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000160.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1017,
+    "device": 0,
+    "stream": 7,
+    "correlation": 17,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000155.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1017,
+    "correlation": 17
+   }
+  },
+  {
+   "ph": "s",
+   "id": 17,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000155.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000170.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1018,
+    "device": 0,
+    "stream": 7,
+    "correlation": 18,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000165.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1018,
+    "correlation": 18
+   }
+  },
+  {
+   "ph": "s",
+   "id": 18,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000165.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000180.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1019,
+    "device": 0,
+    "stream": 7,
+    "correlation": 19,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000175.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1019,
+    "correlation": 19
+   }
+  },
+  {
+   "ph": "s",
+   "id": 19,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000175.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000190.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1020,
+    "device": 0,
+    "stream": 7,
+    "correlation": 20,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000185.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1020,
+    "correlation": 20
+   }
+  },
+  {
+   "ph": "s",
+   "id": 20,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000185.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000200.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1021,
+    "device": 0,
+    "stream": 7,
+    "correlation": 21,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000195.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1021,
+    "correlation": 21
+   }
+  },
+  {
+   "ph": "s",
+   "id": 21,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000195.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000210.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1022,
+    "device": 0,
+    "stream": 7,
+    "correlation": 22,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000205.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1022,
+    "correlation": 22
+   }
+  },
+  {
+   "ph": "s",
+   "id": 22,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000205.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000220.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1023,
+    "device": 0,
+    "stream": 7,
+    "correlation": 23,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000215.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1023,
+    "correlation": 23
+   }
+  },
+  {
+   "ph": "s",
+   "id": 23,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000215.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000230.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1024,
+    "device": 0,
+    "stream": 7,
+    "correlation": 24,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000225.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1024,
+    "correlation": 24
+   }
+  },
+  {
+   "ph": "s",
+   "id": 24,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000225.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000240.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1025,
+    "device": 0,
+    "stream": 7,
+    "correlation": 25,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000235.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1025,
+    "correlation": 25
+   }
+  },
+  {
+   "ph": "s",
+   "id": 25,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000235.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000250.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1026,
+    "device": 0,
+    "stream": 7,
+    "correlation": 26,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000245.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1026,
+    "correlation": 26
+   }
+  },
+  {
+   "ph": "s",
+   "id": 26,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000245.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000260.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1027,
+    "device": 0,
+    "stream": 7,
+    "correlation": 27,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000255.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1027,
+    "correlation": 27
+   }
+  },
+  {
+   "ph": "s",
+   "id": 27,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000255.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000270.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1028,
+    "device": 0,
+    "stream": 7,
+    "correlation": 28,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000265.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1028,
+    "correlation": 28
+   }
+  },
+  {
+   "ph": "s",
+   "id": 28,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000265.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000280.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1029,
+    "device": 0,
+    "stream": 7,
+    "correlation": 29,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000275.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1029,
+    "correlation": 29
+   }
+  },
+  {
+   "ph": "s",
+   "id": 29,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000275.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000290.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1030,
+    "device": 0,
+    "stream": 7,
+    "correlation": 30,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000285.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1030,
+    "correlation": 30
+   }
+  },
+  {
+   "ph": "s",
+   "id": 30,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000285.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000300.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1031,
+    "device": 0,
+    "stream": 7,
+    "correlation": 31,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000295.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1031,
+    "correlation": 31
+   }
+  },
+  {
+   "ph": "s",
+   "id": 31,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000295.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000310.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1032,
+    "device": 0,
+    "stream": 7,
+    "correlation": 32,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000305.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1032,
+    "correlation": 32
+   }
+  },
+  {
+   "ph": "s",
+   "id": 32,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000305.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000320.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1033,
+    "device": 0,
+    "stream": 7,
+    "correlation": 33,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000315.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1033,
+    "correlation": 33
+   }
+  },
+  {
+   "ph": "s",
+   "id": 33,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000315.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000330.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1034,
+    "device": 0,
+    "stream": 7,
+    "correlation": 34,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000325.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1034,
+    "correlation": 34
+   }
+  },
+  {
+   "ph": "s",
+   "id": 34,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000325.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000340.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1035,
+    "device": 0,
+    "stream": 7,
+    "correlation": 35,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000335.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1035,
+    "correlation": 35
+   }
+  },
+  {
+   "ph": "s",
+   "id": 35,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000335.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000350.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1036,
+    "device": 0,
+    "stream": 7,
+    "correlation": 36,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000345.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1036,
+    "correlation": 36
+   }
+  },
+  {
+   "ph": "s",
+   "id": 36,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000345.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000360.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1037,
+    "device": 0,
+    "stream": 7,
+    "correlation": 37,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000355.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1037,
+    "correlation": 37
+   }
+  },
+  {
+   "ph": "s",
+   "id": 37,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000355.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000370.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1038,
+    "device": 0,
+    "stream": 7,
+    "correlation": 38,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000365.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1038,
+    "correlation": 38
+   }
+  },
+  {
+   "ph": "s",
+   "id": 38,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000365.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000380.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1039,
+    "device": 0,
+    "stream": 7,
+    "correlation": 39,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000375.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1039,
+    "correlation": 39
+   }
+  },
+  {
+   "ph": "s",
+   "id": 39,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000375.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000390.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1040,
+    "device": 0,
+    "stream": 7,
+    "correlation": 40,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000385.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1040,
+    "correlation": 40
+   }
+  },
+  {
+   "ph": "s",
+   "id": 40,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000385.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000400.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1041,
+    "device": 0,
+    "stream": 7,
+    "correlation": 41,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000395.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1041,
+    "correlation": 41
+   }
+  },
+  {
+   "ph": "s",
+   "id": 41,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000395.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000410.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1042,
+    "device": 0,
+    "stream": 7,
+    "correlation": 42,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000405.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1042,
+    "correlation": 42
+   }
+  },
+  {
+   "ph": "s",
+   "id": 42,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000405.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000420.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1043,
+    "device": 0,
+    "stream": 7,
+    "correlation": 43,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000415.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1043,
+    "correlation": 43
+   }
+  },
+  {
+   "ph": "s",
+   "id": 43,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000415.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000430.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1044,
+    "device": 0,
+    "stream": 7,
+    "correlation": 44,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000425.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1044,
+    "correlation": 44
+   }
+  },
+  {
+   "ph": "s",
+   "id": 44,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000425.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000440.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1045,
+    "device": 0,
+    "stream": 7,
+    "correlation": 45,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000435.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1045,
+    "correlation": 45
+   }
+  },
+  {
+   "ph": "s",
+   "id": 45,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000435.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000450.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1046,
+    "device": 0,
+    "stream": 7,
+    "correlation": 46,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000445.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1046,
+    "correlation": 46
+   }
+  },
+  {
+   "ph": "s",
+   "id": 46,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000445.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000460.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1047,
+    "device": 0,
+    "stream": 7,
+    "correlation": 47,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000455.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1047,
+    "correlation": 47
+   }
+  },
+  {
+   "ph": "s",
+   "id": 47,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000455.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000470.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1048,
+    "device": 0,
+    "stream": 7,
+    "correlation": 48,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000465.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1048,
+    "correlation": 48
+   }
+  },
+  {
+   "ph": "s",
+   "id": 48,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000465.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000480.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1049,
+    "device": 0,
+    "stream": 7,
+    "correlation": 49,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000475.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1049,
+    "correlation": 49
+   }
+  },
+  {
+   "ph": "s",
+   "id": 49,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000475.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000490.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1050,
+    "device": 0,
+    "stream": 7,
+    "correlation": 50,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000485.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1050,
+    "correlation": 50
+   }
+  },
+  {
+   "ph": "s",
+   "id": 50,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000485.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000500.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1051,
+    "device": 0,
+    "stream": 7,
+    "correlation": 51,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000495.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1051,
+    "correlation": 51
+   }
+  },
+  {
+   "ph": "s",
+   "id": 51,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000495.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000510.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1052,
+    "device": 0,
+    "stream": 7,
+    "correlation": 52,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000505.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1052,
+    "correlation": 52
+   }
+  },
+  {
+   "ph": "s",
+   "id": 52,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000505.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000520.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1053,
+    "device": 0,
+    "stream": 7,
+    "correlation": 53,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000515.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1053,
+    "correlation": 53
+   }
+  },
+  {
+   "ph": "s",
+   "id": 53,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000515.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000530.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1054,
+    "device": 0,
+    "stream": 7,
+    "correlation": 54,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000525.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1054,
+    "correlation": 54
+   }
+  },
+  {
+   "ph": "s",
+   "id": 54,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000525.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000540.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1055,
+    "device": 0,
+    "stream": 7,
+    "correlation": 55,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000535.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1055,
+    "correlation": 55
+   }
+  },
+  {
+   "ph": "s",
+   "id": 55,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000535.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000550.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1056,
+    "device": 0,
+    "stream": 7,
+    "correlation": 56,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000545.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1056,
+    "correlation": 56
+   }
+  },
+  {
+   "ph": "s",
+   "id": 56,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000545.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000560.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1057,
+    "device": 0,
+    "stream": 7,
+    "correlation": 57,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000555.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1057,
+    "correlation": 57
+   }
+  },
+  {
+   "ph": "s",
+   "id": 57,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000555.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000570.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1058,
+    "device": 0,
+    "stream": 7,
+    "correlation": 58,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000565.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1058,
+    "correlation": 58
+   }
+  },
+  {
+   "ph": "s",
+   "id": 58,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000565.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000580.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1059,
+    "device": 0,
+    "stream": 7,
+    "correlation": 59,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000575.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1059,
+    "correlation": 59
+   }
+  },
+  {
+   "ph": "s",
+   "id": 59,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000575.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000590.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1060,
+    "device": 0,
+    "stream": 7,
+    "correlation": 60,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000585.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1060,
+    "correlation": 60
+   }
+  },
+  {
+   "ph": "s",
+   "id": 60,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000585.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000600.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1061,
+    "device": 0,
+    "stream": 7,
+    "correlation": 61,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000595.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1061,
+    "correlation": 61
+   }
+  },
+  {
+   "ph": "s",
+   "id": 61,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000595.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000610.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1062,
+    "device": 0,
+    "stream": 7,
+    "correlation": 62,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000605.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1062,
+    "correlation": 62
+   }
+  },
+  {
+   "ph": "s",
+   "id": 62,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000605.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000620.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1063,
+    "device": 0,
+    "stream": 7,
+    "correlation": 63,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000615.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1063,
+    "correlation": 63
+   }
+  },
+  {
+   "ph": "s",
+   "id": 63,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000615.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000630.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1064,
+    "device": 0,
+    "stream": 7,
+    "correlation": 64,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000625.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1064,
+    "correlation": 64
+   }
+  },
+  {
+   "ph": "s",
+   "id": 64,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000625.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000640.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1065,
+    "device": 0,
+    "stream": 7,
+    "correlation": 65,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000635.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1065,
+    "correlation": 65
+   }
+  },
+  {
+   "ph": "s",
+   "id": 65,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000635.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000650.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1066,
+    "device": 0,
+    "stream": 7,
+    "correlation": 66,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000645.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1066,
+    "correlation": 66
+   }
+  },
+  {
+   "ph": "s",
+   "id": 66,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000645.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000660.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1067,
+    "device": 0,
+    "stream": 7,
+    "correlation": 67,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000655.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1067,
+    "correlation": 67
+   }
+  },
+  {
+   "ph": "s",
+   "id": 67,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000655.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000670.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1068,
+    "device": 0,
+    "stream": 7,
+    "correlation": 68,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000665.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1068,
+    "correlation": 68
+   }
+  },
+  {
+   "ph": "s",
+   "id": 68,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000665.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000680.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1069,
+    "device": 0,
+    "stream": 7,
+    "correlation": 69,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000675.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1069,
+    "correlation": 69
+   }
+  },
+  {
+   "ph": "s",
+   "id": 69,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000675.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000690.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1070,
+    "device": 0,
+    "stream": 7,
+    "correlation": 70,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000685.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1070,
+    "correlation": 70
+   }
+  },
+  {
+   "ph": "s",
+   "id": 70,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000685.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000700.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1071,
+    "device": 0,
+    "stream": 7,
+    "correlation": 71,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000695.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1071,
+    "correlation": 71
+   }
+  },
+  {
+   "ph": "s",
+   "id": 71,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000695.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000710.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1072,
+    "device": 0,
+    "stream": 7,
+    "correlation": 72,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000705.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1072,
+    "correlation": 72
+   }
+  },
+  {
+   "ph": "s",
+   "id": 72,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000705.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000720.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1073,
+    "device": 0,
+    "stream": 7,
+    "correlation": 73,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000715.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1073,
+    "correlation": 73
+   }
+  },
+  {
+   "ph": "s",
+   "id": 73,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000715.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000730.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1074,
+    "device": 0,
+    "stream": 7,
+    "correlation": 74,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000725.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1074,
+    "correlation": 74
+   }
+  },
+  {
+   "ph": "s",
+   "id": 74,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000725.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000740.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1075,
+    "device": 0,
+    "stream": 7,
+    "correlation": 75,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000735.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1075,
+    "correlation": 75
+   }
+  },
+  {
+   "ph": "s",
+   "id": 75,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000735.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000750.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1076,
+    "device": 0,
+    "stream": 7,
+    "correlation": 76,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000745.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1076,
+    "correlation": 76
+   }
+  },
+  {
+   "ph": "s",
+   "id": 76,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000745.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000760.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1077,
+    "device": 0,
+    "stream": 7,
+    "correlation": 77,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000755.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1077,
+    "correlation": 77
+   }
+  },
+  {
+   "ph": "s",
+   "id": 77,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000755.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000770.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1078,
+    "device": 0,
+    "stream": 7,
+    "correlation": 78,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000765.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1078,
+    "correlation": 78
+   }
+  },
+  {
+   "ph": "s",
+   "id": 78,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000765.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000780.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1079,
+    "device": 0,
+    "stream": 7,
+    "correlation": 79,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000775.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1079,
+    "correlation": 79
+   }
+  },
+  {
+   "ph": "s",
+   "id": 79,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000775.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000790.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1080,
+    "device": 0,
+    "stream": 7,
+    "correlation": 80,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000785.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1080,
+    "correlation": 80
+   }
+  },
+  {
+   "ph": "s",
+   "id": 80,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000785.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000800.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1081,
+    "device": 0,
+    "stream": 7,
+    "correlation": 81,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000795.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1081,
+    "correlation": 81
+   }
+  },
+  {
+   "ph": "s",
+   "id": 81,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000795.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000810.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1082,
+    "device": 0,
+    "stream": 7,
+    "correlation": 82,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000805.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1082,
+    "correlation": 82
+   }
+  },
+  {
+   "ph": "s",
+   "id": 82,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000805.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000820.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1083,
+    "device": 0,
+    "stream": 7,
+    "correlation": 83,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000815.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1083,
+    "correlation": 83
+   }
+  },
+  {
+   "ph": "s",
+   "id": 83,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000815.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000830.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1084,
+    "device": 0,
+    "stream": 7,
+    "correlation": 84,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000825.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1084,
+    "correlation": 84
+   }
+  },
+  {
+   "ph": "s",
+   "id": 84,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000825.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000840.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1085,
+    "device": 0,
+    "stream": 7,
+    "correlation": 85,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000835.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1085,
+    "correlation": 85
+   }
+  },
+  {
+   "ph": "s",
+   "id": 85,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000835.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000850.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1086,
+    "device": 0,
+    "stream": 7,
+    "correlation": 86,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000845.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1086,
+    "correlation": 86
+   }
+  },
+  {
+   "ph": "s",
+   "id": 86,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000845.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000860.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1087,
+    "device": 0,
+    "stream": 7,
+    "correlation": 87,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000855.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1087,
+    "correlation": 87
+   }
+  },
+  {
+   "ph": "s",
+   "id": 87,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000855.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000870.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1088,
+    "device": 0,
+    "stream": 7,
+    "correlation": 88,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000865.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1088,
+    "correlation": 88
+   }
+  },
+  {
+   "ph": "s",
+   "id": 88,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000865.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000880.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1089,
+    "device": 0,
+    "stream": 7,
+    "correlation": 89,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000875.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1089,
+    "correlation": 89
+   }
+  },
+  {
+   "ph": "s",
+   "id": 89,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000875.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000890.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1090,
+    "device": 0,
+    "stream": 7,
+    "correlation": 90,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000885.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1090,
+    "correlation": 90
+   }
+  },
+  {
+   "ph": "s",
+   "id": 90,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000885.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000900.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1091,
+    "device": 0,
+    "stream": 7,
+    "correlation": 91,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000895.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1091,
+    "correlation": 91
+   }
+  },
+  {
+   "ph": "s",
+   "id": 91,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000895.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000910.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1092,
+    "device": 0,
+    "stream": 7,
+    "correlation": 92,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000905.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1092,
+    "correlation": 92
+   }
+  },
+  {
+   "ph": "s",
+   "id": 92,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000905.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000920.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1093,
+    "device": 0,
+    "stream": 7,
+    "correlation": 93,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000915.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1093,
+    "correlation": 93
+   }
+  },
+  {
+   "ph": "s",
+   "id": 93,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000915.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000930.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1094,
+    "device": 0,
+    "stream": 7,
+    "correlation": 94,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000925.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1094,
+    "correlation": 94
+   }
+  },
+  {
+   "ph": "s",
+   "id": 94,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000925.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000940.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1095,
+    "device": 0,
+    "stream": 7,
+    "correlation": 95,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000935.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1095,
+    "correlation": 95
+   }
+  },
+  {
+   "ph": "s",
+   "id": 95,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000935.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000950.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1096,
+    "device": 0,
+    "stream": 7,
+    "correlation": 96,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000945.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1096,
+    "correlation": 96
+   }
+  },
+  {
+   "ph": "s",
+   "id": 96,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000945.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000960.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1097,
+    "device": 0,
+    "stream": 7,
+    "correlation": 97,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000955.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1097,
+    "correlation": 97
+   }
+  },
+  {
+   "ph": "s",
+   "id": 97,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000955.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000970.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1098,
+    "device": 0,
+    "stream": 7,
+    "correlation": 98,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000965.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1098,
+    "correlation": 98
+   }
+  },
+  {
+   "ph": "s",
+   "id": 98,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000965.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000980.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1099,
+    "device": 0,
+    "stream": 7,
+    "correlation": 99,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000975.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1099,
+    "correlation": 99
+   }
+  },
+  {
+   "ph": "s",
+   "id": 99,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000975.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000990.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1100,
+    "device": 0,
+    "stream": 7,
+    "correlation": 100,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000985.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1100,
+    "correlation": 100
+   }
+  },
+  {
+   "ph": "s",
+   "id": 100,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000985.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "gpu_user_annotation",
+   "name": "step[DECODE bs=1]",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002000.0,
+   "dur": 1000.0,
+   "args": {
+    "External id": 1
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002000.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1101,
+    "device": 0,
+    "stream": 7,
+    "correlation": 101,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1001995.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1101,
+    "correlation": 101
+   }
+  },
+  {
+   "ph": "s",
+   "id": 101,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1001995.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002010.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1102,
+    "device": 0,
+    "stream": 7,
+    "correlation": 102,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002005.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1102,
+    "correlation": 102
+   }
+  },
+  {
+   "ph": "s",
+   "id": 102,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002005.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002020.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1103,
+    "device": 0,
+    "stream": 7,
+    "correlation": 103,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002015.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1103,
+    "correlation": 103
+   }
+  },
+  {
+   "ph": "s",
+   "id": 103,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002015.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002030.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1104,
+    "device": 0,
+    "stream": 7,
+    "correlation": 104,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002025.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1104,
+    "correlation": 104
+   }
+  },
+  {
+   "ph": "s",
+   "id": 104,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002025.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002040.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1105,
+    "device": 0,
+    "stream": 7,
+    "correlation": 105,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002035.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1105,
+    "correlation": 105
+   }
+  },
+  {
+   "ph": "s",
+   "id": 105,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002035.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002050.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1106,
+    "device": 0,
+    "stream": 7,
+    "correlation": 106,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002045.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1106,
+    "correlation": 106
+   }
+  },
+  {
+   "ph": "s",
+   "id": 106,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002045.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002060.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1107,
+    "device": 0,
+    "stream": 7,
+    "correlation": 107,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002055.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1107,
+    "correlation": 107
+   }
+  },
+  {
+   "ph": "s",
+   "id": 107,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002055.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002070.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1108,
+    "device": 0,
+    "stream": 7,
+    "correlation": 108,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002065.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1108,
+    "correlation": 108
+   }
+  },
+  {
+   "ph": "s",
+   "id": 108,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002065.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002080.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1109,
+    "device": 0,
+    "stream": 7,
+    "correlation": 109,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002075.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1109,
+    "correlation": 109
+   }
+  },
+  {
+   "ph": "s",
+   "id": 109,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002075.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002090.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1110,
+    "device": 0,
+    "stream": 7,
+    "correlation": 110,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002085.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1110,
+    "correlation": 110
+   }
+  },
+  {
+   "ph": "s",
+   "id": 110,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002085.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002100.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1111,
+    "device": 0,
+    "stream": 7,
+    "correlation": 111,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002095.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1111,
+    "correlation": 111
+   }
+  },
+  {
+   "ph": "s",
+   "id": 111,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002095.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002110.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1112,
+    "device": 0,
+    "stream": 7,
+    "correlation": 112,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002105.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1112,
+    "correlation": 112
+   }
+  },
+  {
+   "ph": "s",
+   "id": 112,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002105.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002120.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1113,
+    "device": 0,
+    "stream": 7,
+    "correlation": 113,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002115.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1113,
+    "correlation": 113
+   }
+  },
+  {
+   "ph": "s",
+   "id": 113,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002115.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002130.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1114,
+    "device": 0,
+    "stream": 7,
+    "correlation": 114,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002125.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1114,
+    "correlation": 114
+   }
+  },
+  {
+   "ph": "s",
+   "id": 114,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002125.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002140.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1115,
+    "device": 0,
+    "stream": 7,
+    "correlation": 115,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002135.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1115,
+    "correlation": 115
+   }
+  },
+  {
+   "ph": "s",
+   "id": 115,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002135.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002150.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1116,
+    "device": 0,
+    "stream": 7,
+    "correlation": 116,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002145.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1116,
+    "correlation": 116
+   }
+  },
+  {
+   "ph": "s",
+   "id": 116,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002145.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002160.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1117,
+    "device": 0,
+    "stream": 7,
+    "correlation": 117,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002155.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1117,
+    "correlation": 117
+   }
+  },
+  {
+   "ph": "s",
+   "id": 117,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002155.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002170.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1118,
+    "device": 0,
+    "stream": 7,
+    "correlation": 118,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002165.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1118,
+    "correlation": 118
+   }
+  },
+  {
+   "ph": "s",
+   "id": 118,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002165.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002180.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1119,
+    "device": 0,
+    "stream": 7,
+    "correlation": 119,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002175.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1119,
+    "correlation": 119
+   }
+  },
+  {
+   "ph": "s",
+   "id": 119,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002175.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002190.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1120,
+    "device": 0,
+    "stream": 7,
+    "correlation": 120,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002185.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1120,
+    "correlation": 120
+   }
+  },
+  {
+   "ph": "s",
+   "id": 120,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002185.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002200.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1121,
+    "device": 0,
+    "stream": 7,
+    "correlation": 121,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002195.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1121,
+    "correlation": 121
+   }
+  },
+  {
+   "ph": "s",
+   "id": 121,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002195.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002210.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1122,
+    "device": 0,
+    "stream": 7,
+    "correlation": 122,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002205.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1122,
+    "correlation": 122
+   }
+  },
+  {
+   "ph": "s",
+   "id": 122,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002205.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002220.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1123,
+    "device": 0,
+    "stream": 7,
+    "correlation": 123,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002215.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1123,
+    "correlation": 123
+   }
+  },
+  {
+   "ph": "s",
+   "id": 123,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002215.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002230.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1124,
+    "device": 0,
+    "stream": 7,
+    "correlation": 124,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002225.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1124,
+    "correlation": 124
+   }
+  },
+  {
+   "ph": "s",
+   "id": 124,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002225.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002240.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1125,
+    "device": 0,
+    "stream": 7,
+    "correlation": 125,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002235.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1125,
+    "correlation": 125
+   }
+  },
+  {
+   "ph": "s",
+   "id": 125,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002235.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002250.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1126,
+    "device": 0,
+    "stream": 7,
+    "correlation": 126,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002245.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1126,
+    "correlation": 126
+   }
+  },
+  {
+   "ph": "s",
+   "id": 126,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002245.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002260.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1127,
+    "device": 0,
+    "stream": 7,
+    "correlation": 127,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002255.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1127,
+    "correlation": 127
+   }
+  },
+  {
+   "ph": "s",
+   "id": 127,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002255.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002270.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1128,
+    "device": 0,
+    "stream": 7,
+    "correlation": 128,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002265.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1128,
+    "correlation": 128
+   }
+  },
+  {
+   "ph": "s",
+   "id": 128,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002265.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002280.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1129,
+    "device": 0,
+    "stream": 7,
+    "correlation": 129,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002275.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1129,
+    "correlation": 129
+   }
+  },
+  {
+   "ph": "s",
+   "id": 129,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002275.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002290.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1130,
+    "device": 0,
+    "stream": 7,
+    "correlation": 130,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002285.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1130,
+    "correlation": 130
+   }
+  },
+  {
+   "ph": "s",
+   "id": 130,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002285.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002300.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1131,
+    "device": 0,
+    "stream": 7,
+    "correlation": 131,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002295.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1131,
+    "correlation": 131
+   }
+  },
+  {
+   "ph": "s",
+   "id": 131,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002295.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002310.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1132,
+    "device": 0,
+    "stream": 7,
+    "correlation": 132,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002305.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1132,
+    "correlation": 132
+   }
+  },
+  {
+   "ph": "s",
+   "id": 132,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002305.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002320.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1133,
+    "device": 0,
+    "stream": 7,
+    "correlation": 133,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002315.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1133,
+    "correlation": 133
+   }
+  },
+  {
+   "ph": "s",
+   "id": 133,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002315.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002330.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1134,
+    "device": 0,
+    "stream": 7,
+    "correlation": 134,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002325.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1134,
+    "correlation": 134
+   }
+  },
+  {
+   "ph": "s",
+   "id": 134,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002325.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002340.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1135,
+    "device": 0,
+    "stream": 7,
+    "correlation": 135,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002335.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1135,
+    "correlation": 135
+   }
+  },
+  {
+   "ph": "s",
+   "id": 135,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002335.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002350.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1136,
+    "device": 0,
+    "stream": 7,
+    "correlation": 136,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002345.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1136,
+    "correlation": 136
+   }
+  },
+  {
+   "ph": "s",
+   "id": 136,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002345.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002360.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1137,
+    "device": 0,
+    "stream": 7,
+    "correlation": 137,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002355.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1137,
+    "correlation": 137
+   }
+  },
+  {
+   "ph": "s",
+   "id": 137,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002355.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002370.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1138,
+    "device": 0,
+    "stream": 7,
+    "correlation": 138,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002365.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1138,
+    "correlation": 138
+   }
+  },
+  {
+   "ph": "s",
+   "id": 138,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002365.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002380.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1139,
+    "device": 0,
+    "stream": 7,
+    "correlation": 139,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002375.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1139,
+    "correlation": 139
+   }
+  },
+  {
+   "ph": "s",
+   "id": 139,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002375.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002390.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1140,
+    "device": 0,
+    "stream": 7,
+    "correlation": 140,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002385.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1140,
+    "correlation": 140
+   }
+  },
+  {
+   "ph": "s",
+   "id": 140,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002385.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002400.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1141,
+    "device": 0,
+    "stream": 7,
+    "correlation": 141,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002395.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1141,
+    "correlation": 141
+   }
+  },
+  {
+   "ph": "s",
+   "id": 141,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002395.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002410.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1142,
+    "device": 0,
+    "stream": 7,
+    "correlation": 142,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002405.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1142,
+    "correlation": 142
+   }
+  },
+  {
+   "ph": "s",
+   "id": 142,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002405.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002420.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1143,
+    "device": 0,
+    "stream": 7,
+    "correlation": 143,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002415.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1143,
+    "correlation": 143
+   }
+  },
+  {
+   "ph": "s",
+   "id": 143,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002415.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002430.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1144,
+    "device": 0,
+    "stream": 7,
+    "correlation": 144,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002425.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1144,
+    "correlation": 144
+   }
+  },
+  {
+   "ph": "s",
+   "id": 144,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002425.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002440.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1145,
+    "device": 0,
+    "stream": 7,
+    "correlation": 145,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002435.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1145,
+    "correlation": 145
+   }
+  },
+  {
+   "ph": "s",
+   "id": 145,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002435.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002450.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1146,
+    "device": 0,
+    "stream": 7,
+    "correlation": 146,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002445.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1146,
+    "correlation": 146
+   }
+  },
+  {
+   "ph": "s",
+   "id": 146,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002445.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002460.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1147,
+    "device": 0,
+    "stream": 7,
+    "correlation": 147,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002455.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1147,
+    "correlation": 147
+   }
+  },
+  {
+   "ph": "s",
+   "id": 147,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002455.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002470.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1148,
+    "device": 0,
+    "stream": 7,
+    "correlation": 148,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002465.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1148,
+    "correlation": 148
+   }
+  },
+  {
+   "ph": "s",
+   "id": 148,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002465.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002480.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1149,
+    "device": 0,
+    "stream": 7,
+    "correlation": 149,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002475.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1149,
+    "correlation": 149
+   }
+  },
+  {
+   "ph": "s",
+   "id": 149,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002475.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002490.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1150,
+    "device": 0,
+    "stream": 7,
+    "correlation": 150,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002485.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1150,
+    "correlation": 150
+   }
+  },
+  {
+   "ph": "s",
+   "id": 150,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002485.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002500.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1151,
+    "device": 0,
+    "stream": 7,
+    "correlation": 151,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002495.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1151,
+    "correlation": 151
+   }
+  },
+  {
+   "ph": "s",
+   "id": 151,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002495.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002510.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1152,
+    "device": 0,
+    "stream": 7,
+    "correlation": 152,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002505.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1152,
+    "correlation": 152
+   }
+  },
+  {
+   "ph": "s",
+   "id": 152,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002505.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002520.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1153,
+    "device": 0,
+    "stream": 7,
+    "correlation": 153,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002515.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1153,
+    "correlation": 153
+   }
+  },
+  {
+   "ph": "s",
+   "id": 153,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002515.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002530.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1154,
+    "device": 0,
+    "stream": 7,
+    "correlation": 154,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002525.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1154,
+    "correlation": 154
+   }
+  },
+  {
+   "ph": "s",
+   "id": 154,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002525.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002540.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1155,
+    "device": 0,
+    "stream": 7,
+    "correlation": 155,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002535.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1155,
+    "correlation": 155
+   }
+  },
+  {
+   "ph": "s",
+   "id": 155,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002535.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002550.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1156,
+    "device": 0,
+    "stream": 7,
+    "correlation": 156,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002545.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1156,
+    "correlation": 156
+   }
+  },
+  {
+   "ph": "s",
+   "id": 156,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002545.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002560.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1157,
+    "device": 0,
+    "stream": 7,
+    "correlation": 157,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002555.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1157,
+    "correlation": 157
+   }
+  },
+  {
+   "ph": "s",
+   "id": 157,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002555.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002570.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1158,
+    "device": 0,
+    "stream": 7,
+    "correlation": 158,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002565.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1158,
+    "correlation": 158
+   }
+  },
+  {
+   "ph": "s",
+   "id": 158,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002565.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002580.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1159,
+    "device": 0,
+    "stream": 7,
+    "correlation": 159,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002575.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1159,
+    "correlation": 159
+   }
+  },
+  {
+   "ph": "s",
+   "id": 159,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002575.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002590.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1160,
+    "device": 0,
+    "stream": 7,
+    "correlation": 160,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002585.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1160,
+    "correlation": 160
+   }
+  },
+  {
+   "ph": "s",
+   "id": 160,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002585.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002600.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1161,
+    "device": 0,
+    "stream": 7,
+    "correlation": 161,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002595.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1161,
+    "correlation": 161
+   }
+  },
+  {
+   "ph": "s",
+   "id": 161,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002595.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002610.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1162,
+    "device": 0,
+    "stream": 7,
+    "correlation": 162,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002605.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1162,
+    "correlation": 162
+   }
+  },
+  {
+   "ph": "s",
+   "id": 162,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002605.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002620.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1163,
+    "device": 0,
+    "stream": 7,
+    "correlation": 163,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002615.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1163,
+    "correlation": 163
+   }
+  },
+  {
+   "ph": "s",
+   "id": 163,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002615.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002630.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1164,
+    "device": 0,
+    "stream": 7,
+    "correlation": 164,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002625.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1164,
+    "correlation": 164
+   }
+  },
+  {
+   "ph": "s",
+   "id": 164,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002625.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002640.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1165,
+    "device": 0,
+    "stream": 7,
+    "correlation": 165,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002635.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1165,
+    "correlation": 165
+   }
+  },
+  {
+   "ph": "s",
+   "id": 165,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002635.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002650.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1166,
+    "device": 0,
+    "stream": 7,
+    "correlation": 166,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002645.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1166,
+    "correlation": 166
+   }
+  },
+  {
+   "ph": "s",
+   "id": 166,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002645.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002660.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1167,
+    "device": 0,
+    "stream": 7,
+    "correlation": 167,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002655.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1167,
+    "correlation": 167
+   }
+  },
+  {
+   "ph": "s",
+   "id": 167,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002655.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002670.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1168,
+    "device": 0,
+    "stream": 7,
+    "correlation": 168,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002665.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1168,
+    "correlation": 168
+   }
+  },
+  {
+   "ph": "s",
+   "id": 168,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002665.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002680.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1169,
+    "device": 0,
+    "stream": 7,
+    "correlation": 169,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002675.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1169,
+    "correlation": 169
+   }
+  },
+  {
+   "ph": "s",
+   "id": 169,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002675.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002690.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1170,
+    "device": 0,
+    "stream": 7,
+    "correlation": 170,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002685.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1170,
+    "correlation": 170
+   }
+  },
+  {
+   "ph": "s",
+   "id": 170,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002685.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002700.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1171,
+    "device": 0,
+    "stream": 7,
+    "correlation": 171,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002695.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1171,
+    "correlation": 171
+   }
+  },
+  {
+   "ph": "s",
+   "id": 171,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002695.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002710.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1172,
+    "device": 0,
+    "stream": 7,
+    "correlation": 172,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002705.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1172,
+    "correlation": 172
+   }
+  },
+  {
+   "ph": "s",
+   "id": 172,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002705.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002720.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1173,
+    "device": 0,
+    "stream": 7,
+    "correlation": 173,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002715.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1173,
+    "correlation": 173
+   }
+  },
+  {
+   "ph": "s",
+   "id": 173,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002715.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002730.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1174,
+    "device": 0,
+    "stream": 7,
+    "correlation": 174,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002725.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1174,
+    "correlation": 174
+   }
+  },
+  {
+   "ph": "s",
+   "id": 174,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002725.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002740.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1175,
+    "device": 0,
+    "stream": 7,
+    "correlation": 175,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002735.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1175,
+    "correlation": 175
+   }
+  },
+  {
+   "ph": "s",
+   "id": 175,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002735.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002750.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1176,
+    "device": 0,
+    "stream": 7,
+    "correlation": 176,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002745.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1176,
+    "correlation": 176
+   }
+  },
+  {
+   "ph": "s",
+   "id": 176,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002745.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002760.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1177,
+    "device": 0,
+    "stream": 7,
+    "correlation": 177,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002755.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1177,
+    "correlation": 177
+   }
+  },
+  {
+   "ph": "s",
+   "id": 177,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002755.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002770.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1178,
+    "device": 0,
+    "stream": 7,
+    "correlation": 178,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002765.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1178,
+    "correlation": 178
+   }
+  },
+  {
+   "ph": "s",
+   "id": 178,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002765.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002780.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1179,
+    "device": 0,
+    "stream": 7,
+    "correlation": 179,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002775.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1179,
+    "correlation": 179
+   }
+  },
+  {
+   "ph": "s",
+   "id": 179,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002775.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002790.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1180,
+    "device": 0,
+    "stream": 7,
+    "correlation": 180,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002785.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1180,
+    "correlation": 180
+   }
+  },
+  {
+   "ph": "s",
+   "id": 180,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002785.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002800.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1181,
+    "device": 0,
+    "stream": 7,
+    "correlation": 181,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002795.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1181,
+    "correlation": 181
+   }
+  },
+  {
+   "ph": "s",
+   "id": 181,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002795.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002810.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1182,
+    "device": 0,
+    "stream": 7,
+    "correlation": 182,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002805.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1182,
+    "correlation": 182
+   }
+  },
+  {
+   "ph": "s",
+   "id": 182,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002805.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002820.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1183,
+    "device": 0,
+    "stream": 7,
+    "correlation": 183,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002815.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1183,
+    "correlation": 183
+   }
+  },
+  {
+   "ph": "s",
+   "id": 183,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002815.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002830.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1184,
+    "device": 0,
+    "stream": 7,
+    "correlation": 184,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002825.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1184,
+    "correlation": 184
+   }
+  },
+  {
+   "ph": "s",
+   "id": 184,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002825.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002840.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1185,
+    "device": 0,
+    "stream": 7,
+    "correlation": 185,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002835.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1185,
+    "correlation": 185
+   }
+  },
+  {
+   "ph": "s",
+   "id": 185,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002835.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002850.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1186,
+    "device": 0,
+    "stream": 7,
+    "correlation": 186,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002845.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1186,
+    "correlation": 186
+   }
+  },
+  {
+   "ph": "s",
+   "id": 186,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002845.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002860.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1187,
+    "device": 0,
+    "stream": 7,
+    "correlation": 187,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002855.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1187,
+    "correlation": 187
+   }
+  },
+  {
+   "ph": "s",
+   "id": 187,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002855.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002870.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1188,
+    "device": 0,
+    "stream": 7,
+    "correlation": 188,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002865.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1188,
+    "correlation": 188
+   }
+  },
+  {
+   "ph": "s",
+   "id": 188,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002865.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002880.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1189,
+    "device": 0,
+    "stream": 7,
+    "correlation": 189,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002875.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1189,
+    "correlation": 189
+   }
+  },
+  {
+   "ph": "s",
+   "id": 189,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002875.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002890.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1190,
+    "device": 0,
+    "stream": 7,
+    "correlation": 190,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002885.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1190,
+    "correlation": 190
+   }
+  },
+  {
+   "ph": "s",
+   "id": 190,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002885.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002900.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1191,
+    "device": 0,
+    "stream": 7,
+    "correlation": 191,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002895.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1191,
+    "correlation": 191
+   }
+  },
+  {
+   "ph": "s",
+   "id": 191,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002895.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002910.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1192,
+    "device": 0,
+    "stream": 7,
+    "correlation": 192,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002905.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1192,
+    "correlation": 192
+   }
+  },
+  {
+   "ph": "s",
+   "id": 192,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002905.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002920.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1193,
+    "device": 0,
+    "stream": 7,
+    "correlation": 193,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002915.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1193,
+    "correlation": 193
+   }
+  },
+  {
+   "ph": "s",
+   "id": 193,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002915.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002930.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1194,
+    "device": 0,
+    "stream": 7,
+    "correlation": 194,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002925.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1194,
+    "correlation": 194
+   }
+  },
+  {
+   "ph": "s",
+   "id": 194,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002925.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002940.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1195,
+    "device": 0,
+    "stream": 7,
+    "correlation": 195,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002935.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1195,
+    "correlation": 195
+   }
+  },
+  {
+   "ph": "s",
+   "id": 195,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002935.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002950.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1196,
+    "device": 0,
+    "stream": 7,
+    "correlation": 196,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002945.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1196,
+    "correlation": 196
+   }
+  },
+  {
+   "ph": "s",
+   "id": 196,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002945.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002960.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1197,
+    "device": 0,
+    "stream": 7,
+    "correlation": 197,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002955.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1197,
+    "correlation": 197
+   }
+  },
+  {
+   "ph": "s",
+   "id": 197,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002955.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002970.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1198,
+    "device": 0,
+    "stream": 7,
+    "correlation": 198,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002965.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1198,
+    "correlation": 198
+   }
+  },
+  {
+   "ph": "s",
+   "id": 198,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002965.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002980.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1199,
+    "device": 0,
+    "stream": 7,
+    "correlation": 199,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002975.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1199,
+    "correlation": 199
+   }
+  },
+  {
+   "ph": "s",
+   "id": 199,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002975.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "vectorized_elementwise_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002990.0,
+   "dur": 2.0,
+   "args": {
+    "External id": 1200,
+    "device": 0,
+    "stream": 7,
+    "correlation": 200,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002985.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1200,
+    "correlation": 200
+   }
+  },
+  {
+   "ph": "s",
+   "id": 200,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002985.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  }
+ ],
+ "traceName": "fixture"
+}

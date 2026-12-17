@@ -1,0 +1,43 @@
+---
+name: doom-measure
+description: Write and freeze the measurement side of a Doomsday task — bench commands that print DD_METRIC / DD_ENGAGE / DD_REF lines, correctness and parity commands, protected oracle files, canary, serving workload files — and interpret doom verdicts (accepted, stack, noisy, drift, flat, regressed, void). Use when creating or fixing a doom task's bench/correctness/parity commands, when freeze reports a large noise floor, or when you need to understand why doom ms prep did not accept a candidate.
+---
+
+# Doomsday 测量
+
+## bench 输出协议
+```
+DD_METRIC case=<c> metric=<m> value=<v> [unit=us] [rank=<r>] [sample=<i>] [flops=<F>] [bytes=<B>]
+DD_REF case=<c> impl=<name> value=<v>          # 对照实现，只进表格；impl=canary 用于检测机器状态
+DD_ENGAGE case=<c> path=<kernel 序列或后端> [values=k=v;k=v]   # 只是声明，gate 会用独立证据核对
+DD_ACC case=<c> metric=<name> value=<v>
+DD_INFO key=<k> value=<v>
+```
+- 同一 (case, metric, rank) 的多个 sample 取中位数，多个 rank 再按 `metric.rank_agg` 聚合。
+- freeze 时出现的 (case, metric) 集合会被冻结。正式验收中缺少某个 case、出现 NaN 或单位冲突时，该单元判 void。
+- 随机种子用环境变量 `DOOM_SEED`；该臂的代码目录用 `{wt:<repo>}` 或 `$DOOM_WT_<REPO>` 引用。
+- 一个 bench 进程就是一个“单元”。bench 脚本可以自己启停 server（`serving.lifecycle=external`），这时一次调用就是一个 serving 生命周期。
+
+## 必须配置的证据
+- `commands.correctness`：退出码 0 表示通过。kernel 级要求输出缓冲预填 sentinel。
+- `commands.parity`（layer / step）：在候选臂的 worktree 里运行，`$DOOM_REF_<REPO>` 指向参考臂；退出码 0 通过，1 失败，其他值记为 unvalidated。
+- `gates.engage.log_patterns`：只在候选路径真正执行时才会出现的日志或 kernel 名正则，参考臂里不能出现。调优类改动要设 `gates.engage.level=value`，并配置 `gates.engage.values`。
+- `repos[].scope.protect`：正确性测试、参考实现、容差文件、bench 本身。
+- 共享机器上建议配置 `commands.canary`：一个代码固定的对照实现，用来发现整机被限频这类状态变化。
+
+## 读懂判定
+| verdict | 含义 | 下一步 |
+|---|---|---|
+| accepted | 块配对比值的中位数 ≥ 1+阈值，且符号检验通过 | 可以 close（gate 也要通过） |
+| stack | 中位数够了，但各块方向不一致 | 不算收益；只能做一次新的、预先登记的验收 |
+| noisy | 噪声超过上限 | 查机器状态和 bench 稳定性，不要重测碰运气 |
+| drift | 参考臂单调漂移（升温、限频） | 等机器稳定，或换一组卡 |
+| flat / regressed | 没有提升 / 变慢 | 记为死路 |
+| void | 门禁判无效（遥测、JIT 窗口、dirty、外部负载） | 看 void_reason |
+
+阈值 = max(min_improve, 2×噪声)。噪声底大时先改 bench：增加 sample、固定 workload、关闭 prefix cache、把 JIT 挪进 warmup。
+
+## 方法论（只链接，不复制）
+- [perf-ab-hygiene](https://github.com/yicyang/claude-skills/blob/fa4daa4b9c36bef23b0aae2f49250835194c70a9/plugins/perf-engineering/skills/perf-ab-hygiene/SKILL.md)
+- [serving-benchmark-sweep](https://github.com/yicyang/claude-skills/blob/fa4daa4b9c36bef23b0aae2f49250835194c70a9/plugins/perf-engineering/skills/serving-benchmark-sweep/SKILL.md)、[amd-serving-bench](https://github.com/yicyang/claude-skills/blob/fa4daa4b9c36bef23b0aae2f49250835194c70a9/plugins/rocm-inference-runbooks/skills/amd-serving-bench/SKILL.md)
+- [multi-rank-trace-capture](https://github.com/yicyang/claude-skills/blob/fa4daa4b9c36bef23b0aae2f49250835194c70a9/plugins/perf-engineering/skills/multi-rank-trace-capture/SKILL.md)

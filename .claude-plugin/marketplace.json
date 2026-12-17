@@ -1,0 +1,7 @@
+{
+  "name": "doomsday",
+  "owner": {"name": "yicyang"},
+  "plugins": [
+    {"name": "doomsday", "source": "./", "description": "doom CLI skills: orchestrator, lane, measure, review, triage, learn, and category playbooks."}
+  ]
+}

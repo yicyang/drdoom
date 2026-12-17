@@ -249,7 +249,7 @@ def lane_info(task, lane: str) -> Dict[str, Any]:
 
 def lane_new(task, lane: str, repos: Optional[List[str]] = None, env: Optional[Dict[str, str]] = None,
              allowed_env: Optional[List[str]] = None, overlays: Optional[List[str]] = None,
-             base: str = "latest") -> Dict[str, Any]:
+             base: str = "latest", engage: Optional[List[str]] = None) -> Dict[str, Any]:
     frozen(task)
     if os.path.exists(lane_path(task, lane)):
         raise DoomError("lane %s exists" % lane)
@@ -263,7 +263,8 @@ def lane_new(task, lane: str, repos: Optional[List[str]] = None, env: Optional[D
         wts[r["name"]] = p
     info = {"lane": lane, "repos": wts, "base": {k: commits[k] for k in wts}, "env": env or {},
             "allowed": {"repos": list(wts), "env": sorted(set(allowed_env or []) | set((env or {}).keys()))},
-            "overlays": overlays or [], "cache": task.path("cache", util.slug(lane)), "created": util.now_iso()}
+            "overlays": overlays or [], "engage": engage or [],
+            "cache": task.path("cache", util.slug(lane)), "created": util.now_iso()}
     util.write_json(lane_path(task, lane), info)
     task.events.append("lane.new", info, lane=lane)
     return info
@@ -456,6 +457,9 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
     if bad:
         raise Refused("oracle_modified: %s" % ", ".join(bad))
     lane_overlays = info.get("overlays") or []
+    if info.get("engage"):
+        # lane-specific engagement evidence (in memory only; task.json is not rewritten)
+        task.cfg["gates"]["engage"]["log_patterns"] = list(info["engage"])
     # The reference arm carries the overlays/env that are already part of the last milestone.
     ms = milestones(task)
     ref_env = dict(ms[-1].get("env", {})) if ms else {}
@@ -491,6 +495,7 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
         if est and est / 3600.0 > bud_h and not force:
             raise Refused("estimated verification time %.1f h exceeds remaining budget %.1f h" % (est / 3600, bud_h))
         task.events.append("ms.prep", {"n": pl["n"], "lane": lane, "candidate": C, "verify_id": vid,
+                                       "verify_ids": [vid, vid + "#cum"] if three else [vid],
                                        "key": key, "three_arm": three, "blocks": blocks,
                                        "estimate_s": est, "differs_in": differ["differs_in"]}, lane=lane)
         gates_res: List[Dict[str, Any]] = []
@@ -530,14 +535,16 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
         max_noise = cfg["serving"]["max_noise"] if level == "serving" else cfg["verify"]["max_noise"]
         inc = verify.decide(pooled, "P", "C", cfg, primary=_primary(task), max_noise=max_noise,
                             expected_blocks=blocks)
-        inc.update(verify_id=vid, key=key, kind="inc", arms=letters, pooled_from=[p["data"]["verify_id"] for p in prior])
+        inc.update(verify_id=vid, key=key, kind="inc", arms=["P", "C"], design=letters, n=pl["n"],
+                   pooled_from=[p["data"]["verify_id"] for p in prior])
         task.events.append("verify", inc, lane=lane)
         cumd = None
         if three:
             cumd = verify.decide(units, "F", "C", cfg, primary=_primary(task), max_noise=max_noise,
                                  expected_blocks=blocks)
-            cumd.update(verify_id=vid, key=verify.verify_key(arms["C"]["identity"], fr["contract_hash"], "cum"),
-                        kind="cum", arms=letters, measured=True)
+            cumd.update(verify_id=vid + "#cum", units_from=vid, n=pl["n"],
+                        key=verify.verify_key(arms["C"]["identity"], fr["contract_hash"], "cum"),
+                        kind="cum", arms=["F", "C"], design=letters, measured=True)
             task.events.append("verify", cumd, lane=lane)
         gates_res.append(g_engage.evaluate(units, "P", "C", cfg))
         if g_review.needed(pl.get("expect"), inc.get("r"), cfg["verify"]["review_ratio"]):

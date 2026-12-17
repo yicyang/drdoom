@@ -1,0 +1,62 @@
+{
+  "_comment": "整模型任务：doom 管理 SGLang 生命周期；4 类冒烟 + 四哈希 parity；量化任务把 category 设为 quant 以启用 gsm8k",
+  "goal": "",
+  "kind": "pipeline",
+  "repos": [
+    {
+      "path": "/path/to/sglang",
+      "role": "target"
+    },
+    {
+      "path": "/path/to/aiter",
+      "role": "target"
+    }
+  ],
+  "metric": {
+    "name": "median_tpot_ms",
+    "direction": "min",
+    "level": "serving",
+    "screen_levels": [
+      "step"
+    ],
+    "target": 1.15
+  },
+  "commands": {
+    "bench": "python3 -m sglang.benchmark.serving --backend sglang --dataset-name random --random-input-len 1024 --random-output-len 512 --random-range-ratio 1.0 --num-prompts 64 --max-concurrency 16 --port 30000"
+  },
+  "serving": {
+    "framework": "sglang",
+    "lifecycle": "doom",
+    "launch": "python3 -m sglang.launch_server --model-path /models/X --tp-size 2 --port 30000",
+    "port": 30000,
+    "warmup_per_life": 1,
+    "timed_per_life": 3
+  },
+  "workload": {
+    "model_path": "/models/X"
+  },
+  "gpu": {
+    "count": 2
+  },
+  "gates": {
+    "spec": "ask",
+    "plan": "ask",
+    "engage": {
+      "level": "observed",
+      "log_patterns": [
+        "<evidence regex>"
+      ]
+    },
+    "accuracy": {
+      "gsm8k": "auto",
+      "gsm8k_tol": 0.01,
+      "gsm8k_n": 200
+    }
+  },
+  "triage": {
+    "route": "auto"
+  },
+  "git": {
+    "push": "ask"
+  }
+}

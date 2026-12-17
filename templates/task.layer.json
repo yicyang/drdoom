@@ -1,0 +1,54 @@
+{
+  "_comment": "layer 级任务：多卡层基准（graph replay 由 bench 负责），parity 命令比较参考臂",
+  "goal": "",
+  "kind": "layer",
+  "repos": [
+    {
+      "path": "/path/to/sglang",
+      "role": "target",
+      "scope": {
+        "allow": [
+          "python/sglang/srt/layers/"
+        ],
+        "protect": [
+          "test/"
+        ]
+      }
+    },
+    {
+      "path": "/path/to/aiter",
+      "role": "dep"
+    }
+  ],
+  "metric": {
+    "name": "layer_us",
+    "direction": "min",
+    "level": "layer",
+    "target": 1.1
+  },
+  "commands": {
+    "bench": "python3 {wt:sglang}/bench_layer.py",
+    "correctness": "",
+    "parity": "python3 parity_layer.py"
+  },
+  "gpu": {
+    "count": 2,
+    "neighbors_idle": true
+  },
+  "gates": {
+    "spec": "ask",
+    "plan": "ask",
+    "engage": {
+      "level": "observed",
+      "log_patterns": [
+        "<evidence regex>"
+      ]
+    }
+  },
+  "triage": {
+    "route": "manual"
+  },
+  "git": {
+    "push": "ask"
+  }
+}

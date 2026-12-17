@@ -180,7 +180,7 @@ def cmd_lane(a, out: Out) -> None:
     t = _task(a)
     if a.action == "new":
         info = ms.lane_new(t, a.name, repos=a.repos.split(",") if a.repos else None, env=_kv(a.env),
-                           allowed_env=a.allow_env, overlays=a.overlay, base=a.base)
+                           allowed_env=a.allow_env, overlays=a.overlay, base=a.base, engage=a.engage)
         out.emit(info, "lane %s：worktree %s" % (a.name, info["repos"]))
     elif a.action == "set":
         out.emit(ms.lane_set(t, a.name, env=_kv(a.env) if a.env else None,
@@ -492,14 +492,11 @@ def cmd_report(a, out: Out) -> None:
         from .report import final
     except ImportError as e:
         raise DoomError("report module unavailable: %s" % e)
+    if a.done and t.state() != "done":
+        t.advance("report", "final report", force=True)
+        t.advance("done", "report --done", force=True)
     path = final.write(t, done=a.done, audit_fn=audit.audit)
     t.events.append("report", {"path": path, "done": a.done})
-    if a.done and t.state() != "done":
-        try:
-            t.advance("report", "final report", force=True)
-            t.advance("done", "report --done", force=True)
-        except Refused:
-            pass
     out.emit({"path": path}, "报告：%s" % path)
 
 
@@ -555,13 +552,18 @@ def cmd_analyze(a, out: Out) -> None:
             raise DoomError("no profile registered (doom profile --trace ...)")
         paths = [x["path"] for x in ev["data"]["traces"]]
     trace = pload.load_any(paths)
-    hw = hwt.lookup(a.gpu or t.cfg.get("hw", {}).get("gpu") or _env_gpu(t))
+    rep = util.read_json(t.path("env_report.json"), {}) or {}
+    hw = hwt.lookup(a.gpu or t.cfg.get("hw", {}).get("gpu") or _env_gpu(t), cu=rep.get("physical_cu_count"))
     sig = analyzers.analyze(trace, hw=hw)
     p = t.path("triage", "signals-%s.json" % time.strftime("%Y%m%d-%H%M%S"))
     util.write_json(p, sig)
     topn = sig.get("per_call") or sig.get("topN")
     if topn:
         util.write_json(t.path("triage", "profile_topN.json"), topn)
+    tl = _timeline(trace, sig)
+    if tl:
+        k = len(t.events.filter("learn")) + 1
+        util.write_json(t.path("profile", "timeline-R%d.json" % k), {"step": tl})
     t.events.append("analyze", {"signals_path": p, "traces": paths, "limitations": sig.get("limitations", [])})
     if t.state() in ("profile", "reprofile"):
         try:
@@ -569,6 +571,30 @@ def cmd_analyze(a, out: Out) -> None:
         except Refused:
             pass
     out.emit({"signals_path": p, "limitations": sig.get("limitations", [])})
+
+
+def _timeline(trace, sig: Dict[str, Any], max_per_stream: int = 400) -> List[Dict[str, Any]]:
+    """Rows per stream of a representative (median-length) step on the lowest rank, for the LEARN chart."""
+    phase = sig.get("phase")
+    evs = [e for e in trace.events if e.cat in ("kernel", "memcpy", "comm") and e.step_id is not None
+           and (phase in (None, "all") or e.phase == phase)]
+    if not evs:
+        return []
+    rank = min(e.rank for e in evs)
+    by_step: Dict[Any, List[Any]] = {}
+    for e in evs:
+        if e.rank == rank:
+            by_step.setdefault(e.step_id, []).append(e)
+    spans = sorted((max(x.ts_us + x.dur_us for x in v) - min(x.ts_us for x in v), k) for k, v in by_step.items())
+    sid = spans[len(spans) // 2][1]
+    step = by_step[sid]
+    t0 = min(e.ts_us for e in step)
+    rows: Dict[str, List[Any]] = {}
+    for e in sorted(step, key=lambda e: e.ts_us):
+        r = rows.setdefault("stream %s" % e.stream, [])
+        if len(r) < max_per_stream:
+            r.append([round(e.ts_us - t0, 3), round(e.dur_us, 3), e.name[:60], e.cat])
+    return [{"stream": k, "intervals": v} for k, v in sorted(rows.items())]
 
 
 def _env_gpu(t: Task) -> str:
@@ -594,15 +620,17 @@ def cmd_triage(a, out: Out) -> None:
     ctx = {"noise_floor": nf, "target_gain": t.cfg["metric"]["target"] - 1.0,
            "serving_sweep": util.read_json(a.sweep, None) if a.sweep else None}
     cands = rules.evaluate(sig, ctx)
-    rank = ladder.rank(cands, ctx) if _accepts_ctx(ladder.rank) else ladder.rank(cands)
+    rank = ladder.rank(cands, target_gain=ctx["target_gain"])
     md = render.triage_md(sig, cands, rank, ctx)
+    byid = {c.get("id"): c for c in cands}
+    top = [byid.get(i, {}).get("category", i) for i in (rank.get("by_ladder") or [])[:5]]
     p = t.path("triage", "triage.md")
     util.write_text(p, md)
     cp = t.path("triage", "candidates.json")
     util.write_json(cp, {"candidates": cands, "ranking": rank})
-    below = rank.get("gate_below_target") if isinstance(rank, dict) else None
-    t.events.append("triage", {"path": p, "candidates_path": cp, "gate_below_target": below,
-                               "top": [c.get("category") for c in (rank.get("by_ladder") or [])[:5]]})
+    below = bool((rank.get("gate") or {}).get("hard_gate"))
+    t.events.append("triage", {"path": p, "candidates_path": cp, "gate_below_target": below, "top": top,
+                               "soft_warning": bool((rank.get("gate") or {}).get("soft_warning"))})
     if below:
         t.events.append("brief", {"text": "所有可证明的收益上限之和低于目标，是否调整目标？（gate ceiling）",
                                   "ask": True, "gate": "ceiling"})
@@ -611,8 +639,7 @@ def cmd_triage(a, out: Out) -> None:
             t.advance("triage", "triage done")
         except Refused:
             pass
-    out.emit({"triage_md": p, "top": [c.get("category") for c in (rank.get("by_ladder") or [])[:5]],
-              "gate_below_target": below}, md)
+    out.emit({"triage_md": p, "top": top, "gate_below_target": below}, md)
 
 
 def _accepts_ctx(fn) -> bool:
@@ -654,7 +681,7 @@ def cmd_hw(a, out: Out) -> None:
         res = calibrate.run(device_index=a.device, quick=not a.full)
         out.emit(res)
     else:
-        out.emit(hwt.lookup(a.gpu) if a.gpu else hwt.all_entries() if hasattr(hwt, "all_entries") else hwt.TABLE)
+        out.emit(hwt.lookup(a.gpu) if a.gpu else hwt.GPUS)
 
 
 def cmd_lease(a, out: Out) -> None:
@@ -713,8 +740,8 @@ def cmd_revive(a, out: Out) -> None:
     from . import revive
 
     t = Task(a.task_pos)
-    fn = getattr(revive, a.action)
-    out.emit(fn(t))
+    fn = revive.tick if a.action == "check" else getattr(revive, a.action)
+    out.emit(fn(t.id))
 
 
 def cmd_install_skills(a, out: Out) -> None:
@@ -796,6 +823,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--allow-env", action="append")
     s.add_argument("--overlay", action="append")
     s.add_argument("--base", choices=("latest", "baseline"), default="latest")
+    s.add_argument("--engage", action="append", help="lane-specific engagement evidence regex")
 
     s = add("try", cmd_try, "self-test an idea on a lane (unpaired)")
     s.add_argument("--lane", required=True)
@@ -891,7 +919,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = add("report", cmd_report, "final report")
     s.add_argument("--done", action="store_true")
     s = add("learn", cmd_learn, "stage learning report")
-    s.add_argument("--round", type=int, default=1)
+    s.add_argument("--round", type=int, default=None)
     s.add_argument("--check", action="store_true")
     s.add_argument("--file")
 

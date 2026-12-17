@@ -1,0 +1,614 @@
+{
+ "schemaVersion": 1,
+ "deviceProperties": [
+  {
+   "id": 0,
+   "name": "AMD Instinct MI300X",
+   "numSms": 304,
+   "computeMajor": 9,
+   "computeMinor": 4
+  }
+ ],
+ "distributedInfo": {
+  "backend": "nccl",
+  "rank": 0,
+  "world_size": 2
+ },
+ "record_shapes": 1,
+ "host_name": "fixture-host",
+ "displayTimeUnit": "ms",
+ "baseTimeNanoseconds": 1790000000000000000,
+ "traceEvents": [
+  {
+   "ph": "M",
+   "name": "process_name",
+   "pid": 0,
+   "tid": 0,
+   "ts": 999980.0,
+   "args": {
+    "name": "fixture_TP0"
+   }
+  },
+  {
+   "ph": "M",
+   "name": "process_labels",
+   "pid": 0,
+   "tid": 0,
+   "ts": 999980.0,
+   "args": {
+    "labels": "GPU 0"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "burst_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000000.0,
+   "dur": 100.0,
+   "args": {
+    "External id": 1001,
+    "device": 0,
+    "stream": 7,
+    "correlation": 1,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 999995.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1001,
+    "correlation": 1
+   }
+  },
+  {
+   "ph": "s",
+   "id": 1,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 999995.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "burst_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000110.0,
+   "dur": 100.0,
+   "args": {
+    "External id": 1002,
+    "device": 0,
+    "stream": 7,
+    "correlation": 2,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000105.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1002,
+    "correlation": 2
+   }
+  },
+  {
+   "ph": "s",
+   "id": 2,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000105.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "burst_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000220.0,
+   "dur": 100.0,
+   "args": {
+    "External id": 1003,
+    "device": 0,
+    "stream": 7,
+    "correlation": 3,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000215.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1003,
+    "correlation": 3
+   }
+  },
+  {
+   "ph": "s",
+   "id": 3,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000215.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "burst_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000330.0,
+   "dur": 100.0,
+   "args": {
+    "External id": 1004,
+    "device": 0,
+    "stream": 7,
+    "correlation": 4,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000325.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1004,
+    "correlation": 4
+   }
+  },
+  {
+   "ph": "s",
+   "id": 4,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000325.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "burst_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000440.0,
+   "dur": 100.0,
+   "args": {
+    "External id": 1005,
+    "device": 0,
+    "stream": 7,
+    "correlation": 5,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000435.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1005,
+    "correlation": 5
+   }
+  },
+  {
+   "ph": "s",
+   "id": 5,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000435.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "burst_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1005500.0,
+   "dur": 100.0,
+   "args": {
+    "External id": 1006,
+    "device": 0,
+    "stream": 7,
+    "correlation": 6,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1005495.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1006,
+    "correlation": 6
+   }
+  },
+  {
+   "ph": "s",
+   "id": 6,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1005495.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "burst_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1005610.0,
+   "dur": 100.0,
+   "args": {
+    "External id": 1007,
+    "device": 0,
+    "stream": 7,
+    "correlation": 7,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1005605.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1007,
+    "correlation": 7
+   }
+  },
+  {
+   "ph": "s",
+   "id": 7,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1005605.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "burst_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1005720.0,
+   "dur": 100.0,
+   "args": {
+    "External id": 1008,
+    "device": 0,
+    "stream": 7,
+    "correlation": 8,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1005715.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1008,
+    "correlation": 8
+   }
+  },
+  {
+   "ph": "s",
+   "id": 8,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1005715.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "burst_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1005830.0,
+   "dur": 100.0,
+   "args": {
+    "External id": 1009,
+    "device": 0,
+    "stream": 7,
+    "correlation": 9,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1005825.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1009,
+    "correlation": 9
+   }
+  },
+  {
+   "ph": "s",
+   "id": 9,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1005825.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "burst_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1005940.0,
+   "dur": 100.0,
+   "args": {
+    "External id": 1010,
+    "device": 0,
+    "stream": 7,
+    "correlation": 10,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1005935.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1010,
+    "correlation": 10
+   }
+  },
+  {
+   "ph": "s",
+   "id": 10,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1005935.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "burst_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1011000.0,
+   "dur": 100.0,
+   "args": {
+    "External id": 1011,
+    "device": 0,
+    "stream": 7,
+    "correlation": 11,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1010995.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1011,
+    "correlation": 11
+   }
+  },
+  {
+   "ph": "s",
+   "id": 11,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1010995.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "burst_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1011110.0,
+   "dur": 100.0,
+   "args": {
+    "External id": 1012,
+    "device": 0,
+    "stream": 7,
+    "correlation": 12,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1011105.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1012,
+    "correlation": 12
+   }
+  },
+  {
+   "ph": "s",
+   "id": 12,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1011105.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "burst_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1011220.0,
+   "dur": 100.0,
+   "args": {
+    "External id": 1013,
+    "device": 0,
+    "stream": 7,
+    "correlation": 13,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1011215.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1013,
+    "correlation": 13
+   }
+  },
+  {
+   "ph": "s",
+   "id": 13,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1011215.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "burst_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1011330.0,
+   "dur": 100.0,
+   "args": {
+    "External id": 1014,
+    "device": 0,
+    "stream": 7,
+    "correlation": 14,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1011325.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1014,
+    "correlation": 14
+   }
+  },
+  {
+   "ph": "s",
+   "id": 14,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1011325.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "burst_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1011440.0,
+   "dur": 100.0,
+   "args": {
+    "External id": 1015,
+    "device": 0,
+    "stream": 7,
+    "correlation": 15,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1011435.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1015,
+    "correlation": 15
+   }
+  },
+  {
+   "ph": "s",
+   "id": 15,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1011435.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  }
+ ],
+ "traceName": "fixture"
+}

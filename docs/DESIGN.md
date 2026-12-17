@@ -91,3 +91,16 @@ DD_INFO key=<k> value=<v>
 `triage.analyzers.analyze(trace, hw) -> signals`（`signals.json`）；
 `triage.rules.evaluate(signals, ctx) -> candidates`；`triage.ladder.rank(candidates) -> {"by_ladder", "by_pct_gpu", "by_gain"}`；
 `triage.render.triage_md(...)`。
+
+## 9. 实现时对规划（prompt v2）的修正
+
+| 规划中的设计 | 实现中发现的问题 | 现在的做法 |
+|---|---|---|
+| drift：`|a_m − a_1| / median(a) > thr` | 参考臂首尾差不会超过它自身的极差，而 thr ≥ 2×噪声，所以这个条件永远不会触发 | 参考臂在时间上**单调**变化，`|drift| > max(min_improve, noise)`，且候选臂同向；drift 在 noisy 之前判定（漂移本身会抬高噪声） |
+| `stack` | 噪声用半极差、阈值取 2×噪声时，一个方向相反的块通常会把阈值抬过中位数，所以 `stack` 只有在参考臂与候选臂反向波动时才会出现 | 保留，测试覆盖这种情况；论证见 tests/test_verify.py |
+| 臂的制品身份 | 用 worktree 路径作身份时，每次验收都不一样，`assert_legs_differ` 和采样上限都会失效 | 身份 = 各仓库 commit + overlay 哈希 + 声明的环境变量值 + 文件哈希 |
+| 一个 verify_id 同时记录 inc 和 cum | 报告视图会用后一个覆盖前一个 | cum 用 `<vid>#cum`，`units_from=<vid>` 指回共享的单元 |
+| 事件里 `arms` 用 dict | 事件按 canonical JSON 写入（键排序），参考臂 / 候选臂的顺序丢失 | `arms=[ref, cand]` 用 list，设计字母放在 `design` |
+| amd-smi 进程表判占用 | 容器内能看到其他容器的进程（宿主 PID、名称 N/A），每个进程在每张卡上都显示约 2 MB，单个进程的显存数值甚至可能大于整卡用量 | 占用只看整卡利用率和显存；进程表只作参考 |
+| engagement 正则是任务级 | 多条 lane 杠杆不同，证据也不同 | `doom lane new --engage <regex>`，按 lane 覆盖 |
+| sampler 频率 1 Hz | `amd-smi metric -u -c -p -m --json` 耗时约 0.4 s | 默认 2 s 采样一次 |

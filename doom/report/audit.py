@@ -37,7 +37,7 @@ def audit(task) -> Tuple[bool, List[str]]:
         if e["kind"] != "verify":
             continue
         d = e["data"]
-        units = list(units_by_vid.get(d.get("verify_id"), []))
+        units = list(units_by_vid.get(d.get("units_from") or d.get("verify_id"), []))
         for pv in d.get("pooled_from") or []:
             for u in units_by_vid.get(pv, []):
                 units.append(dict(u, block=(pv, u["block"])))

@@ -1,0 +1,296 @@
+{
+ "schemaVersion": 1,
+ "deviceProperties": [
+  {
+   "id": 0,
+   "name": "AMD Instinct MI300X",
+   "numSms": 304,
+   "computeMajor": 9,
+   "computeMinor": 4
+  }
+ ],
+ "distributedInfo": {
+  "backend": "nccl",
+  "rank": 0,
+  "world_size": 2
+ },
+ "record_shapes": 1,
+ "host_name": "fixture-host",
+ "displayTimeUnit": "ms",
+ "baseTimeNanoseconds": 1790000000000000000,
+ "traceEvents": [
+  {
+   "ph": "M",
+   "name": "process_name",
+   "pid": 0,
+   "tid": 0,
+   "ts": 999980.0,
+   "args": {
+    "name": "fixture_TP0"
+   }
+  },
+  {
+   "ph": "M",
+   "name": "process_labels",
+   "pid": 0,
+   "tid": 0,
+   "ts": 999980.0,
+   "args": {
+    "labels": "GPU 0"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "gpu_user_annotation",
+   "name": "step[DECODE bs=1]",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000000.0,
+   "dur": 1000.0,
+   "args": {
+    "External id": 1
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "gemm_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000000.0,
+   "dur": 600.0,
+   "args": {
+    "External id": 1001,
+    "device": 0,
+    "stream": 7,
+    "correlation": 1,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 999995.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1001,
+    "correlation": 1
+   }
+  },
+  {
+   "ph": "s",
+   "id": 1,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 999995.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "tiny_fill_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1000600.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1002,
+    "device": 0,
+    "stream": 7,
+    "correlation": 2,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000595.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1002,
+    "correlation": 2
+   }
+  },
+  {
+   "ph": "s",
+   "id": 2,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000595.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "ncclDevKernel_AllReduce_Sum_bf16_RING_LL",
+   "pid": 0,
+   "tid": 8,
+   "ts": 1000500.0,
+   "dur": 500.0,
+   "args": {
+    "External id": 1003,
+    "device": 0,
+    "stream": 8,
+    "correlation": 3,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000495.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1003,
+    "correlation": 3
+   }
+  },
+  {
+   "ph": "s",
+   "id": 3,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1000495.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "gpu_user_annotation",
+   "name": "step[DECODE bs=1]",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002000.0,
+   "dur": 1000.0,
+   "args": {
+    "External id": 1
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "gemm_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002000.0,
+   "dur": 600.0,
+   "args": {
+    "External id": 1004,
+    "device": 0,
+    "stream": 7,
+    "correlation": 4,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1001995.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1004,
+    "correlation": 4
+   }
+  },
+  {
+   "ph": "s",
+   "id": 4,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1001995.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "tiny_fill_kernel",
+   "pid": 0,
+   "tid": 7,
+   "ts": 1002600.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1005,
+    "device": 0,
+    "stream": 7,
+    "correlation": 5,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002595.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1005,
+    "correlation": 5
+   }
+  },
+  {
+   "ph": "s",
+   "id": 5,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002595.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  },
+  {
+   "ph": "X",
+   "cat": "kernel",
+   "name": "ncclDevKernel_AllReduce_Sum_bf16_RING_LL",
+   "pid": 0,
+   "tid": 8,
+   "ts": 1002500.0,
+   "dur": 500.0,
+   "args": {
+    "External id": 1006,
+    "device": 0,
+    "stream": 8,
+    "correlation": 6,
+    "kind": "Dispatch Kernel"
+   }
+  },
+  {
+   "ph": "X",
+   "cat": "cuda_runtime",
+   "name": "hipLaunchKernel",
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002495.0,
+   "dur": 1.0,
+   "args": {
+    "External id": 1006,
+    "correlation": 6
+   }
+  },
+  {
+   "ph": "s",
+   "id": 6,
+   "pid": 4242,
+   "tid": 4242,
+   "ts": 1002495.0,
+   "cat": "ac2g",
+   "name": "ac2g"
+  }
+ ],
+ "traceName": "fixture"
+}
