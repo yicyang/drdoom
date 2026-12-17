@@ -1,0 +1,68 @@
+{
+  "_comment": "Pilot B: doom-managed serving lifecycles on the real model (decode TPOT). Lever: SDMA AR overlap on a decode workload — expected to be a silent no-op (prototype only engages EXTEND >= 2048 tokens).",
+  "goal": "Qwen3.5-35B TP2 decode：验证 doom 管理的 serving 生命周期与 serving 级 gate",
+  "kind": "pipeline",
+  "category": "comm-overlap",
+  "triage": {
+    "route": "manual"
+  },
+  "repos": [
+    {
+      "name": "sglang_sdma",
+      "path": "/root/workspace/qwen35_35b_tp2_ar_overlap/sglang_sdma",
+      "role": "dep"
+    }
+  ],
+  "metric": {
+    "name": "median_tpot_ms",
+    "direction": "min",
+    "level": "serving",
+    "min_improve": 0.02,
+    "target": 1.05
+  },
+  "commands": {
+    "bench": "bash /root/workspace/doomsday/examples/moe-layer-tp/bench_decode.sh"
+  },
+  "serving": {
+    "framework": "sglang",
+    "lifecycle": "doom",
+    "port": 7090,
+    "launch": "bash /root/workspace/doomsday/examples/moe-layer-tp/launch_decode.sh",
+    "startup_s": 1200,
+    "stall_s": 300,
+    "warmup_per_life": 1,
+    "timed_per_life": 3,
+    "max_noise": 0.025
+  },
+  "gpu": {
+    "count": 2,
+    "max_use": 5,
+    "max_vram_gb": 20,
+    "wait_s": 21600,
+    "neighbors_idle": false
+  },
+  "verify": {
+    "blocks": 4
+  },
+  "freeze": {
+    "units": 4
+  },
+  "budget": {
+    "timeout_s": 3600,
+    "max_hours": 72
+  },
+  "gates": {
+    "spec": "ask",
+    "plan": "ask",
+    "engage": {
+      "level": "observed",
+      "log_patterns": [
+        "first pipelined"
+      ],
+      "absent_in_ref": true
+    }
+  },
+  "git": {
+    "push": "ask"
+  }
+}
