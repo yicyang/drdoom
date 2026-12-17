@@ -160,6 +160,8 @@ def _unit_fn(task, arms_by_label: Dict[str, Dict[str, Any]], required: Optional[
 
         def inner_phys(ls: Optional[lease.Lease]) -> Dict[str, Any]:
             u = inner(ls)
+            if ls:
+                u["gpus"] = list(ls.indices)
             if ls and u.get("clock"):
                 u["clock_phys"] = {p: u["clock"].get(str(i)) for i, p in zip(ls.indices, ls.phys)
                                    if u["clock"].get(str(i))}
@@ -368,6 +370,8 @@ def try_(task, lane: str, idea: str, expect: Optional[float], no_bench: bool = F
             finally:
                 task.cfg["commands"]["bench"] = saved
             data["metrics"] = u.get("values")
+            data["bench"] = "bench_quick" if bench != saved else "bench"
+            data["gpus"] = u.get("gpus")
             data["unit_status"] = u.get("status")
             data["void_reason"] = u.get("void_reason")
             data["run_id"] = u.get("run_id")
@@ -379,6 +383,9 @@ def try_(task, lane: str, idea: str, expect: Optional[float], no_bench: bool = F
                         rs.append(verify.norm(v, task.cfg["metric"]["direction"]) /
                                   verify.norm(b, task.cfg["metric"]["direction"]))
                 data["self_r"] = util.geomean(rs)
+                if data["bench"] == "bench_quick":
+                    data["warning"] = ("self_r compares bench_quick with the frozen bench; it is meaningful only "
+                                       "if bench_quick measures each case the same way (a case subset)")
             data["status"] = "ok" if u.get("status") == "ok" else "fail"
         else:
             data["status"] = "ok"
@@ -432,6 +439,10 @@ def plan(task, title: str, expect: Optional[float], category: Optional[str] = No
     if expect is not None and expect < 2 * nf:
         warn.append("expect %.3f < 2 x noise floor %.3f: this A/B cannot answer the question; screen at "
                     "a lower level or justify with --force" % (expect, nf))
+    min_imp = task.cfg["metric"].get("min_improve") or 0.0
+    if expect is not None and expect < min_imp:
+        warn.append("expect %.3f < metric.min_improve %.3f: even if the gain is real, the best verdict is flat"
+                    % (expect, min_imp))
     promised = ms[-1].get("next") if ms else None
     deviation = bool(promised and title.strip() and promised.strip() and
                      not (title.strip() in promised or promised in title.strip()))
@@ -776,6 +787,8 @@ def push(task, n: Optional[int] = None) -> Dict[str, Any]:
     if not m:
         raise DoomError("no closed milestone M%s" % n)
     mode = task.cfg["git"]["push"]
+    if mode == "never":
+        raise Refused("this task does not push (git.push=never); milestones stay as local tags")
     spec_ok = bool(task.cfg["git"].get("url")) and task.events.last(
         "decide", pred=lambda e: e["data"].get("gate") == "spec")
     if mode == "spec" and not spec_ok:
@@ -809,11 +822,11 @@ def push(task, n: Optional[int] = None) -> Dict[str, Any]:
     return man
 
 
-def drop(task, n: Optional[int] = None) -> Dict[str, Any]:
+def drop(task, n: Optional[int] = None, why: str = "") -> Dict[str, Any]:
     pl = current_plan(task)
     if not pl or (n is not None and pl["n"] != n):
         raise Refused("no open milestone plan to drop")
-    task.events.append("ms.drop", {"n": pl["n"], "title": pl["title"]})
+    task.events.append("ms.drop", {"n": pl["n"], "title": pl["title"], "why": why})
     return {"dropped": pl["n"]}
 
 

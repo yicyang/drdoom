@@ -1,0 +1,13 @@
+diff --git a/aiter/ops/flydsl/kernels/gdn/decode_fused.py b/aiter/ops/flydsl/kernels/gdn/decode_fused.py
+index 6cb54e8..4bc2244 100644
+--- a/aiter/ops/flydsl/kernels/gdn/decode_fused.py
++++ b/aiter/ops/flydsl/kernels/gdn/decode_fused.py
+@@ -553,6 +553,8 @@ def create_gdn_fused_kernel(
+         )
+ 
+     launch.compile_hints = {"llvm_options": {}}
++    # SLP off for decode too: 1-2% faster at batch >= 12 on MI308X (FlyDSL 0.5.5).
++    launch.compile_hints["llvm_options"]["vectorize-slp"] = False
+     if verify:
+         # SLP pairs the T-step reductions into v_pk_add_f32, which keeps both halves
+         # live. On FlyDSL 0.5.5 (TP2), T = 3-8 compile to 190-222 VGPRs with SLP

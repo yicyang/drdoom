@@ -84,9 +84,40 @@ class OneSentenceContractTest(DoomTestCase):
         self.doom("freeze", "-t", "k2")
         self.doom("lane", "new", "f", "-t", "k2", "--env", "TOY_IMPL=fast")
         self.doom("ms", "plan", "fast", "--expect", "1.4", "--lanes", "f", "-t", "k2")
+        self.doom("decide", "批准", "--gate", "plan", "--quote", "可以", "-t", "k2")   # first plan is asked once
         self.doom("ms", "prep", "--lane", "f", "-t", "k2")
         self.doom("ms", "close", "--what", "a", "--why", "b", "--next", "c", "-t", "k2")
         p = self.doom("ms", "push", "-t", "k2")               # no separate push gate
         self.assertEqual(p["repos"]["toyrepo"]["branch"], "doom/k")
         out = subprocess.run(["git", "-C", bare, "branch", "--list", "doom/k"], capture_output=True, text=True).stdout
         self.assertIn("doom/k", out)
+
+    def test_no_push_sentence_disables_push(self):
+        it = intent.parse("优化 aiter 里的 decode kernel，延迟再降 5%，对标 PR 当前版本 f8ed2d4，不推送")
+        self.assertEqual(it["reference"], "PR 当前版本 f8ed2d4")
+        cfg, qs = intent.draft_config(it)
+        self.assertEqual(cfg["git"]["push"], "never")
+        self.assertNotIn("git", [q["key"] for q in qs])
+        self.assertIn("5. 推送目标：不推送", intent.spec_text(it, cfg, qs))
+
+    def test_never_push_refused_and_drop_reason_and_plan_warning(self):
+        repo = self.toy_repo()
+        self.doom("prompt", "优化 %s 里的 rmsnorm kernel，延迟降低 30%%，只是实验，不要推送" % repo, "--id", "k3")
+        self.doom("config", "commands.bench=x", "-t", "k3", expect=3)    # task fields are not global config
+        self.doom("decide", "按推荐", "--gate", "spec", "--quote", "按推荐", "-t", "k3")
+        self.doom("set", "commands.bench=python3 bench.py", "commands.correctness=python3 tests/test_kernel.py",
+                  'gates.engage.log_patterns=["\\\\[toy\\\\] impl=fast"]', "--why", "spec 答复", "-t", "k3")
+        self.doom("freeze", "-t", "k3")
+        self.doom("lane", "new", "f", "-t", "k3", "--env", "TOY_IMPL=fast")
+        p = self.doom("ms", "plan", "tiny", "--expect", "0.01", "--lanes", "f", "--force", "--basis", "实验", "-t", "k3")
+        self.assertTrue(any("min_improve" in w for w in p["warnings"]))
+        self.doom("ms", "drop", "--why", "预期低于门槛", "-t", "k3")
+        self.doom("ms", "plan", "fast", "--expect", "1.4", "--lanes", "f", "-t", "k3")
+        self.doom("decide", "批准", "--gate", "plan", "--quote", "可以", "-t", "k3")
+        self.doom("ms", "prep", "--lane", "f", "-t", "k3")
+        self.doom("ms", "close", "--what", "a", "--why", "b", "--next", "c", "-t", "k3")
+        self.doom("ms", "push", "-t", "k3", expect=3)
+        self.doom("report", "-t", "k3")
+        import os
+        rep = open(os.path.join(os.environ["DOOM_HOME"], "tasks", "k3", "reports", "REPORT.md"), encoding="utf-8").read()
+        self.assertIn("dropped（预期低于门槛）", rep)

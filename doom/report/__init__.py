@@ -361,7 +361,8 @@ class View:
         out = [dict(n, _src="note") for n in self.notes if n.get("kind") == "deadend"]
         for m in self.ms_list():
             if m["status"] in ("dropped", "revoked"):
-                out.append({"text": "M%d %s：%s（%s）" % (m["n"], m.get("title", ""), m["status"], m.get("why", "")),
+                out.append({"text": "M%d %s：%s%s" % (m["n"], m.get("title", ""), m["status"],
+                                                      "（%s）" % m["why"] if m.get("why") else ""),
                             "_seq": None, "_src": "ms"})
         return out
 

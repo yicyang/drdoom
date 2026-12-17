@@ -1,0 +1,179 @@
+diff --git a/aiter/ops/flydsl/gdn_decode.py b/aiter/ops/flydsl/gdn_decode.py
+index 8973205..c16f513 100644
+--- a/aiter/ops/flydsl/gdn_decode.py
++++ b/aiter/ops/flydsl/gdn_decode.py
+@@ -22,6 +22,8 @@ fused_qkvzba_conv1d_gated_delta_rule_verify_flydsl
+ 
+ from __future__ import annotations
+ 
++import os
++
+ import torch
+ 
+ from ...jit.utils.chip_info import get_gfx_runtime
+@@ -36,6 +38,15 @@ __all__ = [
+ ]
+ 
+ _WARP_THREADS_K = 8
++# Workgroups per (request, v-head): split the state rows when the grid is small.
++_V_SPLIT_MAX_WGS = 512
++
++
++def _v_split(B: int, HV: int) -> int:
++    forced = os.environ.get("AITER_GDN_VSPLIT")
++    if forced:
++        return int(forced)
++    return 2 if B * HV < _V_SPLIT_MAX_WGS else 1
+ _HEAD_DIM = 128
+ _CONV_WIDTH = 4
+ _QKVZ_LAYOUT = "flat"
+@@ -440,6 +451,7 @@ def fused_qkvzba_conv1d_gated_delta_rule_decode_flydsl(
+             ("dt_bias_dtype", _dt(dt_bias)),
+             ("warp_threads_k", _WARP_THREADS_K),
+             ("write_z", write_z),
++            ("v_split", _v_split(B, HV)),
+         ),
+         device,
+         _layout_key(projected_qkvz, projected_ba, conv_states, initial_state),
+@@ -643,6 +655,7 @@ def fused_qkvzba_conv1d_gated_delta_rule_verify_flydsl(
+             ("dt_bias_dtype", _dt(dt_bias)),
+             ("warp_threads_k", _WARP_THREADS_K),
+             ("write_z", True),
++            ("v_split", _v_split(B, HV)),
+         ),
+         device,
+         _layout_key(
+diff --git a/aiter/ops/flydsl/kernels/gdn/decode_fused.py b/aiter/ops/flydsl/kernels/gdn/decode_fused.py
+index 6cb54e8..bde4527 100644
+--- a/aiter/ops/flydsl/kernels/gdn/decode_fused.py
++++ b/aiter/ops/flydsl/kernels/gdn/decode_fused.py
+@@ -151,10 +151,15 @@ def create_gdn_fused_kernel(
+     warp_threads_k: int = 8,
+     softplus_threshold: float = 20.0,
+     write_z: bool = False,
++    v_split: int = 1,
+ ):
+     """Fused decode (``verify=False``, ``num_steps=1``) or chain verify (``verify=True``,
+     ``num_steps`` draft tokens) launcher. Both share one kernel body; the mode picks the
+-    state destination, the beta rounding, the conv-window cache and the output store."""
++    state destination, the beta rounding, the conv-window cache and the output store.
++
++    ``v_split`` > 1 splits each (request, v-head) over that many workgroups, each owning
++    D / v_split rows of the state (more workgroups for small batches). Every split
++    computes the full q/k; only the owner of a v channel writes its conv state/window."""
+     H, HV, D, TS = num_k_heads, num_v_heads, head_dim, num_steps
+     RATIO = HV // H
+     assert HV % H == 0 and D == 128 and TS >= 1 and (verify or TS == 1)
+@@ -166,8 +171,10 @@ def create_gdn_fused_kernel(
+     TILE_K = WTK * VPT
+     K_ITERS = D // TILE_K
+     V_GROUP = num_warps * WTV
+-    V_ITERS = D // V_GROUP
+-    assert D % TILE_K == 0 and D % V_GROUP == 0 and NT == 2 * D and V_ITERS <= WTK <= 16
++    VS = v_split
++    V_ITERS = D // V_GROUP // VS
++    V_ROWS = D // VS
++    assert D % TILE_K == 0 and D % (V_GROUP * VS) == 0 and NT == 2 * D and 1 <= V_ITERS <= WTK <= 16
+     QK_DIM = 2 * H * D
+     SCALE = D**-0.5
+     dt_bias_is_bf16 = dt_bias_dtype == "bf16"
+@@ -177,6 +184,7 @@ def create_gdn_fused_kernel(
+     else:
+         name = f"gdn_decode_fused_h{H}x{HV}_d{D}_{num_warps}w{WTV}x{WTK}"
+     name += "_z" if write_z else ""
++    name += f"_vs{VS}" if VS > 1 else ""
+ 
+     @fx.struct
+     class SharedStorage:
+@@ -225,14 +233,15 @@ def create_gdn_fused_kernel(
+ 
+         tid = fx.thread_idx.x
+         block = fx.block_idx.x
+-        b_i = block // fx.Int32(HV)
+-        hv = block % fx.Int32(HV)
++        vs = block % fx.Int32(VS)
++        b_i = block // fx.Int32(HV * VS)
++        hv = (block // fx.Int32(VS)) % fx.Int32(HV)
+         hk = hv // fx.Int32(RATIO)
+         lane = tid % fx.Int32(_WARP)
+         warp = tid // fx.Int32(_WARP)
+         lane_k = lane % fx.Int32(WTK)
+         k_vec_start = lane_k * fx.Int32(VPT)
+-        v_start = warp * fx.Int32(WTV) + lane // fx.Int32(WTK)
++        v_start = vs * fx.Int32(V_ROWS) + warp * fx.Int32(WTV) + lane // fx.Int32(WTK)
+ 
+         # ---- metadata (uniform; scalar unit) ---------------------------------------
+         slot_raw = _sload_i32(indices_mem, b_i)
+@@ -259,6 +268,9 @@ def create_gdn_fused_kernel(
+         # thread t < D owns q channel t and v channel t; D <= t < 2D owns k channel t-D.
+         is_qv = tid < fx.Int32(D)
+         ch_local = is_qv.select(tid, tid - fx.Int32(D))
++        # this split owns v channels [vs * V_ROWS, (vs + 1) * V_ROWS) and writes z / q-k caches once
++        v_own = is_qv & ((ch_local // fx.Int32(V_ROWS)) == vs)
++        split0 = vs == fx.Int32(0)
+         qk_ch = is_qv.select(
+             hk * fx.Int32(D) + ch_local, fx.Int32(H * D) + hk * fx.Int32(D) + ch_local
+         )
+@@ -282,7 +294,7 @@ def create_gdn_fused_kernel(
+             r_z_bf = fx.BFloat16(x[tok0 * stride_x_tok + z_ch])
+             # z rides along so the caller's gated norm reads a contiguous [B, HV, V]
+             z_out = ptr_buf_tensor(z_out_mem, fx.BFloat16)
+-            if is_qv:
++            if v_own:
+                 z_out[b_i * fx.Int32(HV * D) + hv * fx.Int32(D) + ch_local] = r_z_bf
+ 
+         # ---- state slice: all 16 transactions before anything waits ----------------
+@@ -312,7 +324,7 @@ def create_gdn_fused_kernel(
+             wvo = v_ch * stride_win_ch
+             # q/k windows are identical in the RATIO workgroups of a k-head: the first
+             # writes them.
+-            qk_win_ok = cache_ok & ((hv % fx.Int32(RATIO)) == fx.Int32(0))
++            qk_win_ok = cache_ok & ((hv % fx.Int32(RATIO)) == fx.Int32(0)) & split0
+         w_qk, w_v = list(s_qk), list(s_v)
+         for t in range_constexpr(TS):
+             fx.ptr_store(
+@@ -324,7 +336,7 @@ def create_gdn_fused_kernel(
+             w_v = [w_v[1], w_v[2], x_v[t]]
+             if fx.const_expr(verify):
+                 step = fx.Int32(t) * stride_win_step
+-                if is_qv & cache_ok:
++                if v_own & cache_ok:
+                     for j in range_constexpr(3):
+                         win[step + wvo + fx.Int32(j) * stride_win_w] = w_v[j].to(
+                             fx.BFloat16
+@@ -336,7 +348,7 @@ def create_gdn_fused_kernel(
+                         )
+ 
+         # v conv channels are owned by this workgroup: shift them by T now.
+-        if is_qv & valid:
++        if v_own & valid:
+             for j in range_constexpr(3):
+                 cs[cv + fx.Int32(j) * stride_conv_w] = w_v[j].to(fx.BFloat16)
+         # LDS exchange barrier. Every thread has consumed its conv-state reads by now,
+@@ -355,7 +367,7 @@ def create_gdn_fused_kernel(
+                 fx.BFloat16(x[(tok0 + fx.Int32(t)) * stride_x_tok + z_ch])
+                 for t in range(TS)
+             ]
+-            if is_qv:
++            if v_own:
+                 for t in range_constexpr(TS):
+                     z_row = (tok0 + fx.Int32(t)) * fx.Int32(HV * D)
+                     z_out[z_row + hv * fx.Int32(D) + ch_local] = r_z[t]
+@@ -476,7 +488,7 @@ def create_gdn_fused_kernel(
+                 out[out_row + v_start + o_vi * fx.Int32(V_GROUP)] = o_bf
+ 
+         # ---- publish the q/k conv-state write-back flag ------------------------------
+-        last = ((seen == fx.Int32(RATIO - 1)) & (tid == fx.Int32(0))) & valid
++        last = ((seen == fx.Int32(RATIO * VS - 1)) & (tid == fx.Int32(0))) & valid
+         if tid == fx.Int32(0):
+             fx.ptr_store(last.select(fx.Int32(1), fx.Int32(0)), flag_lds)
+             if last:
+@@ -547,7 +559,7 @@ def create_gdn_fused_kernel(
+             stride_inter_row,
+             stride_inter_step,
+         ).launch(
+-            grid=(batch_size * fx.Int32(HV), 1, 1),
++            grid=(batch_size * fx.Int32(HV * VS), 1, 1),
+             block=(NT, 1, 1),
+             stream=stream,
+         )

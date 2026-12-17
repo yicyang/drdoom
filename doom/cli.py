@@ -150,6 +150,9 @@ def cmd_config(a, out: Out) -> None:
     if a.pairs:
         for item in a.pairs:
             k, _, v = item.partition("=")
+            if k.split(".")[0] not in config.CONFIG_DEFAULTS:
+                raise Refused("%s is not a global setting (%s); task fields use: doom set %s=... -t <task>"
+                              % (k, ", ".join(sorted(config.CONFIG_DEFAULTS)), k))
             config.save_key(k, util.parse_value(v))
     out.emit({"home": config.home(), "config": config.load()})
 
@@ -195,8 +198,10 @@ def cmd_try(a, out: Out) -> None:
     t = _task(a)
     d = ms.try_(t, a.lane, a.idea, _ratio(a.expect), no_bench=a.no_bench, quick=a.quick)
     sr = d.get("self_r")
-    out.emit(d, "try [%s] %s：%s；自测（未配对，非官方）%s" % (
-        a.lane, a.idea, d["status"], util.fmt_pct(sr) if sr else d.get("void_reason") or ""))
+    out.emit(d, "try [%s] %s：%s；自测（未配对，非官方，%s，GPU %s）%s%s" % (
+        a.lane, a.idea, d["status"], d.get("bench", "-"), d.get("gpus"),
+        util.fmt_pct(sr) if sr else d.get("void_reason") or "",
+        "\n警告：%s" % d["warning"] if d.get("warning") else ""))
     if d["status"] != "ok":
         raise CheckFailed("try failed: %s" % (d.get("void_reason") or d.get("correctness")))
 
@@ -335,7 +340,7 @@ def cmd_ms(a, out: Out) -> None:
     elif act == "push":
         out.emit(ms.push(t, a.n))
     elif act == "drop":
-        out.emit(ms.drop(t, a.n))
+        out.emit(ms.drop(t, a.n, why=getattr(a, "why", "") or ""))
     elif act == "revoke":
         out.emit(ms.revoke(t, remote_ok=a.remote_ok))
 
@@ -985,6 +990,8 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("push", "drop"):
         m = msub.add_parser(name, parents=[common])
         m.add_argument("--n", type=int)
+        if name == "drop":
+            m.add_argument("--why", default="", help="reason (shown in the report)")
     m = msub.add_parser("revoke", parents=[common])
     m.add_argument("--remote-ok", action="store_true")
 

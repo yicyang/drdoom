@@ -76,6 +76,8 @@ doom prompt "优化 /root/workspace/aiter 里的 rmsnorm kernel，延迟降低 3
 | 任务类型 | 提到 kernel / 算子 → kernel 任务；提到层 / layer → layer 任务；其他 → pipeline 任务（有并发、TPOT、TTFT、吞吐时为 serving 级，否则为 step 级） | `kind`、`metric.level` |
 | 杠杆提示 | 通信 / all-reduce / overlap / SDMA、调优表 / 回退、量化 / FP8 / MXFP4、graph / launch / 融合、调度 / chunked prefill、投机解码 / MTP | `category`，路线设为 manual（直接走指定类别，跳过自动分诊） |
 | 仓库 | 句子里出现的 git 仓库绝对路径，或 `--repo` 参数 | `repos`（role=target） |
+| 对标什么 | “对标 aiter_ptpc”、“对标 PR 当前版本 f8ed2d4”、“相比 v0.4” | `metric.reference`（截到下一个逗号 / 句号） |
+| 推到哪里 | “推送到 github.com/me/sglang 的 doom/q35 分支”；“不推送” / “不要 push” / “只在本地” | `git.url` + `git.branch`（批准 spec 即批准推送）；或 `git.push=never`（`ms push` 直接拒绝） |
 
 没有提到杠杆提示时，pipeline 任务走**自动分诊路线**：profile → analyze → triage，由工具决定先做哪一类优化。
 

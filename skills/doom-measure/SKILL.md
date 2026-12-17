@@ -37,6 +37,11 @@ DD_INFO key=<k> value=<v>
 
 阈值 = max(min_improve, 2×噪声)。噪声底大时先改 bench：增加 sample、固定 workload、关闭 prefix cache、把 JIT 挪进 warmup。
 
+## 短 kernel 的坑
+- **预热要和计时循环一模一样**（含 cache flush、sleep），让 GPU 时钟先爬升。几十 µs 的 kernel 利用率低于 50%，doom 的时钟规则看不到它们；只预热 5 次时，同一份代码在 N=30 下测出过相差 25% 的两组数。
+- `bench_quick` 只能是 `bench` 的 **case 子集**，每个 case 的方法（采样数、预热、flush）必须相同；`try --quick` 的自测比值是拿它对比冻结基线的。
+- 对照实现（`DD_REF`）里的输入准备（`.contiguous()` 拷贝等）放在计时之外，否则会把输入预热进 L2。
+
 ## 方法论（只链接，不复制）
 - [perf-ab-hygiene](https://github.com/yicyang/claude-skills/blob/fa4daa4b9c36bef23b0aae2f49250835194c70a9/plugins/perf-engineering/skills/perf-ab-hygiene/SKILL.md)
 - [serving-benchmark-sweep](https://github.com/yicyang/claude-skills/blob/fa4daa4b9c36bef23b0aae2f49250835194c70a9/plugins/perf-engineering/skills/serving-benchmark-sweep/SKILL.md)、[amd-serving-bench](https://github.com/yicyang/claude-skills/blob/fa4daa4b9c36bef23b0aae2f49250835194c70a9/plugins/rocm-inference-runbooks/skills/amd-serving-bench/SKILL.md)

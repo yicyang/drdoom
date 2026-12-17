@@ -153,10 +153,13 @@ def parse(text: str) -> Dict[str, Any]:
     if repos:
         out["repos"] = repos
     # benchmark reference ("对标 X") and push target ("推送到 URL 的 B 分支") --------
-    m = re.search(r"(?:对标|对照|相对于|相比|\bvs\.?|versus|benchmark against)\s*[:：]?\s*([^\s，,。；;、]+)", t, re.I)
-    if m:
-        out["reference"] = m.group(1)
+    m = re.search(r"(?:对标|对照|相对于|相比|\bvs\.?|versus|benchmark against)\s*[:：]?\s*([^，,。；;、]{1,60})", t, re.I)
+    if m and m.group(1).strip():
+        out["reference"] = m.group(1).strip()
         ev("reference", m.group(0))
+    if re.search(r"不(?:要)?(?:推送|推|push)|别(?:推送|push)|只在本地|(?:no|don'?t|do not)\s+push", t, re.I):
+        out["no_push"] = True
+        ev("push", "no_push")
     m = re.search(r"(?:推送到|推到|push\s+to)\s*[:：]?\s*((?:https?://|git@)?[\w.@:/~+-]+?)(?=\s*(?:的|$|[，,。；;\s]))"
                   r"(?:\s*的\s*([\w./+-]+?)\s*分支)?(?=$|[，,。；;\s])", t, re.I)
     if m:
@@ -256,7 +259,9 @@ def draft_config(intent: Dict[str, Any], repos: Optional[List[str]] = None) -> T
         cfg.setdefault("gates", {})["accuracy"] = {"gsm8k": True, "gsm8k_tol": 0.01, "gsm8k_n": 200}
     if intent.get("reference"):
         cfg["metric"]["reference"] = intent["reference"]
-    if intent.get("push_url"):
+    if intent.get("no_push"):
+        cfg["git"] = {"url": "", "branch": "", "push": "never"}
+    elif intent.get("push_url"):
         # the push target is approved together with the spec (no separate push gate later)
         cfg["git"] = {"url": intent["push_url"], "branch": intent.get("push_branch", ""), "push": "spec"}
     qs: List[Dict[str, Any]] = []
@@ -290,7 +295,7 @@ def draft_config(intent: Dict[str, Any], repos: Optional[List[str]] = None) -> T
         q("gates.accuracy", "精度参考？", "kernel/layer：与参考实现对比的正确性测试；serving：输出一致性（基线自身不确定时降级为"
           " 4 类冒烟）", required=False)
     q("gates.engage", "新路径执行的证据（日志行或 kernel 名）？", "由编排者在每条 lane 用 --engage 指定", required=False)
-    if not intent.get("push_url"):
+    if not intent.get("push_url") and not intent.get("no_push"):
         q("git", "里程碑推送到哪个远端 / 分支？（批准需求即同时批准推送目标，之后推送不再单独问）",
           "只在本地 tag，不推送")
     return cfg, qs
@@ -323,7 +328,9 @@ def spec_text(intent: Dict[str, Any], cfg: Dict[str, Any], qs: List[Dict[str, An
     accq = next((x for x in qs if x["key"] == "gates.accuracy"), None)
     lines.append("4. 精度参考：%s" % ("推荐：%s" % accq["recommend"] if accq else "按任务类型默认"))
     gitq = next((x for x in qs if x["key"] == "git"), None)
-    if git.get("url"):
+    if git.get("push") == "never":
+        lines.append("5. 推送目标：不推送（里程碑只打本地 tag，ms push 会被拒绝）")
+    elif git.get("url"):
         lines.append("5. 推送目标：%s%s（批准需求即批准推送，之后不再单独问）" % (
             git["url"], " 分支 %s" % git["branch"] if git.get("branch") else "（分支默认 doom/<task>/milestones）"))
     else:

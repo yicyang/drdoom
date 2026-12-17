@@ -35,7 +35,7 @@ def _final_numbers(v: View) -> str:
     if target:
         best = (cv or {}).get("r") if cv and cv.get("verdict") == "accepted" else None
         state = "—" if best is None else ("达到" if best >= target else "未达到")
-        rows.append(["目标", fmt_ratio(target), "—", "直接实测%s" % state])
+        rows.append(["目标", fmt_ratio(target), "—", "直接实测：%s" % state if best is not None else "尚无累计验收"])
     if not rows:
         return "（还没有已关闭的里程碑或累计验收）"
     out = [md_table(["项目", "数值", "噪声", "出处"], rows)]
