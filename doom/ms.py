@@ -226,7 +226,7 @@ def freeze(task, refreeze: bool = False, units: Optional[int] = None) -> Dict[st
                 ref_clock.setdefault(phys, [])
                 ref_clock[phys].append(mhz)
         ref_clock = {p: util.median(v) for p, v in ref_clock.items()}
-        durations = [u["duration_s"] for u in ok]
+        durations = [u.get("duration_s") for u in ok if u.get("duration_s")]
     finally:
         cleanup_arms(task, vid, [arm])
     env_report = util.read_json(task.path("env_report.json"), {}) or {}

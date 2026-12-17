@@ -38,6 +38,7 @@ def run_serving_unit(task, arm, seed, lease_env=None, gpus=None, required=None):
         lease_mod.set_tainted(str(phys), "device not released after server stop (%s)" % task.id)
     util.write_json(os.path.join(run_dir, "meta.json"), {"lifecycle": u.get("lifecycle"), "status": u.get("status")})
     u["run_id"] = os.path.basename(run_dir)
+    u["duration_s"] = (u.get("lifecycle") or {}).get("duration_s")
     u["artifact"] = arm.get("identity")
     u["evidence"] = {"server_log": util.sha256_file(u.get("log") or "")}
     if u.get("status") == "error":
