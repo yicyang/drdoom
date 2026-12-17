@@ -35,9 +35,12 @@ class LeaseTest(DoomTestCase):
         # GPUs 0 and 2 are idle but 2 is held by another doom process -> cannot get both
         with self.assertRaises(Refused):
             lease.acquire(0, gpus=[0, 2], gpu_cfg=CFG, wait_s=0.3, poll_s=0.1)
-        # count-based pick also fails (only 0 is idle+free; 1 is busy)
+        # count-based pick skips the busy GPU 1 and the GPU 2 held by another doom job
+        with lease.acquire(2, gpu_cfg=CFG, wait_s=0.3, poll_s=0.1) as ls:
+            self.assertEqual(ls.indices, [0, 3])
+        # but asking for 3 cannot be satisfied (0, 3 free; 1 busy; 2 held)
         with self.assertRaises(Refused):
-            lease.acquire(2, gpu_cfg=CFG, wait_s=0.3, poll_s=0.1)
+            lease.acquire(3, gpu_cfg=CFG, wait_s=0.3, poll_s=0.1)
         st = lease.status()
         self.assertTrue(any(v for v in st["locks"].values()))
         release.set()

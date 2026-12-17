@@ -125,9 +125,9 @@ def acquire(count: int, exclusive: bool = True, machine_exclusive: bool = False,
                         chosen = []
             elif count:
                 if snap.get("ok"):
-                    cands = [g["index"] for g in snap["gpus"]]
-                    if exclusive:
-                        cands = machine.pick_idle(len(cands), gpu_cfg, snap=snap) or []
+                    cands = [g["index"] for g in snap["gpus"]
+                             if not exclusive or not machine.gpu_busy(g, gpu_cfg.get("max_use", 5),
+                                                                      gpu_cfg.get("max_vram_gb", 20))]
                     chosen = cands
                     if len(chosen) < count:
                         last_reason = "only %d idle GPU(s), need %d" % (len(chosen), count)
