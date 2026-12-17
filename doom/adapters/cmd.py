@@ -78,7 +78,7 @@ def unit(task, arm: Dict[str, Any], seed: int, cmd: str, *, timeout_s: float,
     sampler = None
     if telemetry and gpus:
         sampler = machine.Sampler(task.path("telemetry", "%s.jsonl" % runner.new_run_id("t")),
-                                  interval_s=2.0, snap_fn=snap_fn).start()
+                                  interval_s=1.0, snap_fn=snap_fn).start()
     res = runner.record_run(task, cmd, cwd, env, timeout_s, lane=lane, tag="unit", log_event=False)
     samples = sampler.stop() if sampler else []
     after = repo_states(arm)
@@ -89,6 +89,8 @@ def unit(task, arm: Dict[str, Any], seed: int, cmd: str, *, timeout_s: float,
                          "evidence": {"log": util.sha256_file(res.log)}}
     if sampler:
         u["evidence"]["telemetry"] = util.sha256_file(sampler.path)
+        clk = machine.clock_reference(samples, gpus or [])
+        u["clock"] = {str(i): v for i, v in clk.items()}
     patterns = cfg["gates"]["engage"].get("log_patterns") or []
     u["engage"] = engage_gate.unit_evidence(res.output, parsed.engages, patterns)
     u["refs"] = {r["impl"]: r["value"] for r in parsed.refs if "impl" in r}

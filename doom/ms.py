@@ -144,6 +144,10 @@ def _unit_fn(task, arms_by_label: Dict[str, Dict[str, Any]], required: Optional[
             lenv = ls.env(cfg["gpu"].get("env", "HIP_VISIBLE_DEVICES")) if ls else {}
             if ls and not ls.telemetry_ok and _telemetry_enabled(task):
                 return {"status": "void", "void_reason": "telemetry_unknown", "values": {}}
+            ref_idx = None
+            if ref_clock and ls:
+                # freeze stores clocks by physical GPU identity; map to this lease's visible indices
+                ref_idx = {i: ref_clock[p] for i, p in zip(ls.indices, ls.phys) if p in ref_clock}
             if serving_doom:
                 from .adapters.serving import run_serving_unit  # type: ignore
 
@@ -151,10 +155,17 @@ def _unit_fn(task, arms_by_label: Dict[str, Dict[str, Any]], required: Optional[
             return cmd_adapter.unit(task, arm, seed, cfg["commands"]["bench"],
                                     timeout_s=cfg["budget"]["timeout_s"], lease_env=lenv, gpus=idx,
                                     neighbors=_neighbors(idx) if (idx and cfg["gpu"].get("neighbors_idle")) else [],
-                                    ref_clock=ref_clock, required=required,
+                                    ref_clock=ref_idx, required=required,
                                     telemetry=_telemetry_enabled(task), snap_fn=snap_fn, lane=lane)
 
-        return _with_lease(task, inner)
+        def inner_phys(ls: Optional[lease.Lease]) -> Dict[str, Any]:
+            u = inner(ls)
+            if ls and u.get("clock"):
+                u["clock_phys"] = {p: u["clock"].get(str(i)) for i, p in zip(ls.indices, ls.phys)
+                                   if u["clock"].get(str(i))}
+            return u
+
+        return _with_lease(task, inner_phys)
 
     return fn
 
@@ -197,7 +208,7 @@ def freeze(task, refreeze: bool = False, units: Optional[int] = None) -> Dict[st
             u.update(arm="F", block=i + 1, verify_id=vid, t=util.now_ts())
             task.events.append("unit", {k: u.get(k) for k in ("verify_id", "arm", "block", "status",
                                                               "void_reason", "values", "duration_s",
-                                                              "run_id", "evidence", "refs")})
+                                                              "run_id", "evidence", "refs", "clock_phys")})
             if u["status"] == "error":
                 raise CheckFailed("baseline bench failed during freeze: %s" % u.get("void_reason"))
             us.append(u)
@@ -209,6 +220,12 @@ def freeze(task, refreeze: bool = False, units: Optional[int] = None) -> Dict[st
         values = {k: util.median([u["values"][k] for u in ok]) for k in keys}
         noise = util.median([verify.half_range([u["values"][k] for u in ok]) or 0.0 for k in keys]) or 0.0
         canary = util.median([u.get("refs", {}).get("canary") for u in ok if u.get("refs", {}).get("canary")])
+        ref_clock: Dict[str, float] = {}
+        for u in ok:
+            for phys, mhz in (u.get("clock_phys") or {}).items():
+                ref_clock.setdefault(phys, [])
+                ref_clock[phys].append(mhz)
+        ref_clock = {p: util.median(v) for p, v in ref_clock.items()}
         durations = [u["duration_s"] for u in ok]
     finally:
         cleanup_arms(task, vid, [arm])
@@ -224,6 +241,7 @@ def freeze(task, refreeze: bool = False, units: Optional[int] = None) -> Dict[st
         "required_keys": keys,
         "canary": canary,
         "unit_s": util.median(durations),
+        "ref_clock": ref_clock,
         "refreeze": refreeze,
         "verify_id": vid,
     }
@@ -527,7 +545,8 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
             gates_res.append(g_parity.evaluate(pr, pcmd, "step" if level == "serving" else level))
         # official measurement -------------------------------------------------------
         letters = {"F": "F", "P": "P", "C": "C"} if three else {"A": "P", "B": "C"}
-        ufn = _unit_fn(task, arms, fr.get("required_keys"), lane=lane, snap_fn=snap_fn)
+        ufn = _unit_fn(task, arms, fr.get("required_keys"), ref_clock=fr.get("ref_clock") or None, lane=lane,
+                       snap_fn=snap_fn)
         units = verify.run_design(task, vid, letters, blocks, ufn, cfg["verify"]["max_void_retries"],
                                   wait_s=cfg["verify"]["regime_wait_s"] if _telemetry_enabled(task) else 0,
                                   lane=lane, sleep=sleep)

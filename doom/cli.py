@@ -679,6 +679,10 @@ def cmd_hw(a, out: Out) -> None:
         from .hw import calibrate
 
         res = calibrate.run(device_index=a.device, quick=not a.full)
+        if res.get("ok"):
+            name = hwt.canonical_name(res.get("device_name"), res.get("cu")) or res.get("device_name")
+            res["saved_to"] = hwt.save_calibration(name, res)
+            res["saved_as"] = name
         out.emit(res)
     else:
         out.emit(hwt.lookup(a.gpu) if a.gpu else hwt.GPUS)

@@ -14,7 +14,7 @@ cd "$ROOT"
 SGLANG_QWEN35_SDMA_AR_CHUNKS=$CH ./serve.sh "$TAG" "$SD" >/dev/null || { echo "server failed"; ./stop.sh >/dev/null; exit 4; }
 trap './stop.sh >/dev/null' EXIT
 for s in 1 2 3 4; do
-  python3 -m sglang.bench_serving --backend sglang --model "$MODEL" --dataset-name random --dataset-path "$DS" \
+  PYTHONPATH="$ROOT/sglang_sdma/python" python3 -m sglang.bench_serving --backend sglang --model "$MODEL" --dataset-name random --dataset-path "$DS" \
     --random-input-len 12000 --random-output-len 1 --random-range-ratio 1.0 --num-prompts 16 --max-concurrency 16 \
     --port 7090 --seed $((DOOM_SEED * 10 + s)) --warmup-requests 0 > "logs/pf_${TAG}_$s.log" 2>&1 || exit 5
   tput=$(grep -E "Input token throughput" "logs/pf_${TAG}_$s.log" | awk -F: '{gsub(/ /,"",$2); print $2}')

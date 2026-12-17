@@ -227,7 +227,7 @@ def run_design(task, verify_id: str, arms: Dict[str, str], blocks: int, unit_fn:
             u.update(arm=arm, block=block, seed=seed, verify_id=verify_id, t=util.now_ts())
             task.events.append("unit", {k: u.get(k) for k in (
                 "verify_id", "arm", "block", "seed", "status", "void_reason", "values", "artifact",
-                "evidence", "duration_s", "run_id", "engage")}, lane=lane)
+                "evidence", "duration_s", "run_id", "engage", "clock_phys")}, lane=lane)
             units.append(u)
             if u.get("status") == "ok":
                 break
