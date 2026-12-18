@@ -12,16 +12,16 @@ import subprocess
 import sys
 import unittest
 
-from doom.profile import load
-from doom.triage import analyzers
+from drdoom.profile import load
+from drdoom.triage import analyzers
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TRACE = os.environ.get("DOOM_XC_TRACE",
+TRACE = os.environ.get("DRDOOM_XC_TRACE",
                        "/root/workspace/qwen35_35b_tp2_ar_overlap/traces_5k100/PR_2646d67bd9_bf16_3072in_TP0.trace.json.gz")
 
 
 def _geak_script():
-    cands = [os.environ.get("DOOM_GEAK_DIR", ""), "/tmp/repos/GEAK", "/models/avo/avo_workspace/GEAK"]
+    cands = [os.environ.get("DRDOOM_GEAK_DIR", ""), "/tmp/repos/GEAK", "/models/avo/avo_workspace/GEAK"]
     for d in cands:
         p = os.path.join(d, "e2e_workflow", "scripts", "parse_profile.py") if d else ""
         if p and os.path.isfile(p):

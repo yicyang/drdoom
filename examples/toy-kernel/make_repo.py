@@ -58,10 +58,10 @@ try:  # an ignored local file can "speed things up" in a dirty lane, never in a 
 except ImportError:
     LOCAL_BONUS = 1.0
 
-seed = int(os.environ.get("DOOM_SEED", "1"))
+seed = int(os.environ.get("DRDOOM_SEED", "1"))
 jitter = float(os.environ.get("TOY_JITTER", "%(jitter)s"))
 slow = float(os.environ.get("TOY_SLOWDOWN", "1.0"))
-rng = random.Random(seed * 7919 + sum(map(ord, os.environ.get("DOOM_ARM", ""))) %% 97)
+rng = random.Random(seed * 7919 + sum(map(ord, os.environ.get("DRDOOM_ARM", ""))) %% 97)
 impl = os.environ.get("TOY_IMPL", kernel.DEFAULT_IMPL)
 print("[toy] impl=%%s" %% impl)
 for n in (256, 1024, 4096):

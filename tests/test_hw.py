@@ -1,4 +1,4 @@
-"""Tests for doom.hw: peak table lookup, achievable bandwidth, calibration storage, calibrate fallback."""
+"""Tests for drdoom.hw: peak table lookup, achievable bandwidth, calibration storage, calibrate fallback."""
 from __future__ import annotations
 
 import os
@@ -7,7 +7,7 @@ import sys
 import unittest
 from unittest import mock
 
-from doom.hw import calibrate, table
+from drdoom.hw import calibrate, table
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRATCH = os.path.join(HERE, ".hw_scratch")
@@ -68,7 +68,7 @@ class TestCalibrationStore(unittest.TestCase):
         shutil.rmtree(SCRATCH, ignore_errors=True)
 
     def test_save_and_lookup(self):
-        with mock.patch.dict(os.environ, {"DOOM_HOME": SCRATCH}):
+        with mock.patch.dict(os.environ, {"DRDOOM_HOME": SCRATCH}):
             p = table.save_calibration("AMD Instinct MI308X", {"copy_bw_Bps": 3.9e12, "empty_kernel_us": 2.5})
             self.assertEqual(p, os.path.join(SCRATCH, "hw_calibration.json"))
             e = table.lookup("MI308X")
@@ -115,7 +115,7 @@ class IsaExtractionTest(unittest.TestCase):
         import pickle
         import zlib
 
-        from doom.hw import isa
+        from drdoom.hw import isa
 
         elf = b"\x7fELF\x02\x01\x01" + bytes(range(9)) + b'"\\q'
         esc = "".join("\\%02X" % c for c in elf).encode()
@@ -127,7 +127,7 @@ class IsaExtractionTest(unittest.TestCase):
         self.assertEqual(list(isa.code_objects(b"no code object here")), [])
 
     def test_lines_carry_every_opcode(self):
-        from doom.hw import isa
+        from drdoom.hw import isa
 
         ln = isa.lines({"k": {"instructions": 3, "valu": 2, "vgpr": 10, "v_rsq_f32": 1,
                               "hist": {"v_perm_b32": 1, "v_rsq_f32": 1, "s_endpgm": 1}}})

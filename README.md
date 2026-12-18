@@ -1,4 +1,4 @@
-# Doomsday（`doom`）
+# DrDoom（`doom`）
 
 面向 AMD Instinct 的**长时程 GPU 推理性能优化 harness**，同时覆盖单 kernel 和整模型 pipeline（SGLang / ATOM、aiter / FlyDSL、MI300X / MI308X / MI355X）。用一句话告诉 AI agent（Claude Code 或 GitHub Copilot）要优化什么，它在 doom 的约束下长时间自主推进：
 
@@ -14,20 +14,20 @@
 ## 1. 安装（一次）
 
 ```bash
-git clone https://github.com/yicyang/doomsday.git /root/workspace/doomsday
+git clone https://github.com/yicyang/doomsday.git /root/workspace/drdoom
 cat >> ~/.bashrc <<'EOF'
-export PATH=/root/workspace/doomsday/bin:$PATH
-export DOOM_HOME=/root/workspace/.doomsday      # 任务数据；放在持久卷上，不要用 /tmp
+export PATH=/root/workspace/drdoom/bin:$PATH
+export DRDOOM_HOME=/root/workspace/.drdoom      # 任务数据；放在持久卷上，不要用 /tmp
 EOF
 source ~/.bashrc
 
 doom selftest                                   # 约 1 分钟，约 180 个测试
-doom install-skills --runtime both              # 把 skill 和 /doom 命令装给 Claude Code / Copilot
-doom install-skills --runtime both --project /root/workspace/sglang   # 可选：装到项目里（Copilot Chat 的 /doom 需要这一步）
+doom install-skills --runtime both              # 把 skill 和 /drdoom 命令装给 Claude Code / Copilot
+doom install-skills --runtime both --project /root/workspace/sglang   # 可选：装到项目里（Copilot Chat 的 /drdoom 需要这一步）
 doom hw calibrate --device <空闲卡编号>          # 可选：实测本机的带宽、算力和空 kernel 时长
 ```
 
-- 容器里的 `/root` 不持久：换容器后要重新执行 `doom install-skills`。`DOOM_HOME` 在持久卷上，任务数据不会丢。
+- 容器里的 `/root` 不持久：换容器后要重新执行 `doom install-skills`。`DRDOOM_HOME` 在持久卷上，任务数据不会丢。
 - 想先看看效果：`bash examples/toy-pipeline/demo.sh` 是纯 CPU 的完整演示，约 15 秒。
 - 想看真实 kernel 任务怎么走完一遍（包括失败的方向和 flat 判定）：[examples/aiter-gdn-8792](examples/aiter-gdn-8792/README.md)。
 - 想用 doom 验证别人 PR 里的性能结论（base 对 head 的配对 A/B）：[examples/aiter-gdn-8804](examples/aiter-gdn-8804/README.md)。
@@ -42,13 +42,13 @@ doom hw calibrate --device <空闲卡编号>          # 可选：实测本机的
 在 Claude Code 或 Copilot 的对话框里输入：
 
 ```
-/doom 把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 降 15%，模型 /models/Qwen3.5-35B-A3B-PTPC-FP8，
-      改 /root/workspace/sglang，对标当前版本，推送到 github.com/yicyang/sglang 的 doom/q35-tpot 分支
+/drdoom 把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 降 15%，模型 /models/Qwen3.5-35B-A3B-PTPC-FP8，
+      改 /root/workspace/sglang，对标当前版本，推送到 github.com/yicyang/sglang 的 drdoom/q35-tpot 分支
 ```
 
 只是实验、不想推送时，把最后一句换成“不推送”，里程碑只打本地 tag。
 
-- **不用 `/doom` 也可以**，直接说“用 doom 把……降 15%”。agent 会读 `doom-orchestrator` skill，然后替你运行 `doom prompt`。**对话框里不需要手打 `doom prompt`。**
+- **不用 `/drdoom` 也可以**，直接说“用 doom 把……降 15%”。agent 会读 `drdoom-orchestrator` skill，然后替你运行 `doom prompt`。**对话框里不需要手打 `doom prompt`。**
 - 一句话里能写的内容：指标（TPOT / TTFT / 吞吐 / step 时间 / kernel 延迟）、目标（“降 15%”“提升 20%”“1.2x”）、模型和路径、TP/DP/EP、ISL/OSL、并发、decode/prefill、框架、GPU 型号、要改的仓库路径、杠杆提示（“通信 overlap”“调优表”“量化”……）、对标对象、推送目标。完整的写法表见 [docs/PROMPT.md](docs/PROMPT.md)。
 - 没写到的信息不要紧，第 2 步会一次问齐。
 
@@ -108,8 +108,8 @@ agent 依次执行：
 | 有哪些问题等你回答 | `doom await -t <task>` |
 | 网页看板（任务、里程碑、A/B 分布图、待答问题，可以直接留言） | `doom serve`，打开 http://127.0.0.1:8765（VS Code Remote 要在 Ports 面板转发端口） |
 | 每个里程碑改了什么、为什么 | 仓库里的 tag `<task>-M<n>`，提交信息就是里程碑卡；任务目录下的 `milestones/M<n>/CARD.md` |
-| 分诊结论 | `$DOOM_HOME/tasks/<task>/triage/triage.md` |
-| 报告 | `$DOOM_HOME/tasks/<task>/reports/`（Markdown + HTML + SVG） |
+| 分诊结论 | `$DRDOOM_HOME/tasks/<task>/triage/triage.md` |
+| 报告 | `$DRDOOM_HOME/tasks/<task>/reports/`（Markdown + HTML + SVG） |
 | GPU 被谁占着、为什么在等 | `doom lease status`；看板上的等待原因 |
 
 agent 是否在推进，由证据判断（“doom 提醒”和看板都会显示）：
@@ -142,8 +142,8 @@ agent 是否在推进，由证据判断（“doom 提醒”和看板都会显示
 所有事情都可以不经过 agent 直接用命令完成。下面是一个完整流程：
 
 ```bash
-export DOOM_TASK=q35-tpot
-doom prompt "把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 降 15%，模型 /models/X，推送到 github.com/me/sglang 的 doom/q35 分支" \
+export DRDOOM_TASK=q35-tpot
+doom prompt "把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 降 15%，模型 /models/X，推送到 github.com/me/sglang 的 drdoom/q35 分支" \
      --repo /root/workspace/sglang --id q35-tpot      # 加 --dry-run 只看解析结果
 doom decide "按推荐" --gate spec --quote "按推荐"
 doom preflight && doom freeze
@@ -182,7 +182,7 @@ DD_METRIC case=<c> metric=<m> value=<v> [unit=us] [rank=<r>] [sample=<i>]
 DD_REF case=<c> impl=<对照实现> value=<v>          # 对标对象的数字，只进表格；impl=canary 用于检测机器状态
 DD_ENGAGE case=<c> path=<声明执行的路径>           # 只是声明，gate 还会用独立证据核对
 ```
-随机种子用环境变量 `DOOM_SEED`，臂的代码目录用 `{wt:<repo>}` 或 `$DOOM_WT_<REPO>` 引用。serving 级任务可以由 doom 管理 server 生命周期（`serving.launch` 加 bench 命令），也可以由 bench 脚本自己启停 server（`serving.lifecycle=external`）。详见 `skills/doom-measure/SKILL.md` 和 `examples/moe-layer-tp/`。
+随机种子用环境变量 `DRDOOM_SEED`，臂的代码目录用 `{wt:<repo>}` 或 `$DRDOOM_WT_<REPO>` 引用。serving 级任务可以由 doom 管理 server 生命周期（`serving.launch` 加 bench 命令），也可以由 bench 脚本自己启停 server（`serving.lifecycle=external`）。详见 `skills/drdoom-measure/SKILL.md` 和 `examples/moe-layer-tp/`。
 
 ---
 
@@ -190,12 +190,12 @@ DD_ENGAGE case=<c> path=<声明执行的路径>           # 只是声明，gate 
 
 | | Claude Code | Copilot（VS Code Chat / Copilot CLI） |
 |---|---|---|
-| `/doom` 命令 | `~/.claude/commands/doom.md`（用户级）或项目 `.claude/commands/` | 项目 `.github/prompts/doom.prompt.md`（用 `--project` 安装） |
+| `/drdoom` 命令 | `~/.claude/commands/drdoom.md`（用户级）或项目 `.claude/commands/` | 项目 `.github/prompts/drdoom.prompt.md`（用 `--project` 安装） |
 | skill 位置 | `~/.claude/skills/` | `~/.copilot/skills/`，项目级为 `.github/skills/` |
 | 直接执行命令 | 对话框里以 `!` 开头，例如 `!doom status` | 请 agent 代为执行，或用终端 |
 | 后台运行 | `doom prompt -t <task> "继续" --run --runtime claude` | `… --run --runtime copilot` |
 
-后台运行时，Claude 默认使用 `--permission-mode acceptEdits` 并禁止 `git push`。想让它不停下来请求执行权限，可以在 `$DOOM_HOME/config.json` 的 `revive.claude_flags` 里加上 `--allowedTools "Bash(doom:*)"` 之类的规则。Copilot 的 skill 路径和命令参数尚未实测，不生效时直接告诉 agent“先读 /root/workspace/doomsday/skills/doom-orchestrator/SKILL.md”。
+后台运行时，Claude 默认使用 `--permission-mode acceptEdits` 并禁止 `git push`。想让它不停下来请求执行权限，可以在 `$DRDOOM_HOME/config.json` 的 `revive.claude_flags` 里加上 `--allowedTools "Bash(doom:*)"` 之类的规则。Copilot 的 skill 路径和命令参数尚未实测，不生效时直接告诉 agent“先读 /root/workspace/drdoom/skills/drdoom-orchestrator/SKILL.md”。
 
 ---
 
@@ -203,9 +203,9 @@ DD_ENGAGE case=<c> path=<声明执行的路径>           # 只是声明，gate 
 
 | 路径 | 内容 |
 |---|---|
-| `doom/` | CLI 与核心：`core` 状态机、`events` 哈希链、`verify` 验收算法、`ms` 里程碑、`lease` GPU 租约、`machine` 遥测与污染规则、`gates/`、`adapters/`（cmd、serving/SGLang）、`profile/`、`triage/`、`hw/`、`report/`、`intent`（一句话解析）、`kb`、`serve`、`notify`、`revive`、`runtime/` |
+| `drdoom/` | CLI 与核心：`core` 状态机、`events` 哈希链、`verify` 验收算法、`ms` 里程碑、`lease` GPU 租约、`machine` 遥测与污染规则、`gates/`、`adapters/`（cmd、serving/SGLang）、`profile/`、`triage/`、`hw/`、`report/`、`intent`（一句话解析）、`kb`、`serve`、`notify`、`revive`、`runtime/` |
 | `skills/` | 6 个核心 skill（orchestrator、lane、measure、review、triage、learn）和 5 个 playbook（kernel、launch、tuning、comm-overlap、sched）；方法论只链接 claude-skills（固定到 commit） |
-| `commands/` | Claude Code 的 `/doom` 斜杠命令；Copilot 的 prompt 文件在 `templates/copilot/` |
+| `commands/` | Claude Code 的 `/drdoom` 斜杠命令；Copilot 的 prompt 文件在 `templates/copilot/` |
 | `templates/` | task.kernel / layer / pipeline.json，SPEC、LEARN、ENTRY、card、lane_brief |
 | `knowledge/` | 经验卡与索引 |
 | `examples/` | `toy-kernel`、`toy-pipeline`（CPU 演示）、`moe-layer-tp`（真实试点 A / B 模板）、`aiter-gdn-8792`（kernel 任务完整实例：继续优化 aiter PR #8792）、`aiter-gdn-8804`（用 doom 验证 aiter PR #8804 的加速）、`aiter-gdn-8804-opt`（在 PR #8804 之上继续优化 +18.2%，并修掉 doom 自身 12 个问题） |

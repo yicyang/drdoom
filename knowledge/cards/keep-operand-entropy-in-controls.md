@@ -20,7 +20,7 @@ source: GEAK（AMD-AGI/GEAK，Apache-2.0）learned 卡，fused_moe_kernel_gptq_a
 
 **做法**：
 - oracle 只改被测的一个因素（跳过的计算、地址），操作数的值和地址分布保持不变。
-- 每批放一个重复的对照（doom：`verify.aa_control=true`），两个对照之间的差异应该远小于要分辨的收益。
+- 每批放一个重复的对照（DrDoom：`verify.aa_control=true`），两个对照之间的差异应该远小于要分辨的收益。
 - 把“能耗 / 寄存器”之类的前提先用计数器或 ISA 核实，再投入一轮优化。
 
 **在 doom 里**：MI308X 上还没有复现过；遇到上界 oracle 的结果明显好于预期时，先换成真实分布的输入重测。

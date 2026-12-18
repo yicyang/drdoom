@@ -1,11 +1,11 @@
-from tests.helpers import DoomTestCase
+from tests.helpers import DrDoomTestCase
 
-from doom import gates, schema
-from doom.gates import parity
-from doom.runner import RunResult
+from drdoom import gates, schema
+from drdoom.gates import parity
+from drdoom.runner import RunResult
 
 
-class GateTest(DoomTestCase):
+class GateTest(DrDoomTestCase):
     def test_parity_exit_codes(self):
         mk = lambda rc: RunResult(rc, False, 1.0, "", "")
         self.assertEqual(parity.evaluate(mk(0), "x", "step")["result"], "pass")
@@ -38,11 +38,11 @@ class GateTest(DoomTestCase):
         self.assertEqual(schema.contract_hash(a), schema.contract_hash(b))
 
 
-class SmokeCheckerRegressionTest(DoomTestCase):
+class SmokeCheckerRegressionTest(DrDoomTestCase):
     """False positives found on a real Qwen3.5-35B server (pilot A)."""
 
     def test_unicode_subscript_and_correct_repetitive_math(self):
-        from doom.gates import accuracy
+        from drdoom.gates import accuracy
 
         self.assertEqual(accuracy.check_output("水的化学式是 **H₂O**。", "stop", {"expected": "H2O"}), [])
         t = "2^10 = " + " \\times ".join(["2"] * 10) + " = 1024. So the answer is 1024."
@@ -51,10 +51,10 @@ class SmokeCheckerRegressionTest(DoomTestCase):
         self.assertTrue(any("garbled" in r for r in accuracy.check_output(garbage, "stop", {"expected": 7})))
 
 
-class FinalReportRegressionTest(DoomTestCase):
+class FinalReportRegressionTest(DrDoomTestCase):
     def test_regress_cases_as_dicts(self):
-        from doom.core import Task
-        from doom.report import final
+        from drdoom.core import Task
+        from drdoom.report import final
 
         repo = self.toy_repo()
         t = Task.create("rr", {"repos": [{"path": repo}], "kind": "kernel"})

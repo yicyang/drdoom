@@ -2,9 +2,9 @@ import itertools
 import random
 import unittest
 
-from tests.helpers import DoomTestCase
+from tests.helpers import DrDoomTestCase
 
-from doom import schema, verify
+from drdoom import schema, verify
 
 
 def cfg(**over):
@@ -25,7 +25,7 @@ def units(ref_vals, cand_vals, ref="P", cand="C", key="a/lat"):
     return out
 
 
-class OrderTest(DoomTestCase):
+class OrderTest(DrDoomTestCase):
     def test_two_arm_abba(self):
         self.assertEqual([a for _, a in verify.order(["A", "B"], 4)], list("ABBAABBA"))
         with self.assertRaises(ValueError):
@@ -46,7 +46,7 @@ class OrderTest(DoomTestCase):
         self.assertEqual([verify.k_min(n) for n in (4, 6, 8, 10, 12)], [4, 5, 7, 8, 9])
 
 
-class DecideTest(DoomTestCase):
+class DecideTest(DrDoomTestCase):
     def test_accepted_strong(self):
         d = verify.decide(units([100, 101, 100, 99], [80, 81, 80, 79]), "P", "C", cfg())
         self.assertEqual(d["verdict"], "accepted")
@@ -107,7 +107,7 @@ class DecideTest(DoomTestCase):
 
 class RealButSmallTest(unittest.TestCase):
     def test_consistent_gain_below_min_improve(self):
-        from doom.verify import real_but_small
+        from drdoom.verify import real_but_small
 
         base = {"verdict": "flat", "r": 1.018, "noise": 0.001, "n_pos": 6, "k_min": 5}
         self.assertTrue(real_but_small(base))

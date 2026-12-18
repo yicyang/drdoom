@@ -17,7 +17,7 @@ for p in (ROOT, HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from doom import notify, revive, runtime  # noqa: E402
+from drdoom import notify, revive, runtime  # noqa: E402
 from test_report import HomeCase, drop_scratch, make_task, scratch_dir  # noqa: E402
 
 
@@ -28,7 +28,7 @@ def ev(seq, kind, ts, **data):
 class TestServe(HomeCase):
     def setUp(self):
         super().setUp()
-        from doom import serve, util
+        from drdoom import serve, util
 
         self.t = make_task()
         util.write_text(self.t.path("reports", "LEARN-R1.md"), "# 学习报告\n\n| a | b |\n|---|---|\n| 1 | 2 |\n")
@@ -95,16 +95,16 @@ class TestNotify(unittest.TestCase):
         out = {}
         for fmt in notify.FORMATS:
             res = notify.send("任务 t1 停滞", {"format": fmt, "url": "https://example.invalid/hook", "dry_run": True,
-                                            "secret": "k"}, title="doom")
+                                            "secret": "k"}, title="DrDoom")
             self.assertTrue(res["ok"] and res["dry_run"])
             out[fmt] = res["payload"]
-        self.assertEqual(out["slack"]["body"], {"text": "[doom] 任务 t1 停滞"})
-        self.assertEqual(out["wecom"]["body"], {"msgtype": "text", "text": {"content": "[doom] 任务 t1 停滞"}})
+        self.assertEqual(out["slack"]["body"], {"text": "[DrDoom] 任务 t1 停滞"})
+        self.assertEqual(out["wecom"]["body"], {"msgtype": "text", "text": {"content": "[DrDoom] 任务 t1 停滞"}})
         self.assertEqual(out["feishu"]["body"]["msg_type"], "text")
         self.assertIn("sign", out["feishu"]["body"])
         self.assertEqual(out["json"]["body"]["text"], "任务 t1 停滞")
         self.assertEqual(out["ntfy"]["body"], "任务 t1 停滞")
-        self.assertEqual(out["ntfy"]["headers"]["Title"], "doom")
+        self.assertEqual(out["ntfy"]["headers"]["Title"], "DrDoom")
         with self.assertRaises(ValueError):
             notify.payload("x", "carrier-pigeon")
         res = notify.send("x", {"format": "json", "url": ""}, dry_run=False)
@@ -136,8 +136,8 @@ class TestNotify(unittest.TestCase):
 
     def test_watch_dedups(self):
         home = scratch_dir()
-        old = os.environ.get("DOOM_HOME")
-        os.environ["DOOM_HOME"] = home
+        old = os.environ.get("DRDOOM_HOME")
+        os.environ["DRDOOM_HOME"] = home
         try:
             t = make_task("w1")
             sent = []
@@ -152,9 +152,9 @@ class TestNotify(unittest.TestCase):
             self.assertTrue(t.id)
         finally:
             if old is None:
-                os.environ.pop("DOOM_HOME", None)
+                os.environ.pop("DRDOOM_HOME", None)
             else:
-                os.environ["DOOM_HOME"] = old
+                os.environ["DRDOOM_HOME"] = old
             drop_scratch(home)
 
 
@@ -276,7 +276,7 @@ class TestRuntime(unittest.TestCase):
     def setUp(self):
         self.d = scratch_dir()
         self.src = os.path.join(self.d, "skills")
-        for name in ("doom-orchestrator", "doom-lane"):
+        for name in ("drdoom-orchestrator", "drdoom-lane"):
             os.makedirs(os.path.join(self.src, name))
             with open(os.path.join(self.src, name, "SKILL.md"), "w") as f:
                 f.write("---\nname: %s\n---\n" % name)
@@ -301,10 +301,10 @@ class TestRuntime(unittest.TestCase):
         self.assertEqual(len(plan), 4)
         self.assertFalse(os.path.exists(home))
         res = runtime.install(self.src, "claude", "user", home=home)
-        self.assertEqual(sorted(r["skill"] for r in res), ["doom-lane", "doom-orchestrator"])
-        self.assertTrue(os.path.isfile(os.path.join(home, ".claude", "skills", "doom-lane", "SKILL.md")))
+        self.assertEqual(sorted(r["skill"] for r in res), ["drdoom-lane", "drdoom-orchestrator"])
+        self.assertTrue(os.path.isfile(os.path.join(home, ".claude", "skills", "drdoom-lane", "SKILL.md")))
         res = runtime.install(self.src, "copilot", "project", project_root=os.path.join(self.d, "repo"))
-        self.assertTrue(os.path.isfile(os.path.join(self.d, "repo", ".github", "skills", "doom-orchestrator", "SKILL.md")))
+        self.assertTrue(os.path.isfile(os.path.join(self.d, "repo", ".github", "skills", "drdoom-orchestrator", "SKILL.md")))
         self.assertEqual(runtime.install(self.src, "claude", "user", home=home)[0]["action"], "replace")
 
 

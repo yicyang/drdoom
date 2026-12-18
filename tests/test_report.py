@@ -1,4 +1,4 @@
-"""Tests for doom/report: svg, placeholders + check, LEARN / REPORT / ENTRY generation, html."""
+"""Tests for drdoom/report: svg, placeholders + check, LEARN / REPORT / ENTRY generation, html."""
 from __future__ import annotations
 
 import os
@@ -14,11 +14,11 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 SCRATCH = os.path.join(HERE, "_scratch")
 
-from doom.report import View, as_ratio, svg  # noqa: E402
-from doom.report import entry as E  # noqa: E402
-from doom.report import final as F  # noqa: E402
-from doom.report import html as H  # noqa: E402
-from doom.report import learn as L  # noqa: E402
+from drdoom.report import View, as_ratio, svg  # noqa: E402
+from drdoom.report import entry as E  # noqa: E402
+from drdoom.report import final as F  # noqa: E402
+from drdoom.report import html as H  # noqa: E402
+from drdoom.report import learn as L  # noqa: E402
 
 
 def scratch_dir() -> str:
@@ -40,18 +40,18 @@ def drop_scratch(d: str) -> None:
 
 
 class HomeCase(unittest.TestCase):
-    """Sets DOOM_HOME to a scratch dir for the duration of each test."""
+    """Sets DRDOOM_HOME to a scratch dir for the duration of each test."""
 
     def setUp(self) -> None:
         self.home = scratch_dir()
-        self._old = os.environ.get("DOOM_HOME")
-        os.environ["DOOM_HOME"] = self.home
+        self._old = os.environ.get("DRDOOM_HOME")
+        os.environ["DRDOOM_HOME"] = self.home
 
     def tearDown(self) -> None:
         if self._old is None:
-            os.environ.pop("DOOM_HOME", None)
+            os.environ.pop("DRDOOM_HOME", None)
         else:
-            os.environ["DOOM_HOME"] = self._old
+            os.environ["DRDOOM_HOME"] = self._old
         drop_scratch(self.home)
 
 
@@ -65,7 +65,7 @@ def _units(t, vid, a_vals, b_vals, key="c16/tpot_ms"):
 
 def make_task(tid: str = "pilot-a"):
     """A synthetic serving task: M1 accepted (strong), M2 stack, a dead end, decisions, one pending gate."""
-    from doom.core import Task
+    from drdoom.core import Task
 
     t = Task.create(tid, {"title": "试点 A", "goal": "复现 SDMA AR overlap", "kind": "pipeline",
                           "repos": [{"name": "sglang", "path": "/nonexistent/sglang", "role": "target"}],
@@ -255,7 +255,7 @@ class TestPlaceholders(HomeCase):
 class TestLearnBuild(HomeCase):
     def test_build_from_events(self):
         t = make_task()
-        from doom import util
+        from drdoom import util
 
         util.write_text(t.path("notes", "learn-R1.md"), NARRATIVE)
         util.write_json(t.path("profile", "timeline-R1.json"),

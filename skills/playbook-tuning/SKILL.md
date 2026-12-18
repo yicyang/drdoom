@@ -1,6 +1,6 @@
 ---
 name: playbook-tuning
-description: Doomsday playbook for tuned-config tables and silent fallbacks (aiter tuned CSVs, MoE config JSONs, hipBLASLt/CK selection, ATOM plugin) — find missing rows and wrong backends with dispatch audit, deploy tables through lane-private env overrides, and prove value-level engagement from the live process. Use when doom triage reports a hot op on a non-preferred backend or a tuned-table miss (rule R2), or when a plugin/backend claims to be active but the speedup does not show.
+description: DrDoom playbook for tuned-config tables and silent fallbacks (aiter tuned CSVs, MoE config JSONs, hipBLASLt/CK selection, ATOM plugin) — find missing rows and wrong backends with dispatch audit, deploy tables through lane-private env overrides, and prove value-level engagement from the live process. Use when doom triage reports a hot op on a non-preferred backend or a tuned-table miss (rule R2), or when a plugin/backend claims to be active but the speedup does not show.
 ---
 
 # Playbook：调优表与静默回退

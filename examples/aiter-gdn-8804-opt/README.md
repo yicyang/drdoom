@@ -1,6 +1,6 @@
 # 实例：用 doom 在 aiter PR #8804 之上继续优化 GDN prefill front
 
-基线是 [ROCm/aiter#8804](https://github.com/ROCm/aiter/pull/8804) 的 head（e10ec35）。环境：MI308X，FlyDSL 0.5.5，只做实验、不推送。这次实验有两个目的：继续把 kernel 做快，同时找出并修掉 doomsday 自己的问题。
+基线是 [ROCm/aiter#8804](https://github.com/ROCm/aiter/pull/8804) 的 head（e10ec35）。环境：MI308X，FlyDSL 0.5.5，只做实验、不推送。这次实验有两个目的：继续把 kernel 做快，同时找出并修掉 drdoom 自己的问题。
 
 ## 结论
 
@@ -8,7 +8,7 @@
 - 8 个 case 全部变快：长序列 case 延迟降 9–10%，短序列 case 降 17–43%。
 - 原来唯一比 HIP 旧路径慢的 case（12000+300×1），现在比旧路径快 34%。
 - 正确性：PR 原有的 90 个测试，加新增的 24 个“打包与不打包逐位相等”测试，共 114 个，全部通过。新测试做过负对照：故意改坏后 24 个全部失败。
-- 一共发现并修复了 doomsday 的 12 个问题（见第 4 节），测试从 187 个增加到 195 个。
+- 一共发现并修复了 drdoom 的 12 个问题（见第 4 节），测试从 187 个增加到 195 个。
 
 | case | HIP 旧路径 | PR head | 本次 M3 | 相对 PR | 相对 HIP 旧路径 |
 |---|---|---|---|---|---|
@@ -38,7 +38,7 @@
 ## 2. 怎么跑的
 
 ```bash
-doom prompt "在 /root/workspace/.doomsday/exp/aiter-8804 里继续优化 aiter PR#8804 的 GDN prefill front kernel（gfx942，MI308X），kernel 延迟再降 10%，对标 PR 当前版本 e10ec35，只是实验，不推送" --id front8804
+doom prompt "在 /root/workspace/.drdoom/exp/aiter-8804 里继续优化 aiter PR#8804 的 GDN prefill front kernel（gfx942，MI308X），kernel 延迟再降 10%，对标 PR 当前版本 e10ec35，只是实验，不推送" --id front8804
 doom kb search ...                     # 开工前检索经验卡（这一步现在已经并入 spec 第 6 部分）
 doom decide ... --gate spec && doom set ... && doom freeze           # 基线 = PR head，噪声底 ±0.07%
 doom lane new pack --engage 'gdn_prefill_front\S*_pk'               # 证据：只有打包路径才有 _pk kernel
@@ -50,7 +50,7 @@ doom ms drop --why "真实但低于门槛..." # M4
 doom learn && doom report --done && doom audit
 ```
 
-bench 沿用 gdn8804 那次的 [bench_front.py](bench_front.py)，这次加了 ISA 指纹：跑完后从 launcher 的编译产物里取出 code object，打印每个 kernel 的指令统计。[isa_stats.py](isa_stats.py) 是实验时的初版，后来并入了 doom，成为 `doom hw isa` 和 `doom.hw.isa`。
+bench 沿用 gdn8804 那次的 [bench_front.py](bench_front.py)，这次加了 ISA 指纹：跑完后从 launcher 的编译产物里取出 code object，打印每个 kernel 的指令统计。[isa_stats.py](isa_stats.py) 是实验时的初版，后来并入了 doom，成为 `doom hw isa` 和 `drdoom.hw.isa`。
 
 ## 3. 关于 kernel 本身的发现
 
@@ -60,13 +60,13 @@ bench 沿用 gdn8804 那次的 [bench_front.py](bench_front.py)，这次加了 I
   3. FlyDSL 不会把 `acc + a*b` 合成 FMA，SLP 把它向量化成打包乘加打包加。
 - 指令数继续下降之后（M4），耗时已经不再按比例下降，kernel 不再完全受 VALU 限制。下一步可以分析访存和延迟，例如每 8 个 token 要多读 3 行 halo，或者调整每个线程负责的 token 数，同时保持 128-token 的 metadata 约定。
 
-## 4. 这次发现并修复的 doomsday 问题
+## 4. 这次发现并修复的 drdoom 问题
 
 | # | 问题 | 怎么暴露的 | 修复 |
 |---|---|---|---|
 | 1 | 测量契约只哈希命令字符串，命令引用的 bench 脚本改了也察觉不到 | 改 bench 后重新冻结，契约哈希没变 | freeze 时记录命令里按绝对路径引用的文件的 sha256，改动后拒绝，要求重新冻结（旧冻结记录跳过检查） |
 | 2 | `doom lane set --engage` 被静默忽略 | 设了规则，gate 仍说“没有证据规则” | `lane_set` 支持 `engage`，并写进事件 |
-| 3 | kernel 内部改动（kernel 名不变）没有任何取证手段 | M2（rsqrt）验收被 engage=unvalidated 卡住 | 新增 `doom hw isa` 和 `doom.hw.isa`：从 code object、FlyDSL 缓存或 MLIR 里提取 ISA，输出指令直方图和 VGPR |
+| 3 | kernel 内部改动（kernel 名不变）没有任何取证手段 | M2（rsqrt）验收被 engage=unvalidated 卡住 | 新增 `doom hw isa` 和 `drdoom.hw.isa`：从 code object、FlyDSL 缓存或 MLIR 里提取 ISA，输出指令直方图和 VGPR |
 | 4 | gate 失败后受重测上限限制，没法补证据 | M2 已用满 2 次判定 | 新增 `doom ms regate`：从已记录的单元日志重评 engage，先核对 sha256，不重测、不改判定 |
 | 5 | 没有证据规则也照样跑完 10 分钟的验收，最后才被 gate 拦下 | M2 第一次验收 | prep 开跑前按 gate 要求矩阵检查，不满足就直接拒绝并给出做法 |
 | 6 | `try` 不用 lane 级的证据规则，也不报告是否匹配 | rsq2 自测时没有任何提示 | `try` 会应用 lane 的规则，输出 `engage_hits`，没匹配到时给出警告 |

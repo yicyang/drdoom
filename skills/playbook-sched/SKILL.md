@@ -1,6 +1,6 @@
 ---
 name: playbook-sched
-description: Doomsday playbook for serving scheduler configuration (chunked prefill size, max running requests, CUDA graph batch sizes, radix/prefix cache policy) — sweep concurrency on doom-managed server lifecycles with frozen request files, report per-GPU throughput versus interactivity, and accept only per-metric, per-concurrency wins. Use when the serving concurrency knee is early, TTFT jitters, or doom triage suggests scheduler tuning (rule R7).
+description: DrDoom playbook for serving scheduler configuration (chunked prefill size, max running requests, CUDA graph batch sizes, radix/prefix cache policy) — sweep concurrency on drdoom-managed server lifecycles with frozen request files, report per-GPU throughput versus interactivity, and accept only per-metric, per-concurrency wins. Use when the serving concurrency knee is early, TTFT jitters, or doom triage suggests scheduler tuning (rule R7).
 ---
 
 # Playbook：服务调度配置

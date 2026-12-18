@@ -1,6 +1,6 @@
 ---
 name: playbook-comm-overlap
-description: Doomsday playbook for hiding exposed collective communication (all-reduce, reduce-scatter, all-gather, all-to-all) behind compute in tensor/expert-parallel inference on AMD GPUs — chunked SDMA all-reduce pipelined with add+RMSNorm and MoE, AR+norm fusion, work-group specialization, two-batch overlap. Use when doom triage reports exposed_comm above 10% of a step next to independent compute, or the orchestrator plans a comm-overlap milestone.
+description: DrDoom playbook for hiding exposed collective communication (all-reduce, reduce-scatter, all-gather, all-to-all) behind compute in tensor/expert-parallel inference on AMD GPUs — chunked SDMA all-reduce pipelined with add+RMSNorm and MoE, AR+norm fusion, work-group specialization, two-batch overlap. Use when doom triage reports exposed_comm above 10% of a step next to independent compute, or the orchestrator plans a comm-overlap milestone.
 ---
 
 # Playbook：通信 overlap

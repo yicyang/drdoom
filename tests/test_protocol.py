@@ -1,9 +1,9 @@
-from tests.helpers import DoomTestCase
+from tests.helpers import DrDoomTestCase
 
-from doom import protocol
+from drdoom import protocol
 
 
-class ProtocolTest(DoomTestCase):
+class ProtocolTest(DrDoomTestCase):
     def test_parse_and_aggregate(self):
         text = "\n".join([
             "noise line",

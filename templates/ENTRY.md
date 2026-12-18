@@ -1,7 +1,7 @@
 # {{@title}}：入口设计文档
 
 <!-- 读者：tech lead，10 分钟读完。正文 ≤{{@max_lines}} 行。复核 agent 每个里程碑更新正文；
-     「性能与精度」里 doom:perf 标记之间的表格由 doom 填写，不要手改。数字只用工具表格或占位符。 -->
+     「性能与精度」里 drdoom:perf 标记之间的表格由 doom 填写，不要手改。数字只用工具表格或占位符。 -->
 
 ## 是什么
 
@@ -17,9 +17,9 @@
 
 ## 性能与精度
 
-<!-- doom:perf:begin -->
+<!-- drdoom:perf:begin -->
 {{@perf}}
-<!-- doom:perf:end -->
+<!-- drdoom:perf:end -->
 
 ## 测试覆盖
 

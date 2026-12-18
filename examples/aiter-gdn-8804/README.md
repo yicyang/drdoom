@@ -12,7 +12,7 @@
 ## 1. 过程
 
 ```bash
-doom prompt "验证 /root/workspace/.doomsday/exp/aiter-8804 里 aiter PR#8804 的 GDN prefill front kernel（gfx942，MI308X）的加速：PR 声称 kernel 延迟降低 36%，对标 HIP conv split + l2norm（PR base 7a4c26b），只是实验，不推送" --id gdn8804
+doom prompt "验证 /root/workspace/.drdoom/exp/aiter-8804 里 aiter PR#8804 的 GDN prefill front kernel（gfx942，MI308X）的加速：PR 声称 kernel 延迟降低 36%，对标 HIP conv split + l2norm（PR base 7a4c26b），只是实验，不推送" --id gdn8804
 doom decide "按推荐；…；不推送" --gate spec --quote "按推荐，只是实验，不推送" -t gdn8804
 doom set -t gdn8804 --why "spec 答复" "commands.bench=…/bench_front.py {wt:aiter-8804}" \
     "commands.correctness=bash …/correctness.sh {wt:aiter-8804}" 'gates.engage.log_patterns=["path=gdn_prefill_front"]'
@@ -64,7 +64,7 @@ doom learn && doom report --done && doom audit      # 审计通过
 2. 学习报告里，单个 case 的占位符以前会借用整体判定，渲染出“-12.1%（accepted, strong）”。现在任务有多个 case 时标“逐 case”或“逐 case 回退”。
 3. serve 页面遇到逐 case 回退列表会抛 TypeError，已修复。
 4. `ms plan` 被拒绝时，提示现在会列出真实原因（以前一律写成“低于噪声底”）。
-5. doom-measure skill 补了“清缓存导致降频”的规则，并新增经验卡 `memset-evictor-downclocks-gfx`。
+5. drdoom-measure skill 补了“清缓存导致降频”的规则，并新增经验卡 `memset-evictor-downclocks-gfx`。
 
 ## 5. 下一步
 

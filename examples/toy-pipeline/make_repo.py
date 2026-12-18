@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Create a CPU-only toy "model pipeline" git repository for the Doomsday two-level demo.
+"""Create a CPU-only toy "model pipeline" git repository for the DrDoom two-level demo.
 
-One decode step (virtual microseconds, deterministic per DOOM_SEED):
+One decode step (virtual microseconds, deterministic per DRDOOM_SEED):
   launch overhead (n_kernels x per-launch cost; graph mode makes it cheap)
   + rmsnorm kernel (cost = counted ops, see kernel.py)
   + gemm (fixed)
@@ -69,7 +69,7 @@ def config():
 
 def step(seed=1):
     cfg = config()
-    rng = random.Random(seed * 104729 + sum(map(ord, os.environ.get("DOOM_ARM", ""))))
+    rng = random.Random(seed * 104729 + sum(map(ord, os.environ.get("DRDOOM_ARM", ""))))
     j = lambda: 1.0 + rng.uniform(-0.003, 0.003)
     x = [((i * 37) % 101) / 50.0 - 1.0 for i in range(HIDDEN)]
     kernel.OPS[0] = 0
@@ -100,7 +100,7 @@ import kernel  # noqa: E402
 import kernel_b  # noqa: E402
 import model  # noqa: E402
 
-seed = int(os.environ.get("DOOM_SEED", "1"))
+seed = int(os.environ.get("DRDOOM_SEED", "1"))
 cfg = model.config()
 print("[pipe] graph=%s overlap=%s rms=%s kb=%s" % ("on" if cfg["graph"] else "off", cfg["overlap"],
       os.environ.get("PIPE_RMS_IMPL", kernel.DEFAULT_IMPL), kernel_b.DEFAULT_IMPL))
@@ -119,7 +119,7 @@ import kernel  # noqa: E402
 import kernel_b  # noqa: E402
 
 which = sys.argv[1] if len(sys.argv) > 1 else "rmsnorm"
-rng = random.Random(int(os.environ.get("DOOM_SEED", "1")) * 7 + sum(map(ord, os.environ.get("DOOM_ARM", ""))))
+rng = random.Random(int(os.environ.get("DRDOOM_SEED", "1")) * 7 + sum(map(ord, os.environ.get("DRDOOM_ARM", ""))))
 if which == "rmsnorm":
     impl = os.environ.get("PIPE_RMS_IMPL", kernel.DEFAULT_IMPL)
     print("[kbench] rmsnorm impl=%s" % impl)
@@ -133,13 +133,13 @@ else:
     print("DD_METRIC case=kb metric=latency_us value=%.4f" % (kernel_b.cost_us() * (1 + rng.uniform(-0.003, 0.003))))
 '''
 
-PARITY = '''"""Parity: candidate step output must equal the reference worktree's output (DOOM_REF_<REPO>)."""
+PARITY = '''"""Parity: candidate step output must equal the reference worktree's output (DRDOOM_REF_<REPO>)."""
 import os
 import subprocess
 import sys
 
 here = os.path.dirname(os.path.abspath(__file__))
-ref = next((v for k, v in os.environ.items() if k.startswith("DOOM_REF_")), None)
+ref = next((v for k, v in os.environ.items() if k.startswith("DRDOOM_REF_")), None)
 if not ref:
     print("no reference worktree")
     sys.exit(2)

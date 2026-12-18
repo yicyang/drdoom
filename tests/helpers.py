@@ -1,4 +1,4 @@
-"""Shared test helpers: isolated DOOM_HOME, toy repos, in-process CLI."""
+"""Shared test helpers: isolated DRDOOM_HOME, toy repos, in-process CLI."""
 from __future__ import annotations
 
 import contextlib
@@ -18,13 +18,13 @@ if ROOT not in sys.path:
 TOY = os.path.join(ROOT, "examples", "toy-kernel", "make_repo.py")
 
 
-class DoomTestCase(unittest.TestCase):
+class DrDoomTestCase(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = tempfile.mkdtemp(prefix="doomtest-")
+        self.tmp = tempfile.mkdtemp(prefix="drdoomtest-")
         self._env = dict(os.environ)
-        os.environ["DOOM_HOME"] = os.path.join(self.tmp, "home")
-        os.environ["DOOM_NO_TELEMETRY"] = "1"
-        os.environ.pop("DOOM_TASK", None)
+        os.environ["DRDOOM_HOME"] = os.path.join(self.tmp, "home")
+        os.environ["DRDOOM_NO_TELEMETRY"] = "1"
+        os.environ.pop("DRDOOM_TASK", None)
 
     def tearDown(self) -> None:
         os.environ.clear()
@@ -37,7 +37,7 @@ class DoomTestCase(unittest.TestCase):
         return p
 
     def doom(self, *args: str, expect: int = 0) -> dict:
-        from doom import cli
+        from drdoom import cli
 
         buf = io.StringIO()
         err = io.StringIO()
@@ -73,4 +73,4 @@ class DoomTestCase(unittest.TestCase):
         return repo
 
     def wt(self, tid: str, lane: str, repo: str = "toyrepo") -> str:
-        return os.path.join(os.environ["DOOM_HOME"], "tasks", tid, "wt", lane, repo)
+        return os.path.join(os.environ["DRDOOM_HOME"], "tasks", tid, "wt", lane, repo)

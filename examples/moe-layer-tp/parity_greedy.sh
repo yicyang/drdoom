@@ -8,7 +8,7 @@ export BENCH_GPUS=${HIP_VISIBLE_DEVICES:-2,3}
 cd "$ROOT"
 out=$(mktemp -d "$ROOT/parity.XXXX")
 for sd in 0 1; do
-  SGLANG_QWEN35_SDMA_AR_CHUNKS=${SGLANG_QWEN35_SDMA_AR_CHUNKS:-4} ./serve.sh "doom_parity_${sd}_$$" $sd >/dev/null || { ./stop.sh >/dev/null; exit 2; }
+  SGLANG_QWEN35_SDMA_AR_CHUNKS=${SGLANG_QWEN35_SDMA_AR_CHUNKS:-4} ./serve.sh "drdoom_parity_${sd}_$$" $sd >/dev/null || { ./stop.sh >/dev/null; exit 2; }
   python3 greedy_probe.py "$out/sd$sd.a.json" >/dev/null && python3 greedy_probe.py "$out/sd$sd.b.json" >/dev/null || { ./stop.sh >/dev/null; exit 2; }
   ./stop.sh >/dev/null
 done

@@ -1,10 +1,10 @@
-"""doom-managed serving lifecycles through freeze / prep / audit (fake SGLang server, CPU only)."""
+"""drdoom-managed serving lifecycles through freeze / prep / audit (fake SGLang server, CPU only)."""
 import json
 import os
 import socket
 import sys
 
-from tests.helpers import ROOT, DoomTestCase
+from tests.helpers import ROOT, DrDoomTestCase
 
 FAKE = os.path.join(ROOT, "tests", "fixtures", "servers", "fake_server.py")
 BENCH = os.path.join(ROOT, "tests", "fixtures", "servers", "fake_bench.py")
@@ -18,7 +18,7 @@ def free_port():
     return p
 
 
-class ServingFlowTest(DoomTestCase):
+class ServingFlowTest(DrDoomTestCase):
     def test_freeze_prep_quality_gates_and_audit(self):
         port = free_port()
         dep = self.toy_repo("dep")
@@ -27,7 +27,7 @@ class ServingFlowTest(DoomTestCase):
                "metric": {"name": "median_tpot_ms", "direction": "min", "level": "serving", "target": 1.2},
                "commands": {"bench": "%s %s --port %d --case serving" % (sys.executable, BENCH, port)},
                "env": {"FAKE_MODE": "ready"},
-               "serving": {"framework": "sglang", "lifecycle": "doom", "port": port,
+               "serving": {"framework": "sglang", "lifecycle": "drdoom", "port": port,
                            "launch": "%s %s --port %d" % (sys.executable, FAKE, port),
                            "startup_s": 30, "stall_s": 10, "stop_s": 5, "warmup_per_life": 1, "timed_per_life": 1},
                "freeze": {"units": 2},
@@ -48,6 +48,6 @@ class ServingFlowTest(DoomTestCase):
         self.assertEqual(p["inc"]["verdict"], "accepted")
         self.assertAlmostEqual(p["inc"]["r"], 2.0, places=3)
         gates = {g["gate"]: g["result"] for g in p["gates"]}
-        self.assertEqual(gates.get("parity"), "pass")   # four-hash parity on doom-managed servers
+        self.assertEqual(gates.get("parity"), "pass")   # four-hash parity on drdoom-managed servers
         self.assertIn("smoke", gates)
         self.doom("audit", "-t", "srv")

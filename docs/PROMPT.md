@@ -4,26 +4,26 @@
 
 **对话框里不需要输入 `doom prompt`**。`doom prompt` 是终端命令，由 agent 替你执行。对话框里有两种写法：
 
-**写法一：`/doom` 斜杠命令（推荐）**。先在终端执行一次：
+**写法一：`/drdoom` 斜杠命令（推荐）**。先在终端执行一次：
 ```bash
-export PATH=/root/workspace/doomsday/bin:$PATH
-doom install-skills --runtime both                                 # Claude Code：装 skill 和 /doom 命令（用户级）
-doom install-skills --runtime both --project /root/workspace/sglang # Copilot（VS Code）：在项目里生成 .github/prompts/doom.prompt.md
+export PATH=/root/workspace/drdoom/bin:$PATH
+doom install-skills --runtime both                                 # Claude Code：装 skill 和 /drdoom 命令（用户级）
+doom install-skills --runtime both --project /root/workspace/sglang # Copilot（VS Code）：在项目里生成 .github/prompts/drdoom.prompt.md
 ```
 然后在对话框里输入：
 ```
-/doom 把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 降 15%，模型 /models/Qwen3.5-35B-A3B-PTPC-FP8，改 /root/workspace/sglang
+/drdoom 把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 降 15%，模型 /models/Qwen3.5-35B-A3B-PTPC-FP8，改 /root/workspace/sglang
 ```
 agent 会先展示解析结果和问题清单，你在对话框里回答即可，比如“按推荐”，或逐条回答。之后 agent 会按 doom 的流程推进，遇到需要你决定的事会停下来问。
 
 **写法二：直接说话**。不用斜杠命令也可以，在对话框里写：
 ```
-用 doom 把 Qwen3.5-35B 在 TP2、并发 16 下的 TPOT 降 15%。先读 /root/workspace/doomsday/skills/doom-orchestrator/SKILL.md
+用 doom 把 Qwen3.5-35B 在 TP2、并发 16 下的 TPOT 降 15%。先读 /root/workspace/drdoom/skills/drdoom-orchestrator/SKILL.md
 ```
 
 **想自己在对话框里执行命令**：Claude Code 里在行首加 `!` 可以直接执行 shell 命令，例如 `!doom status`。Copilot Chat 里请 agent 代为执行，或者在 VS Code 的终端里执行。
 
-> Copilot 的 prompt 文件（`.github/prompts/doom.prompt.md`，在 VS Code Copilot Chat 里输入 `/doom` 调用）和 skill 路径尚未实测（spike S7）。不生效时用写法二。
+> Copilot 的 prompt 文件（`.github/prompts/drdoom.prompt.md`，在 VS Code Copilot Chat 里输入 `/drdoom` 调用）和 skill 路径尚未实测（spike S7）。不生效时用写法二。
 
 下面几节是终端里的用法，供想手动操作的人参考。
 
@@ -33,13 +33,13 @@ agent 会先展示解析结果和问题清单，你在对话框里回答即可�
 
 1. 解析出指标、目标、模型、并行布局、workload、框架、GPU、阶段、任务类型、杠杆提示和仓库路径。解析用的是确定的规则，不依赖大模型，结果可以复现，也能用 `--dry-run` 先预览。
 2. 创建任务草稿（task.json），把“理解到的内容 + 还缺的信息（每项带推荐答案）”作为**一个** spec gate 一次问齐。
-3. 可选：`--run` 启动 Claude Code 或 Copilot CLI 的非交互会话，让 agent 按 `doom-orchestrator` skill 推进整个优化。
+3. 可选：`--run` 启动 Claude Code 或 Copilot CLI 的非交互会话，让 agent 按 `drdoom-orchestrator` skill 推进整个优化。
 
 ## 1. 最快上手
 
 ```bash
-export DOOM_HOME=/root/workspace/.doomsday          # 任务数据目录（默认值；不要用 /tmp）
-export PATH=/root/workspace/doomsday/bin:$PATH
+export DRDOOM_HOME=/root/workspace/.drdoom          # 任务数据目录（默认值；不要用 /tmp）
+export PATH=/root/workspace/drdoom/bin:$PATH
 
 # 先预览解析结果，不创建任务
 doom prompt "把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 降 15%，模型 /models/Qwen3.5-35B-A3B-PTPC-FP8" --dry-run
@@ -49,7 +49,7 @@ doom prompt "把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 
     --repo /root/workspace/sglang --repo /root/workspace/aiter --id q35-tpot
 
 # 回答 spec gate（一次答齐；没提到的问题按推荐答案处理）
-doom decide "按推荐；推送到 git@github.com:me/sglang.git 的 doom/q35 分支" --gate spec --quote "<你的原话>" -t q35-tpot
+doom decide "按推荐；推送到 git@github.com:me/sglang.git 的 drdoom/q35 分支" --gate spec --quote "<你的原话>" -t q35-tpot
 
 # 交给 agent 推进（后台运行，日志写在任务目录的 notes/agent-*.log）
 doom prompt -t q35-tpot "开始优化" --run
@@ -77,7 +77,7 @@ doom prompt "优化 /root/workspace/aiter 里的 rmsnorm kernel，延迟降低 3
 | 杠杆提示 | 通信 / all-reduce / overlap / SDMA、调优表 / 回退、量化 / FP8 / MXFP4、graph / launch / 融合、调度 / chunked prefill、投机解码 / MTP | `category`，路线设为 manual（直接走指定类别，跳过自动分诊） |
 | 仓库 | 句子里出现的 git 仓库绝对路径，或 `--repo` 参数 | `repos`（role=target） |
 | 对标什么 | “对标 aiter_ptpc”、“对标 PR 当前版本 f8ed2d4”、“相比 v0.4” | `metric.reference`（截到下一个逗号 / 句号） |
-| 推到哪里 | “推送到 github.com/me/sglang 的 doom/q35 分支”；“不推送” / “不要 push” / “只在本地” | `git.url` + `git.branch`（批准 spec 即批准推送）；或 `git.push=never`（`ms push` 直接拒绝） |
+| 推到哪里 | “推送到 github.com/me/sglang 的 drdoom/q35 分支”；“不推送” / “不要 push” / “只在本地” | `git.url` + `git.branch`（批准 spec 即批准推送）；或 `git.push=never`（`ms push` 直接拒绝） |
 
 没有提到杠杆提示时，pipeline 任务走**自动分诊路线**：profile → analyze → triage，由工具决定先做哪一类优化。
 
@@ -89,7 +89,7 @@ doom prompt "优化 /root/workspace/aiter 里的 rmsnorm kernel，延迟降低 3
 - **问题清单**：每题都附推荐答案，标“可选”的可以不答。常见问题：
   - 要修改哪些仓库（target）、哪些只读（dep）；
   - 模型权重路径，以及没写的 ISL / OSL / 并发；
-  - kernel / layer / step 任务的 bench 命令和正确性命令（也可以交给 agent，按 `doom-measure` skill 编写）；
+  - kernel / layer / step 任务的 bench 命令和正确性命令（也可以交给 agent，按 `drdoom-measure` skill 编写）；
   - 用几张卡；
   - 量化任务的精度参考和容差（默认 gsm8k 5-shot greedy 200 题、容差 0.01，外加 4 类冒烟）；
   - engagement 证据、推送目标（可选）。
@@ -114,8 +114,8 @@ doom prompt -t <task> "开始优化" --run --foreground           # 在当前终
 doom prompt -t <task> "开始优化" --run --dry-run              # 只打印将要执行的命令
 ```
 
-- 运行时：`--runtime auto` 依次看配置里的 `runtime`、PATH 上的 `claude`、`copilot`。命令行参数可以在 `$DOOM_HOME/config.json` 的 `revive.claude_flags` / `revive.copilot_flags` 里覆盖。默认 Claude 使用 `--permission-mode acceptEdits` 并禁止 `git push`；Copilot 的参数还没有实测（spike S7）。
-- agent 收到的提示词要求它：先读 `skills/doom-orchestrator/SKILL.md`；每一步先运行 `doom next`；数字只来自 doom；遇到未答的 gate 就 `doom brief` 加 `doom await` 后退出，不替你回答。
+- 运行时：`--runtime auto` 依次看配置里的 `runtime`、PATH 上的 `claude`、`copilot`。命令行参数可以在 `$DRDOOM_HOME/config.json` 的 `revive.claude_flags` / `revive.copilot_flags` 里覆盖。默认 Claude 使用 `--permission-mode acceptEdits` 并禁止 `git push`；Copilot 的参数还没有实测（spike S7）。
+- agent 收到的提示词要求它：先读 `skills/drdoom-orchestrator/SKILL.md`；每一步先运行 `doom next`；数字只来自 doom；遇到未答的 gate 就 `doom brief` 加 `doom await` 后退出，不替你回答。
 - 建议先装 skill：`doom install-skills --runtime both`。
 - 启动记录在事件 `agent.launch` 里。进度用 `doom status -t <task>` 或看板 `doom serve` 查看；长时间无人推进时可以用 `doom revive start <task>` 自动续跑。
 

@@ -1,4 +1,4 @@
-"""Doom bench for aiter PR #8792 (fused GDN decode / MTP verify, gfx942).
+"""DrDoom bench for aiter PR #8792 (fused GDN decode / MTP verify, gfx942).
 
 Usage: bench_gdn.py <aiter worktree>
 Prints one DD_METRIC per case (median device time of the fused kernel, us; cold L2/MALL

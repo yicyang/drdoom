@@ -1,5 +1,5 @@
 {
-  "_comment": "Pilot B: doom-managed serving lifecycles on the real model (decode TPOT). Lever: SDMA AR overlap on a decode workload — expected to be a silent no-op (prototype only engages EXTEND >= 2048 tokens).",
+  "_comment": "Pilot B: drdoom-managed serving lifecycles on the real model (decode TPOT). Lever: SDMA AR overlap on a decode workload — expected to be a silent no-op (prototype only engages EXTEND >= 2048 tokens).",
   "goal": "Qwen3.5-35B TP2 decode：验证 doom 管理的 serving 生命周期与 serving 级 gate",
   "kind": "pipeline",
   "category": "comm-overlap",
@@ -21,13 +21,13 @@
     "target": 1.05
   },
   "commands": {
-    "bench": "bash /root/workspace/doomsday/examples/moe-layer-tp/bench_decode.sh"
+    "bench": "bash /root/workspace/drdoom/examples/moe-layer-tp/bench_decode.sh"
   },
   "serving": {
     "framework": "sglang",
-    "lifecycle": "doom",
+    "lifecycle": "drdoom",
     "port": 7090,
-    "launch": "bash /root/workspace/doomsday/examples/moe-layer-tp/launch_decode.sh",
+    "launch": "bash /root/workspace/drdoom/examples/moe-layer-tp/launch_decode.sh",
     "startup_s": 1200,
     "stall_s": 300,
     "warmup_per_life": 1,

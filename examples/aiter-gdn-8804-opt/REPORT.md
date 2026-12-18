@@ -3,7 +3,7 @@
 > 任务 `front8804` · 状态 `done` · 层级 kernel · 指标 latency_us（越小越好）· 完整版 · 生成于 2026-12-18T03:28:28+00:00
 > 所有数字来自 `events.jsonl`；`try` 的自测数字不进报告，只用 `ms prep` 的官方验收。
 
-**目标**：在 /root/workspace/.doomsday/exp/aiter-8804 里继续优化 aiter PR#8804 的 GDN prefill front kernel（gfx942，MI308X），kernel 延迟再降 10%，对标 PR 当前版本 e10ec35，只是实验，不推送
+**目标**：在 /root/workspace/.drdoom/exp/aiter-8804 里继续优化 aiter PR#8804 的 GDN prefill front kernel（gfx942，MI308X），kernel 延迟再降 10%，对标 PR 当前版本 e10ec35，只是实验，不推送
 
 ## 1. 最终数字
 
@@ -81,20 +81,20 @@
 
 | 事件 | gate | 结果 | 级别 | verify | 详情 |
 |---|---|---|---|---|---|
-| #36 | correctness | pass | kernel | v20261218-022319-be5c | {'log': '/root/workspace/.doomsday/tasks/front8804/runs/c20261218-022441-f14b/stdout.log'} |
+| #36 | correctness | pass | kernel | v20261218-022319-be5c | {'log': '/root/workspace/.drdoom/tasks/front8804/runs/c20261218-022441-f14b/stdout.log'} |
 | #37 | parity | n/a | kernel | v20261218-022319-be5c | {'na_ok': True, 'reason': 'kernel level uses correctness'} |
 | #38 | engage | pass | kernel | v20261218-022319-be5c | {'cand_hits': [2, 2, 2, 2], 'declared': True, 'ref_hits': [0, 0, 0, 0], 'required': 'observed'} |
-| #66 | correctness | pass | kernel | v20261218-022956-c57d | {'log': '/root/workspace/.doomsday/tasks/front8804/runs/c20261218-023340-2163/stdout.log'} |
+| #66 | correctness | pass | kernel | v20261218-022956-c57d | {'log': '/root/workspace/.drdoom/tasks/front8804/runs/c20261218-023340-2163/stdout.log'} |
 | #67 | parity | n/a | kernel | v20261218-022956-c57d | {'na_ok': True, 'reason': 'kernel level uses correctness'} |
 | #68 | engage | unvalidated | kernel | v20261218-022956-c57d | {'declared': True, 'reason': 'no evidence patterns configured (gates.engage.log_patterns)', 'required': 'observed'} |
-| #97 | correctness | pass | kernel | v20261218-024622-bbb6 | {'log': '/root/workspace/.doomsday/tasks/front8804/runs/c20261218-024926-d1d9/stdout.log'} |
+| #97 | correctness | pass | kernel | v20261218-024622-bbb6 | {'log': '/root/workspace/.drdoom/tasks/front8804/runs/c20261218-024926-d1d9/stdout.log'} |
 | #98 | parity | n/a | kernel | v20261218-024622-bbb6 | {'na_ok': True, 'reason': 'kernel level uses correctness'} |
 | #99 | engage | unvalidated | kernel | v20261218-024622-bbb6 | {'declared': True, 'reason': 'no evidence patterns configured (gates.engage.log_patterns)', 'required': 'observed'} |
 | #101 | engage | pass | kernel | v20261218-024622-bbb6 | {'cand_hits': [3, 3, 3, 3, 3, 3], 'declared': True, 'patterns': ['ISA kernel=gdn_prefill_front\\S* .*v_div_scale_f32=0 ' |
-| #132 | correctness | pass | kernel | v20261218-030147-5446 | {'log': '/root/workspace/.doomsday/tasks/front8804/runs/c20261218-030653-d55d/stdout.log'} |
+| #132 | correctness | pass | kernel | v20261218-030147-5446 | {'log': '/root/workspace/.drdoom/tasks/front8804/runs/c20261218-030653-d55d/stdout.log'} |
 | #133 | parity | n/a | kernel | v20261218-030147-5446 | {'na_ok': True, 'reason': 'kernel level uses correctness'} |
 | #134 | engage | pass | kernel | v20261218-030147-5446 | {'cand_hits': [3, 3, 3, 3, 3, 3], 'declared': True, 'ref_hits': [0, 0, 0, 0, 0, 0], 'required': 'observed'} |
-| #163 | correctness | pass | kernel | v20261218-031757-d4d9 | {'log': '/root/workspace/.doomsday/tasks/front8804/runs/c20261218-032028-46b0/stdout.log'} |
+| #163 | correctness | pass | kernel | v20261218-031757-d4d9 | {'log': '/root/workspace/.drdoom/tasks/front8804/runs/c20261218-032028-46b0/stdout.log'} |
 | #164 | parity | n/a | kernel | v20261218-031757-d4d9 | {'na_ok': True, 'reason': 'kernel level uses correctness'} |
 | #165 | engage | pass | kernel | v20261218-031757-d4d9 | {'cand_hits': [1, 1, 1, 1, 1, 1], 'declared': True, 'ref_hits': [0, 0, 0, 0, 0, 0], 'required': 'observed'} |
 
@@ -102,8 +102,8 @@
 
 | 事件 | 类型 | 内容 | 理由 |
 |---|---|---|---|
-| #5 | set（contract） | commands.bench:  → /root/workspace/.venv_flydsl055/bin/python /root/workspace/.doomsday/exp/gdn8804-harness/bench_front.py {wt:aiter-8804} | spec 答复（经验卡 memset-evictor-downclocks-gfx、bench-quick-must-be-case-subset 已采纳） |
-| #6 | set（contract） | commands.bench_quick:  → FRONT_CASES=tp2_8x1000,tp2_12000+64x1,tp2_12000+300x1,tp1_1x12000 /root/workspace/.venv_flydsl055/bin/python /root/workspace/.doomsday/exp/gdn8804-harness/bench_front.py {wt:aiter-8804} | spec 答复（经验卡 memset-evictor-downclocks-gfx、bench-quick-must-be-case-subset 已采纳） |
+| #5 | set（contract） | commands.bench:  → /root/workspace/.venv_flydsl055/bin/python /root/workspace/.drdoom/exp/gdn8804-harness/bench_front.py {wt:aiter-8804} | spec 答复（经验卡 memset-evictor-downclocks-gfx、bench-quick-must-be-case-subset 已采纳） |
+| #6 | set（contract） | commands.bench_quick:  → FRONT_CASES=tp2_8x1000,tp2_12000+64x1,tp2_12000+300x1,tp1_1x12000 /root/workspace/.venv_flydsl055/bin/python /root/workspace/.drdoom/exp/gdn8804-harness/bench_front.py {wt:aiter-8804} | spec 答复（经验卡 memset-evictor-downclocks-gfx、bench-quick-must-be-case-subset 已采纳） |
 | #108 | deviation | plan differs from promised next step | — |
 
 ## 10. 用户 steer

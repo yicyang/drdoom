@@ -12,8 +12,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from doom.adapters.serving.base import READY, ServingAdapter  # noqa: E402
-from doom.gates import accuracy, serving_parity  # noqa: E402
+from drdoom.adapters.serving.base import READY, ServingAdapter  # noqa: E402
+from drdoom.gates import accuracy, serving_parity  # noqa: E402
 
 FAKE = os.path.join(ROOT, "tests", "fixtures", "servers", "fake_server.py")
 SCRATCH = os.path.join(ROOT, "tests", ".scratch-accuracy")

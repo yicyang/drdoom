@@ -33,8 +33,8 @@
 | 已安装的 SGLang 1.0 没有 `sglang.bench_serving` | 客户端改用原型自带的 sglang（`PYTHONPATH`） |
 
 ## 硬件校准（`doom hw calibrate`，MI308X，空闲卡）
-拷贝带宽约 2.24 TB/s，BF16 GEMM（4096³）约 211 TFLOPS，空 kernel 约 6 µs（从 host 计时）。已写入 `$DOOM_HOME/hw_calibration.json`；MI308X 表项的状态从 uncalibrated 变为 calibrated。
+拷贝带宽约 2.24 TB/s，BF16 GEMM（4096³）约 211 TFLOPS，空 kernel 约 6 µs（从 host 计时）。已写入 `$DRDOOM_HOME/hw_calibration.json`；MI308X 表项的状态从 uncalibrated 变为 calibrated。
 
 ## 原始产物
 - `docs/pilot-a/LEARN-R1.md`、`docs/pilot-a/REPORT.md` 和 SVG 图：由 doom 生成，是运行时的副本。报告里的“M2”对应 chunks=8 那次检验；chunks=2 那次见 REPORT.md 第 7 节的验收明细。
-- 任务目录：`/root/workspace/.doomsday/tasks/pilot-a/`（events.jsonl、runs/、telemetry/）。
+- 任务目录：`/root/workspace/.drdoom/tasks/pilot-a/`（events.jsonl、runs/、telemetry/）。

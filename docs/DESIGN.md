@@ -1,4 +1,4 @@
-# Doomsday 设计说明（实现契约）
+# DrDoom 设计说明（实现契约）
 
 本文件是各模块之间的接口约定；完整的需求与理由见仓库外的 `Doomsday_开发Prompt_v2.md` / `Doomsday_Review.md`（规划仓库 `yicyang/doomsday-plan`）。
 
@@ -7,7 +7,7 @@
 ```
 cli.py ── 命令分发、--json、退出码、提醒
   ├─ core.py      Task / 任务目录 / 状态机        events.py  哈希链
-  ├─ schema.py    task.json 默认值 / 校验 / 契约   config.py  $DOOM_HOME
+  ├─ schema.py    task.json 默认值 / 校验 / 契约   config.py  $DRDOOM_HOME
   ├─ guard.py     提醒、活性、预算
   ├─ gitops.py    多仓库 worktree / 快照 / tag / 分阶段推送
   ├─ lease.py     GPU 租约（flock，物理身份）       machine.py 遥测 / canary / 污染规则
@@ -27,7 +27,7 @@ cli.py ── 命令分发、--json、退出码、提醒
 
 ## 2. 任务目录
 
-`$DOOM_HOME/tasks/<id>/`：`task.json`、`events.jsonl`、`.events.head`、`STATUS.md`、`env_report.json`、
+`$DRDOOM_HOME/tasks/<id>/`：`task.json`、`events.jsonl`、`.events.head`、`STATUS.md`、`env_report.json`、
 `runs/<run-id>/{cmd.txt,stdout.log,meta.json}`、`lanes/<lane>.json`、`wt/<lane>/<repo>/`、`milestones/M<n>/`、
 `notes/`、`profile/`、`triage/`、`overlay/<name>/manifest.json`、`reports/`、`cache/<lane>/`、`telemetry/`。
 
@@ -75,7 +75,7 @@ DD_INFO key=<k> value=<v>
 ## 5. 机器状态（machine.py）
 
 `snapshot() -> {"source": "amd-smi"|"rocm-smi"|"unknown", "ok": bool, "gpus": [{"index", "bdf", "uuid", "util", "vram_gb", "gfx_mhz", "power_w", "pids": []}], "host": {"load1", "ncpu", "mem_avail_frac"}}`；
-`DOOM_AMDSMI_CMD` 可指向 fake（测试用，输出与 `amd-smi metric --json` / `process --json` 同形的 JSON）。
+`DRDOOM_AMDSMI_CMD` 可指向 fake（测试用，输出与 `amd-smi metric --json` / `process --json` 同形的 JSON）。
 
 ## 6. 验收算法（verify.py）
 

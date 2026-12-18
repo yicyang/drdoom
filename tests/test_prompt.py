@@ -1,10 +1,10 @@
 """doom prompt: natural-language request -> draft task + spec gate (+ agent launch preview)."""
-from tests.helpers import DoomTestCase
+from tests.helpers import DrDoomTestCase
 
-from doom import intent
+from drdoom import intent
 
 
-class IntentParseTest(DoomTestCase):
+class IntentParseTest(DrDoomTestCase):
     def test_serving_tpot_request(self):
         it = intent.parse("把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 降 15%，"
                           "模型 /models/Qwen3.5-35B-A3B-PTPC-FP8")
@@ -34,7 +34,7 @@ class IntentParseTest(DoomTestCase):
         self.assertTrue(cfg["gates"]["accuracy"]["gsm8k"])
 
 
-class PromptCliTest(DoomTestCase):
+class PromptCliTest(DrDoomTestCase):
     def test_create_spec_gate_followup_and_agent_preview(self):
         repo = self.toy_repo()
         r = self.doom("prompt", "优化 %s 里的 rmsnorm kernel，延迟降低 30%%" % repo, "--id", "k1")
@@ -46,7 +46,7 @@ class PromptCliTest(DoomTestCase):
         f = self.doom("prompt", "-t", "k1", "优先看访存合并", "--run", "--dry-run", "--runtime", "claude")
         self.assertTrue(f["follow_up"])
         self.assertEqual(f["agent_cmd"][:2], ["claude", "-p"])
-        self.assertIn("doom-orchestrator", f["agent_cmd"][2])
+        self.assertIn("drdoom-orchestrator", f["agent_cmd"][2])
         y = self.doom("prompt", "把 TPOT 降 10%，TP2，并发 8", "--id", "s1", "--yes")
         self.assertNotEqual(self.doom("next", "s1")["action"], "await_user")
         d = self.doom("prompt", "TTFT 1.2x", "--dry-run")
@@ -54,7 +54,7 @@ class PromptCliTest(DoomTestCase):
         self.assertEqual(self.doom("status")["tasks"].__len__(), 2)  # dry-run created nothing
 
 
-class OneSentenceContractTest(DoomTestCase):
+class OneSentenceContractTest(DrDoomTestCase):
     """做什么、对标什么、推到哪里：spec 批准即批准推送目标。"""
 
     def test_reference_and_push_target_parsed(self):
@@ -121,7 +121,7 @@ class OneSentenceContractTest(DoomTestCase):
         self.doom("ms", "push", "-t", "k3", expect=3)
         self.doom("report", "-t", "k3")
         import os
-        rep = open(os.path.join(os.environ["DOOM_HOME"], "tasks", "k3", "reports", "REPORT.md"), encoding="utf-8").read()
+        rep = open(os.path.join(os.environ["DRDOOM_HOME"], "tasks", "k3", "reports", "REPORT.md"), encoding="utf-8").read()
         self.assertIn("dropped（预期低于门槛）", rep)
 
     def test_spec_lists_scoped_knowledge_cards(self):

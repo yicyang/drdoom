@@ -14,7 +14,7 @@
 ## 1. 一句话开始
 
 ```bash
-doom prompt "进一步优化 /root/workspace/.doomsday/exp/aiter-8792 里 aiter PR#8792 的 fused GDN decode / MTP verify kernel（gfx942，MI308X），kernel 延迟再降 5%，对标 PR 当前版本 f8ed2d4，不推送" --id gdn8792
+doom prompt "进一步优化 /root/workspace/.drdoom/exp/aiter-8792 里 aiter PR#8792 的 fused GDN decode / MTP verify kernel（gfx942，MI308X），kernel 延迟再降 5%，对标 PR 当前版本 f8ed2d4，不推送" --id gdn8792
 ```
 
 doom 解析出：kind=kernel，指标 latency_us 越小越好，目标 +5.3%（延迟 −5%），对照“PR 当前版本 f8ed2d4”，推送目标“不推送”（`git.push=never`，之后 `ms push` 会被拒绝）。需求确认里只剩 bench 和正确性命令两个问题。
@@ -66,7 +66,7 @@ ABBA 配对 4 块全部同向，说明这 +0.4% 多半是真的；但低于 2% �
 
 ## 5. 这次实验发现并修正的 doom 问题
 
-1. **自测数字被测量方法误导**：最初的 `bench_quick` 用 `GDN_N=30`，`try --quick` 拿它和 N=100 的冻结基线比，自测显示 +16% / +23%；同 GPU 交替的配对测量其实是 −1%。修正：`bench_quick` 只能是 case 子集；`try` 记录用的是哪个 bench、哪张卡，用 `bench_quick` 时给出警告；doom-measure skill 补了这条规则。
+1. **自测数字被测量方法误导**：最初的 `bench_quick` 用 `GDN_N=30`，`try --quick` 拿它和 N=100 的冻结基线比，自测显示 +16% / +23%；同 GPU 交替的配对测量其实是 −1%。修正：`bench_quick` 只能是 case 子集；`try` 记录用的是哪个 bench、哪张卡，用 `bench_quick` 时给出警告；drdoom-measure skill 补了这条规则。
 2. **短 kernel 的时钟没爬升**：只预热 5 次时，同一份代码在 N=30 下出现 106 / 133 µs 双峰（DVFS）。kernel 利用率低于 50%，doom 的时钟规则看不到。修正：bench 的预热与计时循环完全一致（含 flush）；写进 skill。
 3. **“不推送”没被识别**：原来只会留下 `git.push=ask`，而目标仓库的 origin 是 GitHub。修正：识别“不推送 / 不要 push / 只在本地”等说法，设 `git.push=never`，`ms push` 直接拒绝。
 4. **对标对象被截断**：“对标 PR 当前版本 f8ed2d4”只解析出“PR”。修正：允许空格，截到下一个分句符。

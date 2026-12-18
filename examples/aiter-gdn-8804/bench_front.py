@@ -1,4 +1,4 @@
-"""Doom bench for aiter PR #8804 (GDN prefill front, gfx942): one bench for both arms.
+"""DrDoom bench for aiter PR #8804 (GDN prefill front, gfx942): one bench for both arms.
 
 Usage: bench_front.py <aiter worktree>
 The arm that has ``aiter.ops.flydsl.gdn_prefill`` times the fused front kernel; the arm

@@ -1,4 +1,4 @@
-# Doomsday 的自进化（RSI）规划
+# DrDoom 的自进化（RSI）规划
 
 > 问题：doom 能不能在每次任务之后，靠自己积累的证据逐步变强？
 > 结论：**目前只有“记录”这一层，闭环没有接上**。这份文档给出现状评估、目标架构、分阶段路线和防护规则。
@@ -62,7 +62,7 @@ gdn8792（继续优化 PR #8792）和 gdn8804（验证 PR #8804）两次实验�
 ### L4 改进工具本身：摩擦日志 + 回放评测 + 人审合入
 
 - **摩擦日志**：doom 自动记录这些事件：被守卫拒绝后用户 / agent 立即改用别的命令绕路、同一字段反复设置、`next` 给出的建议与实际执行不同、命令报错退出、用户 steer 里出现“不对 / 错了”。每个任务结束时汇总成 `reports/FRICTION.md`。
-- **改进提案**：agent 根据摩擦日志和复核结论提出 skill 或代码的修改（分支 `doom-self/<task>`），附上对应的证据事件。
+- **改进提案**：agent 根据摩擦日志和复核结论提出 skill 或代码的修改（分支 `drdoom-self/<task>`），附上对应的证据事件。
 - **回放评测集**（自进化的“验收标准”，也是最关键的缺口）：
   - 历史任务的事件日志 + 原始单元数据（`runs/*/stdout.log`）冻结成回放样本：pilot-a、pilot-b、gdn8792、gdn8804，以及 toy 任务。
   - 回放检查：新版本对同一组单元数据给出的判定**必须不变**（判定稳定性）；报告、serve 页面、学习报告能完整生成；叙述检查结果一致。
@@ -106,7 +106,7 @@ gdn8792（继续优化 PR #8792）和 gdn8804（验证 PR #8804）两次实验�
 
 ## 6. 已经落地的部分
 
-**第二轮（front8804，在 PR #8804 之上继续优化）**：一边优化一边修 doom，共 12 个问题，详见 [examples/aiter-gdn-8804-opt](../examples/aiter-gdn-8804-opt/README.md) 第 4 节。其中属于闭环的部分：
+**第二轮（front8804，在 PR #8804 之上继续优化）**：一边优化一边修 DrDoom，共 12 个问题，详见 [examples/aiter-gdn-8804-opt](../examples/aiter-gdn-8804-opt/README.md) 第 4 节。其中属于闭环的部分：
 - P1 检索已落地：spec 第 6 部分按作用域列出相关经验卡，并记 `kb.suggested` 事件（之后可以统计采纳率）。
 - 证据层补齐：`doom hw isa`（ISA 指纹）让 kernel 内部改动也有 engagement 证据；`doom ms regate` 从已记录的日志补评 gate，不重测。
 - 新增 3 张经验卡；降频那张卡被新任务采纳并再次验证（confirms 3）。
@@ -114,5 +114,5 @@ gdn8792（继续优化 PR #8792）和 gdn8804（验证 PR #8804）两次实验�
 **第一轮**：
 
 - 3 张新经验卡：`memset-evictor-downclocks-gfx`、`bench-quick-must-be-case-subset`、`split-workgroup-when-fixed-cost-dominates`。
-- doom-measure skill 新增短 kernel 预热、`bench_quick` 只取 case 子集、清缓存导致降频等规则。
+- drdoom-measure skill 新增短 kernel 预热、`bench_quick` 只取 case 子集、清缓存导致降频等规则。
 - 两次实验的完整记录：[examples/aiter-gdn-8792](../examples/aiter-gdn-8792/README.md)、[examples/aiter-gdn-8804](../examples/aiter-gdn-8804/README.md)。

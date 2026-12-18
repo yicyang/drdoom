@@ -3,7 +3,7 @@
 > 任务 `gdn8792` · 状态 `done` · 层级 kernel · 指标 latency_us（越小越好）· 完整版 · 生成于 2026-12-17T14:02:00+00:00
 > 所有数字来自 `events.jsonl`；`try` 的自测数字不进报告，只用 `ms prep` 的官方验收。
 
-**目标**：进一步优化 /root/workspace/.doomsday/exp/aiter-8792 里 aiter PR#8792 的 fused GDN decode / MTP verify kernel（gfx942，MI308X），kernel 延迟再降 5%，对标 PR 当前版本 f8ed2d4，不推送
+**目标**：进一步优化 /root/workspace/.drdoom/exp/aiter-8792 里 aiter PR#8792 的 fused GDN decode / MTP verify kernel（gfx942，MI308X），kernel 延迟再降 5%，对标 PR 当前版本 f8ed2d4，不推送
 
 ## 1. 最终数字
 
@@ -57,7 +57,7 @@
 
 | 事件 | gate | 结果 | 级别 | verify | 详情 |
 |---|---|---|---|---|---|
-| #70 | correctness | pass | kernel | v20261217-134848-5203 | {'log': '/root/workspace/.doomsday/tasks/gdn8792/runs/c20261217-135008-c429/stdout.log'} |
+| #70 | correctness | pass | kernel | v20261217-134848-5203 | {'log': '/root/workspace/.drdoom/tasks/gdn8792/runs/c20261217-135008-c429/stdout.log'} |
 | #71 | parity | n/a | kernel | v20261217-134848-5203 | {'na_ok': True, 'reason': 'kernel level uses correctness'} |
 | #72 | engage | unvalidated | kernel | v20261217-134848-5203 | {'declared': True, 'reason': 'no evidence patterns configured (gates.engage.log_patterns)', 'required': 'observed'} |
 
@@ -65,9 +65,9 @@
 
 | 事件 | 类型 | 内容 | 理由 |
 |---|---|---|---|
-| #5 | set（contract） | commands.bench:  → /root/workspace/.venv_flydsl055/bin/python /root/workspace/.doomsday/exp/gdn-harness/bench_gdn.py {wt:aiter-8792} | spec 答复：PR 的 12 个 shape 冷缓存 bench + PR 自带 gdn_fused pytest |
-| #6 | set（contract） | commands.bench_quick:  → GDN_N=30 /root/workspace/.venv_flydsl055/bin/python /root/workspace/.doomsday/exp/gdn-harness/bench_gdn.py {wt:aiter-8792} | spec 答复：PR 的 12 个 shape 冷缓存 bench + PR 自带 gdn_fused pytest |
-| #32 | set（contract） | commands.bench_quick: GDN_N=30 /root/workspace/.venv_flydsl055/bin/python /root/workspace/.doomsday/exp/gdn-harness/bench_gdn.py {wt:aiter-8792} → GDN_CASES=dec_tp2_b8,dec_tp4_b12,dec_tp2_b32,ver_tp2_b12,ver_tp2_b32,ver_tp4_b8 /root/workspace/.venv_flydsl055/bin/python /root/workspace/.doomsday/exp/gdn-harness/bench_gdn.py {wt:aiter-8792} | bench 加 clock-ramp warm-up（N=30 时出现 DVFS 双峰）；quick 改为同方法 case 子集 |
+| #5 | set（contract） | commands.bench:  → /root/workspace/.venv_flydsl055/bin/python /root/workspace/.drdoom/exp/gdn-harness/bench_gdn.py {wt:aiter-8792} | spec 答复：PR 的 12 个 shape 冷缓存 bench + PR 自带 gdn_fused pytest |
+| #6 | set（contract） | commands.bench_quick:  → GDN_N=30 /root/workspace/.venv_flydsl055/bin/python /root/workspace/.drdoom/exp/gdn-harness/bench_gdn.py {wt:aiter-8792} | spec 答复：PR 的 12 个 shape 冷缓存 bench + PR 自带 gdn_fused pytest |
+| #32 | set（contract） | commands.bench_quick: GDN_N=30 /root/workspace/.venv_flydsl055/bin/python /root/workspace/.drdoom/exp/gdn-harness/bench_gdn.py {wt:aiter-8792} → GDN_CASES=dec_tp2_b8,dec_tp4_b12,dec_tp2_b32,ver_tp2_b12,ver_tp2_b32,ver_tp4_b8 /root/workspace/.venv_flydsl055/bin/python /root/workspace/.drdoom/exp/gdn-harness/bench_gdn.py {wt:aiter-8792} | bench 加 clock-ramp warm-up（N=30 时出现 DVFS 双峰）；quick 改为同方法 case 子集 |
 
 ## 10. 用户 steer
 

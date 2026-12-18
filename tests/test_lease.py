@@ -2,33 +2,33 @@ import multiprocessing as mp
 import os
 import time
 
-from tests.helpers import DoomTestCase
+from tests.helpers import DrDoomTestCase
 from tests.test_machine import write_fake_amdsmi
 
-from doom import lease, machine
-from doom.core import Refused
+from drdoom import lease, machine
+from drdoom.core import Refused
 
 CFG = {"max_use": 5, "max_vram_gb": 20, "wait_s": 0}
 
 
 def _hold(home, amd, gpus, ev_ready, ev_release):
-    os.environ["DOOM_HOME"] = home
-    os.environ["DOOM_AMDSMI_CMD"] = amd
+    os.environ["DRDOOM_HOME"] = home
+    os.environ["DRDOOM_AMDSMI_CMD"] = amd
     with lease.acquire(0, gpus=gpus, gpu_cfg=CFG, wait_s=5, poll_s=0.1):
         ev_ready.set()
         ev_release.wait(10)
 
 
-class LeaseTest(DoomTestCase):
+class LeaseTest(DrDoomTestCase):
     def setUp(self):
         super().setUp()
-        os.environ["DOOM_AMDSMI_CMD"] = write_fake_amdsmi(self.tmp)
+        os.environ["DRDOOM_AMDSMI_CMD"] = write_fake_amdsmi(self.tmp)
         machine._ID_CACHE.clear()
 
     def test_all_or_nothing_and_release_on_exit(self):
         ctx = mp.get_context("fork")
         ready, release = ctx.Event(), ctx.Event()
-        p = ctx.Process(target=_hold, args=(os.environ["DOOM_HOME"], os.environ["DOOM_AMDSMI_CMD"], [2],
+        p = ctx.Process(target=_hold, args=(os.environ["DRDOOM_HOME"], os.environ["DRDOOM_AMDSMI_CMD"], [2],
                                             ready, release))
         p.start()
         self.assertTrue(ready.wait(10))

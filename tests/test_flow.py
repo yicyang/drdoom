@@ -2,14 +2,14 @@
 import os
 import subprocess
 
-from tests.helpers import DoomTestCase
+from tests.helpers import DrDoomTestCase
 
 
 def sh(cwd, *args):
     return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True).stdout
 
 
-class FlowTest(DoomTestCase):
+class FlowTest(DrDoomTestCase):
     def _m1(self, tid="t1", expect="1.2", prep_code=0):
         repo = self.toy_task(tid)
         self.doom("freeze", "-t", tid)
@@ -35,7 +35,7 @@ class FlowTest(DoomTestCase):
         self.assertEqual(p["blocking"], [])
         c = self.doom("ms", "close", "-t", "t1", "--what", "fast", "--why", "fewer ops", "--next", "M2 fuse")
         self.assertEqual(c["tag"], "t1-M1")
-        self.assertIn("Doom-Chain:", sh(repo, "git", "for-each-ref", "refs/tags/t1-M1", "--format=%(contents)"))
+        self.assertIn("DrDoom-Chain:", sh(repo, "git", "for-each-ref", "refs/tags/t1-M1", "--format=%(contents)"))
         bare = os.path.join(self.tmp, "remote.git")
         sh(self.tmp, "git", "init", "-q", "--bare", bare)
         sh(repo, "git", "remote", "add", "origin", bare)
@@ -44,7 +44,7 @@ class FlowTest(DoomTestCase):
         self.assertIn("t1-M1", sh(bare, "git", "tag", "-l"))
         self.doom("audit", "-t", "t1")
         # tamper with a raw run log -> audit fails
-        runs = os.path.join(os.environ["DOOM_HOME"], "tasks", "t1", "runs")
+        runs = os.path.join(os.environ["DRDOOM_HOME"], "tasks", "t1", "runs")
         u = sorted(d for d in os.listdir(runs) if d.startswith("u"))[0]
         lp = os.path.join(runs, u, "stdout.log")
         txt = open(lp).read().replace("value=", "value=9", 1)
@@ -170,7 +170,7 @@ class FlowTest(DoomTestCase):
         self.doom("audit", "-t", "r1")
 
 
-class ExternalBenchFileTest(DoomTestCase):
+class ExternalBenchFileTest(DrDoomTestCase):
     def test_editing_an_external_bench_script_needs_refreeze(self):
         import shutil
 
@@ -191,7 +191,7 @@ class ExternalBenchFileTest(DoomTestCase):
         self.doom("try", "-t", "x1", "--lane", "a", "--idea", "same", "--expect", "0.1", "--no-bench")
 
 
-class EngagementEvidenceFlowTest(DoomTestCase):
+class EngagementEvidenceFlowTest(DrDoomTestCase):
     def test_missing_pattern_refused_early_then_regate_from_logs(self):
         self.toy_task("e1", extra={"gates": {"spec": "notify", "plan": "notify",
                                              "engage": {"level": "observed", "log_patterns": []}}})
@@ -210,7 +210,7 @@ class EngagementEvidenceFlowTest(DoomTestCase):
         self.assertEqual(p["inc"]["verdict"], "accepted")
         self.doom("ms", "close", "-t", "e1", "--what", "a", "--why", "b", "--next", "c", expect=3)
         self.doom("lane", "set", "fast", "-t", "e1", "--engage", r"\[toy\] impl=fast")
-        runs = os.path.join(os.environ["DOOM_HOME"], "tasks", "e1", "runs")
+        runs = os.path.join(os.environ["DRDOOM_HOME"], "tasks", "e1", "runs")
         log = os.path.join(runs, sorted(d for d in os.listdir(runs) if d.startswith("u"))[-1], "stdout.log")
         orig = open(log).read()
         with open(log, "a") as f:
@@ -224,14 +224,14 @@ class EngagementEvidenceFlowTest(DoomTestCase):
         self.doom("ms", "close", "-t", "e1", "--what", "a", "--why", "b", "--next", "c")
 
     def test_reworded_promise_is_not_a_deviation(self):
-        from doom.ms import _same_step
+        from drdoom.ms import _same_step
 
         self.assertTrue(_same_step("conv 和平方和改用 FMA（v_pk_fma_f32），rsqrt 直接用 v_rsq_f32",
                                    "conv 与平方和用 FMA（v_pk_fma_f32），rsqrt 用 v_rsq_f32"))
         self.assertFalse(_same_step("把多个短序列打包进一个 WG", "L2 norm 用 rsqrt"))
 
 
-class AAControlFlowTest(DoomTestCase):
+class AAControlFlowTest(DrDoomTestCase):
     def test_prep_runs_a_duplicate_reference_unit_per_block(self):
         import json
 
@@ -244,13 +244,13 @@ class AAControlFlowTest(DoomTestCase):
         p = self.doom("ms", "prep", "--lane", "fast", "-t", "aa1")
         self.assertEqual(p["inc"]["verdict"], "accepted")
         self.assertEqual(p["inc"]["aa"]["n"], 4)
-        ev = os.path.join(os.environ["DOOM_HOME"], "tasks", "aa1", "events.jsonl")
+        ev = os.path.join(os.environ["DRDOOM_HOME"], "tasks", "aa1", "events.jsonl")
         arms = [json.loads(l)["data"]["arm"] for l in open(ev) if '"kind": "unit"' in l or '"kind":"unit"' in l]
         arms = [a for a in arms if a]
         self.assertEqual(arms[-12:], ["P", "C", "P~", "P~", "C", "P", "P", "C", "P~", "P~", "C", "P"])
 
 
-class SurveyTest(DoomTestCase):
+class SurveyTest(DrDoomTestCase):
     def _community_repo(self):
         repo = os.path.join(self.tmp, "community")
         os.makedirs(os.path.join(repo, "ops", "norm"))

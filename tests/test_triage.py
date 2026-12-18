@@ -1,4 +1,4 @@
-"""Tests for doom.triage: interval math, analyzers (exact signal values), rules, ladder, render."""
+"""Tests for drdoom.triage: interval math, analyzers (exact signal values), rules, ladder, render."""
 from __future__ import annotations
 
 import json
@@ -6,9 +6,9 @@ import os
 import random
 import unittest
 
-from doom.hw import table as hwtable
-from doom.profile import load
-from doom.triage import analyzers, ladder, render, rules
+from drdoom.hw import table as hwtable
+from drdoom.profile import load
+from drdoom.triage import analyzers, ladder, render, rules
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIX = os.path.join(HERE, "fixtures", "traces")

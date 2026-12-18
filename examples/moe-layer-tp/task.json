@@ -14,7 +14,7 @@
     },
     {
       "name": "pilot",
-      "path": "/root/workspace/doomsday/examples/moe-layer-tp",
+      "path": "/root/workspace/drdoom/examples/moe-layer-tp",
       "role": "dep"
     }
   ],
@@ -26,10 +26,10 @@
     "target": 1.1
   },
   "commands": {
-    "bench": "bash /root/workspace/doomsday/examples/moe-layer-tp/bench_prefill.sh",
+    "bench": "bash /root/workspace/drdoom/examples/moe-layer-tp/bench_prefill.sh",
     "correctness": "",
-    "parity": "bash /root/workspace/doomsday/examples/moe-layer-tp/parity_greedy.sh",
-    "accuracy": "bash /root/workspace/doomsday/examples/moe-layer-tp/accuracy_smoke.sh"
+    "parity": "bash /root/workspace/drdoom/examples/moe-layer-tp/parity_greedy.sh",
+    "accuracy": "bash /root/workspace/drdoom/examples/moe-layer-tp/accuracy_smoke.sh"
   },
   "env": {
     "PILOT_ROOT": "/root/workspace/qwen35_35b_tp2_ar_overlap"

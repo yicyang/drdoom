@@ -1,6 +1,6 @@
 ---
 name: playbook-kernel
-description: Doomsday playbook for rewriting or tuning a single GPU kernel (FlyDSL, Triton, HIP/asm) inside a kernel-kind task or a kernel sub-task extracted from a pipeline — sentinel-filled correctness, device-timeline timing, ISA and resource budget, ATT-guided low-level tuning, then backfill to the parent and re-verify end to end. Use when doom triage flags a hotspot far from roofline (ratio > 2) or the orchestrator extracts a kernel sub-task with doom extract.
+description: DrDoom playbook for rewriting or tuning a single GPU kernel (FlyDSL, Triton, HIP/asm) inside a kernel-kind task or a kernel sub-task extracted from a pipeline — sentinel-filled correctness, device-timeline timing, ISA and resource budget, ATT-guided low-level tuning, then backfill to the parent and re-verify end to end. Use when doom triage flags a hotspot far from roofline (ratio > 2) or the orchestrator extracts a kernel sub-task with doom extract.
 ---
 
 # Playbook：kernel 重写 / 调优

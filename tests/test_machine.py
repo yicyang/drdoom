@@ -3,9 +3,9 @@ import os
 import stat
 import sys
 
-from tests.helpers import DoomTestCase
+from tests.helpers import DrDoomTestCase
 
-from doom import machine
+from drdoom import machine
 
 METRIC = {"gpu_data": [
     {"gpu": i, "usage": {"gfx_activity": {"value": u, "unit": "%"}},
@@ -30,9 +30,9 @@ def write_fake_amdsmi(dirpath, metric=METRIC):
     return p
 
 
-class MachineTest(DoomTestCase):
+class MachineTest(DrDoomTestCase):
     def test_snapshot_from_fake_and_idle(self):
-        os.environ["DOOM_AMDSMI_CMD"] = write_fake_amdsmi(self.tmp)
+        os.environ["DRDOOM_AMDSMI_CMD"] = write_fake_amdsmi(self.tmp)
         machine._ID_CACHE.clear()
         s = machine.snapshot()
         self.assertTrue(s["ok"])
@@ -46,7 +46,7 @@ class MachineTest(DoomTestCase):
         self.assertEqual(machine.physical_ids([3], s), ["0000:0d:00.0"])
 
     def test_unavailable_telemetry_is_not_idle(self):
-        os.environ["DOOM_AMDSMI_CMD"] = os.path.join(self.tmp, "missing-binary")
+        os.environ["DRDOOM_AMDSMI_CMD"] = os.path.join(self.tmp, "missing-binary")
         machine._ID_CACHE.clear()
         s = machine.snapshot()
         self.assertFalse(s["ok"])

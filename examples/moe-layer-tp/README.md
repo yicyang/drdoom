@@ -14,7 +14,7 @@
 
 ## 流程（人工路线）
 ```bash
-export DOOM_TASK=pilot-a
+export DRDOOM_TASK=pilot-a
 doom new pilot-a --from-json examples/moe-layer-tp/task.json
 doom brief "<一次问齐>" --ask --gate spec   # 人答复后 doom decide --gate spec --quote ...
 doom preflight && doom freeze               # 4 个基线生命周期 → 噪声底

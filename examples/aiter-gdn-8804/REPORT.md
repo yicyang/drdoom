@@ -3,7 +3,7 @@
 > 任务 `gdn8804` · 状态 `done` · 层级 kernel · 指标 latency_us（越小越好）· 完整版 · 生成于 2026-12-18T02:00:17+00:00
 > 所有数字来自 `events.jsonl`；`try` 的自测数字不进报告，只用 `ms prep` 的官方验收。
 
-**目标**：验证 /root/workspace/.doomsday/exp/aiter-8804 里 aiter PR#8804 的 GDN prefill front kernel（gfx942，MI308X）的加速：PR 声称 kernel 延迟降低 36%，对标 HIP conv split + l2norm（PR base 7a4c26b），只是实验，不推送
+**目标**：验证 /root/workspace/.drdoom/exp/aiter-8804 里 aiter PR#8804 的 GDN prefill front kernel（gfx942，MI308X）的加速：PR 声称 kernel 延迟降低 36%，对标 HIP conv split + l2norm（PR base 7a4c26b），只是实验，不推送
 
 ## 1. 最终数字
 
@@ -53,7 +53,7 @@
 
 | 事件 | gate | 结果 | 级别 | verify | 详情 |
 |---|---|---|---|---|---|
-| #34 | correctness | pass | kernel | v20261218-015426-bf54 | {'log': '/root/workspace/.doomsday/tasks/gdn8804/runs/c20261218-015544-5a6a/stdout.log'} |
+| #34 | correctness | pass | kernel | v20261218-015426-bf54 | {'log': '/root/workspace/.drdoom/tasks/gdn8804/runs/c20261218-015544-5a6a/stdout.log'} |
 | #35 | parity | n/a | kernel | v20261218-015426-bf54 | {'na_ok': True, 'reason': 'kernel level uses correctness'} |
 | #36 | engage | pass | kernel | v20261218-015426-bf54 | {'cand_hits': [8, 8, 8, 8], 'declared': True, 'ref_hits': [0, 0, 0, 0], 'required': 'observed'} |
 
@@ -61,8 +61,8 @@
 
 | 事件 | 类型 | 内容 | 理由 |
 |---|---|---|---|
-| #5 | set（contract） | commands.bench:  → /root/workspace/.venv_flydsl055/bin/python /root/workspace/.doomsday/exp/gdn8804-harness/bench_front.py {wt:aiter-8804} | spec 答复 |
-| #6 | set（contract） | commands.bench_quick:  → FRONT_CASES=tp2_1x12000,tp2_8x1000,tp2_12000+300x1,tp1_1x12000 /root/workspace/.venv_flydsl055/bin/python /root/workspace/.doomsday/exp/gdn8804-harness/bench_front.py {wt:aiter-8804} | spec 答复 |
+| #5 | set（contract） | commands.bench:  → /root/workspace/.venv_flydsl055/bin/python /root/workspace/.drdoom/exp/gdn8804-harness/bench_front.py {wt:aiter-8804} | spec 答复 |
+| #6 | set（contract） | commands.bench_quick:  → FRONT_CASES=tp2_1x12000,tp2_8x1000,tp2_12000+300x1,tp1_1x12000 /root/workspace/.venv_flydsl055/bin/python /root/workspace/.drdoom/exp/gdn8804-harness/bench_front.py {wt:aiter-8804} | spec 答复 |
 | #8 | set（goalpost） | gates.engage.log_patterns: [] → ['path=gdn_prefill_front'] | spec 答复 |
 | #9 | goalpost | gates.engage.log_patterns | spec 答复 |
 

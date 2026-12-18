@@ -1,6 +1,6 @@
 ---
 name: playbook-launch
-description: Doomsday playbook for launch-bound inference steps — CUDA/HIP graph coverage, kernel fusion of short chains, removing implicit syncs and validation launches, JIT out of the serving window — measured at step/serving level with proof that the per-step kernel count actually dropped. Use when doom triage reports GPU idle above 20% or a dispatch floor above 25% of a step, or decode TPOT is dominated by many tiny kernels.
+description: DrDoom playbook for launch-bound inference steps — CUDA/HIP graph coverage, kernel fusion of short chains, removing implicit syncs and validation launches, JIT out of the serving window — measured at step/serving level with proof that the per-step kernel count actually dropped. Use when doom triage reports GPU idle above 20% or a dispatch floor above 25% of a step, or decode TPOT is dominated by many tiny kernels.
 ---
 
 # Playbook：launch 开销与融合

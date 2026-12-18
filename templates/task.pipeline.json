@@ -26,7 +26,7 @@
   },
   "serving": {
     "framework": "sglang",
-    "lifecycle": "doom",
+    "lifecycle": "drdoom",
     "launch": "python3 -m sglang.launch_server --model-path /models/X --tp-size 2 --port 30000",
     "port": 30000,
     "warmup_per_life": 1,

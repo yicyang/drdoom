@@ -1,13 +1,13 @@
 import os
 
-from tests.helpers import DoomTestCase
+from tests.helpers import DrDoomTestCase
 
-from doom import schema, util
-from doom.core import Refused, Task
-from doom.events import EventLog
+from drdoom import schema, util
+from drdoom.core import Refused, Task
+from drdoom.events import EventLog
 
 
-class EventChainTest(DoomTestCase):
+class EventChainTest(DrDoomTestCase):
     def test_chain_detects_edit_truncation_and_append_after_edit(self):
         p = os.path.join(self.tmp, "ev", "events.jsonl")
         log = EventLog(p)
@@ -42,7 +42,7 @@ class EventChainTest(DoomTestCase):
         self.assertEqual(b["prev"], util.sha256_text(open(log.path).read().splitlines()[0]))
 
 
-class TaskTest(DoomTestCase):
+class TaskTest(DrDoomTestCase):
     def test_create_validate_and_state_machine(self):
         repo = self.toy_repo()
         t = Task.create("k1", {"repos": [{"path": repo}], "kind": "kernel"})

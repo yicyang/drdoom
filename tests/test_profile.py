@@ -1,4 +1,4 @@
-"""Tests for doom.profile: event model, Kineto/rocprof/rocpd parsers, step segmentation."""
+"""Tests for drdoom.profile: event model, Kineto/rocprof/rocpd parsers, step segmentation."""
 from __future__ import annotations
 
 import importlib.util
@@ -7,7 +7,7 @@ import resource
 import time
 import unittest
 
-from doom.profile import load, model, rocprof, steps, torch_trace
+from drdoom.profile import load, model, rocprof, steps, torch_trace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIX = os.path.join(HERE, "fixtures", "traces")
