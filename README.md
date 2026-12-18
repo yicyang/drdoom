@@ -1,79 +1,122 @@
 <p align="center">
-  <img src="docs/assets/logo.jpg" alt="DrDoom" width="720">
+  <img src="docs/assets/logo.jpg" alt="DrDoom" width="760">
+</p>
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="Kneel, latency. Doom has arrived." width="900">
 </p>
 
-# DrDoom（命令 `doom`）
+<p align="center">
+  <img alt="Python 3.8+" src="https://img.shields.io/badge/python-3.8%2B-0b0f0c?style=for-the-badge&logo=python&logoColor=39ff88&labelColor=101a12">
+  <img alt="stdlib only" src="https://img.shields.io/badge/deps-stdlib_only-0b0f0c?style=for-the-badge&labelColor=101a12&color=1f6f3f">
+  <img alt="AMD Instinct" src="https://img.shields.io/badge/AMD_Instinct-MI300X%20%7C%20MI308X%20%7C%20MI355X-0b0f0c?style=for-the-badge&logo=amd&logoColor=39ff88&labelColor=101a12">
+  <img alt="ROCm" src="https://img.shields.io/badge/ROCm-aiter%20%7C%20FlyDSL%20%7C%20SGLang-0b0f0c?style=for-the-badge&labelColor=101a12&color=1f6f3f">
+  <br>
+  <img alt="Agents" src="https://img.shields.io/badge/agents-Claude_Code%20%7C%20Copilot-0b0f0c?style=for-the-badge&labelColor=101a12&color=1f6f3f">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-200%2B_passing-39ff88?style=for-the-badge&labelColor=101a12">
+  <img alt="Verdicts" src="https://img.shields.io/badge/verdicts-recomputable-39ff88?style=for-the-badge&labelColor=101a12">
+</p>
 
-> **“拉特维尼亚的君主不需要 profiler 的同意。Doom 只需要证据。”**
->
-> 此乃 **维克多·冯·杜姆（Victor von Doom）**，拉特维尼亚之主，科学与秘术的双料至尊。
-> Doom 的铁甲之下是 MI300X 的 304 个 CU，Doom 的斗篷之上流淌着 HBM3 的 5.3 TB/s。
->
-> Doom 从不乞求认可——Doom 只陈述事实，而事实都写在哈希链里。
-> 凡夫俗子跑一次 bench 便高呼“快了 30%”；Doom 会让参考臂与自身对决（A/A），在预先登记的顺序里交替测量，以符号检验宣判，再从原始日志重算一遍。
-> 任何不能复现的加速，在 Doom 面前都只是噪声。
->
-> **里德·理查兹**会从零写一个 kernel，然后为它的优雅沾沾自喜；
-> Doom 出手之前，先巡视 aiter 与 mori 的领土——轮子若已存在，便将其征服，而非重铸。
->
-> Doom 的每一次失败，都是别人的 bench 写错了；但即便如此，Doom 也会把这条死路刻入账本，让后来者不再重蹈。
-> 经验卡在 Doom 的审视下要么获得星辰（★），要么被永久放逐。
->
-> 瓶颈会逃，Doom 会追；roofline 尚有余量，Doom 绝不收兵。
-> 里程碑是 Doom 的战旗，噪声底是 Doom 的护盾，`doom audit` 是 Doom 的法庭——在这里，判决从不上诉。
->
-> 本项目曾名 *Doomsday*。末日不是一天，而是每一个慢 kernel 的结局。
->
-> **—— 跪下吧，延迟。Doom 已降临。**
+<p align="center">
+  <b>English</b> · <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-<sub>人设致敬漫威角色 Doctor Doom，本项目与漫威无关。</sub>
-
-面向 AMD Instinct 的**长时程 GPU 推理性能优化 harness**，覆盖从单 kernel 到整模型 serving 的各个层级（SGLang / ATOM、aiter / FlyDSL、MI300X / MI308X / MI355X）。AI agent（Claude Code 或 GitHub Copilot）在 DrDoom 的约束下长时间自主优化，每一步都在**证据账本**里留下可重算的证据：
-
-- **先找再写**：动手之前先检索 ROCm/aiter、ROCm/mori 等社区仓库，能直接用或改写的实现优先复用。
-- **知道先做什么**：解析 profile，计算空闲、launch 开销、roofline、暴露的通信、rank 偏差等信号，按“先便宜后昂贵”的杠杆阶梯给出候选和收益上限，并附上相关的历史经验卡。
-- **数字可信**：只有工具测出的数字算数。官方验收在干净 worktree 里按预登记顺序交替测量，用块配对比值和符号检验判定，可加 A/A 对照；新路径是否真的执行，靠独立采集的日志或 ISA 指纹证明。事件日志有哈希链保护，所有判定都能从原始日志重算。
-- **不跑偏**：状态机、守卫和活性判断只看证据，不看 agent 的自述。人只在需求、计划、偏离承诺、回退这几个点介入。
-- **越用越强**：阶段学习报告和最终报告中的数字与图都由工具生成；经验卡带 ★ 信任等级，每次任务都会验证或反驳已有的卡。
-
-核心只用 Python 标准库（≥ 3.8）。真实 GPU 上的结果见 [docs/PILOT-A.md](docs/PILOT-A.md)（SDMA all-reduce overlap 复现，+24.0%）、[docs/PILOT-B.md](docs/PILOT-B.md) 和 [examples/aiter-gdn-8804-opt](examples/aiter-gdn-8804-opt/README.md)（在 aiter PR #8804 之上继续优化 +18.2%）。
+<p align="center">
+  <a href="#architecture">Architecture</a> ·
+  <a href="#workflow">Workflow</a> ·
+  <a href="#1-install-once">Install</a> ·
+  <a href="#2-walking-through-a-task">Walkthrough</a> ·
+  <a href="#4-using-it-from-the-terminal-optional">Commands</a> ·
+  <a href="#6-layout">Layout</a>
+</p>
 
 ---
 
-## 架构
+> **"The monarch of Latveria does not ask a profiler for permission. Doom asks only for evidence."**
+>
+> This is **Victor von Doom**: sovereign of Latveria, master of both science and sorcery.
+> Beneath Doom's armor beat the 304 compute units of an MI300X; through Doom's cloak flow 5.3 TB/s of HBM3.
+>
+> Doom does not beg for approval. Doom states facts, and every fact is written into a hash chain.
+> Lesser minds run a bench once and proclaim "30% faster!" Doom makes the reference duel itself (A/A), interleaves the arms in a pre-registered order, passes sentence with a sign test, and then recomputes the whole verdict from the raw logs.
+> Before Doom, any speed-up that cannot be reproduced is merely noise.
+>
+> **Reed Richards** would write a kernel from scratch and admire its elegance.
+> Before Doom strikes, Doom surveys the territories of aiter and mori. If the wheel already exists, Doom conquers it instead of forging another.
+>
+> When Doom fails, someone else's bench was wrong. Even so, Doom carves that dead end into the ledger so that no one walks it again.
+> Under Doom's gaze, every knowledge card either earns its stars (★) or is banished forever.
+>
+> Bottlenecks flee; Doom pursues. While the roofline has headroom left, Doom does not retreat.
+> Milestones are Doom's banners, the noise floor is Doom's shield, and `doom audit` is Doom's tribunal, where there is no appeal.
+>
+> This project was once named *Doomsday*. Doomsday is not a single day: it is the fate of every slow kernel.
+>
+> **Kneel, latency. Doom has arrived.**
 
-DrDoom 由一本证据账本和四个平面组成，再加上 campaign（指挥）和 cockpit（驾驶舱）。依赖只能向下，由 `tests/test_architecture.py` 检查。细节见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+<sub>The persona is an homage to Marvel's Doctor Doom; this project has no affiliation with Marvel.</sub>
+
+### Doom's record
+
+| Campaign | Result |
+|---|---|
+| SDMA all-reduce overlap on a real MoE serving stack ([Pilot A](docs/PILOT-A.md)) | **+24.0%**, reproduced under paired A/B |
+| Verify the claim in aiter PR #8804, GDN prefill front on gfx942 ([example](examples/aiter-gdn-8804/README.md)) | **+39.3%** confirmed; the PR's "two placement levels" were exposed as GPU down-clocking |
+| Push further on top of PR #8804 ([example](examples/aiter-gdn-8804-opt/README.md)) | **+18.2%** over three accepted milestones; 12 harness defects found and fixed along the way |
+| Try to improve aiter PR #8792, GDN decode ([example](examples/aiter-gdn-8792/README.md)) | No direction passed the threshold. The flat verdict was recorded honestly, not dressed up as a win |
+
+---
+
+**DrDoom** is a **long-horizon GPU inference performance harness** for AMD Instinct. It covers every level from a single kernel to whole-model serving: SGLang / ATOM, aiter / FlyDSL, MI300X / MI308X / MI355X.
+
+An AI agent (Claude Code or GitHub Copilot) optimizes autonomously for hours under DrDoom's rules. Every step leaves recomputable evidence in an **evidence ledger**:
+
+- **Find before you write.** Before touching code, the agent searches community repositories such as ROCm/aiter and ROCm/mori. Implementations that can be used directly or adapted come first.
+- **Know what to try first.** DrDoom parses profiles and computes signals: idle time, launch overhead, roofline position, exposed communication, rank skew. It ranks candidates on a cheapest-first lever ladder, gives each one a gain ceiling, and attaches the relevant knowledge cards from past tasks.
+- **Numbers you can trust.** Only numbers measured by the tool count.
+  - Official acceptance runs in clean worktrees, interleaves the arms in a pre-registered order, and judges with block-paired ratios and a sign test. An optional A/A control is available.
+  - Whether the new code path actually ran is proven by independently collected logs or ISA fingerprints.
+  - The event log is hash-chained, and every verdict can be recomputed from the raw logs.
+- **No drifting off course.** The state machine, guards and liveness checks look only at evidence, never at the agent's own account. Humans step in only for requirements, plans, deviations from a promise, and rollbacks.
+- **Gets stronger with use.** The numbers and charts in stage learning reports and final reports are generated by the tool. Knowledge cards carry ★ trust grades, and every task confirms or refutes existing cards.
+
+The core uses only the Python standard library (3.8 or later).
+
+---
+
+## Architecture
+
+DrDoom is an evidence ledger plus four planes, coordinated by a **campaign** (the conductor) and a **cockpit** (the human / agent interface). Dependencies only point downward; `tests/test_architecture.py` enforces this. Details are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (Chinese).
 
 ```mermaid
 flowchart TB
   AGENT["Claude Code / Copilot<br/>drdoom-* skills + playbooks"]
-  HUMAN["人"]
+  HUMAN["Human"]
 
-  subgraph COCKPIT["cockpit 驾驶舱"]
-    CLI["cli<br/>doom 命令 · --json · 退出码 · 提醒"]
-    INTAKE["intent<br/>一句话 → spec 草案"]
-    OPS["serve 看板 · notify<br/>revive · runtime"]
+  subgraph COCKPIT["cockpit"]
+    CLI["cli<br/>doom commands · --json · exit codes · reminders"]
+    INTAKE["intent<br/>one sentence → spec draft"]
+    OPS["serve dashboard · notify<br/>revive · runtime"]
   end
 
-  CAMP["campaign 指挥<br/>freeze · lane · try · ms plan / prep / close / push"]
+  CAMP["campaign<br/>freeze · lane · try · ms plan / prep / close / push"]
 
-  COMMUNITY[("社区实现<br/>ROCm/aiter · ROCm/mori")]
-  KB[("knowledge/<br/>经验卡 ★ 等级")]
-  GPU["GPU 与目标仓库<br/>MI300X / MI308X / MI355X"]
+  COMMUNITY[("Community code<br/>ROCm/aiter · ROCm/mori")]
+  KB[("knowledge/<br/>cards with ★ grades")]
+  GPU["GPUs and target repos<br/>MI300X / MI308X / MI355X"]
 
-  RECON["recon 侦察<br/>survey · preflight<br/>profile · triage<br/>hw / isa · kb"]
-  LAB["lab 实验<br/>gitops worktree · lease<br/>machine · runner<br/>overlay · adapters"]
-  JUDGE["judge 裁决<br/>verify：块配对 · A/A<br/>符号检验 · 采样上限<br/>gates · audit"]
-  SHIP["ship 交付<br/>里程碑卡 · learn<br/>final · entry<br/>svg / html"]
+  RECON["recon<br/>survey · preflight<br/>profile · triage<br/>hw / isa · kb"]
+  LAB["lab<br/>gitops worktree · lease<br/>machine · runner<br/>overlay · adapters"]
+  JUDGE["judge<br/>verify: block-paired · A/A<br/>sign test · sampling cap<br/>gates · audit"]
+  SHIP["ship<br/>milestone card · learn<br/>final · entry<br/>svg / html"]
 
-  LEDGER[("ledger 证据账本<br/>events.jsonl 哈希链 · task.json 契约 · DD_* 协议 · evidence · guard")]
+  LEDGER[("ledger<br/>hash-chained events.jsonl · task.json contract · DD_* protocol · evidence · guard")]
 
   AGENT --> CLI
   HUMAN --> CLI
   HUMAN --> OPS
   CLI --> CAMP
-  COMMUNITY -.->|"复用调研"| RECON
-  KB -.->|"检索 / attest"| RECON
+  COMMUNITY -.->|"prior-art survey"| RECON
+  KB -.->|"search / attest"| RECON
   CAMP --> RECON
   CAMP --> LAB
   CAMP --> JUDGE
@@ -85,291 +128,323 @@ flowchart TB
   SHIP --> LEDGER
 ```
 
-| 平面 | 回答的问题 | 主要内容 |
+| Plane | Question it answers | Contents |
 |---|---|---|
-| **ledger** 证据账本 | 发生过什么？哪些数字算数？ | 任务状态机、哈希链事件、测量契约、DD_* 协议、engagement 证据、守卫 |
-| **recon** 侦察 | 该试什么？社区里是否已经有现成实现？ | 复用调研、环境指纹、profile 与分诊、roofline 与 ISA 指纹、经验卡 |
-| **lab** 实验 | 在哪里、用什么跑？ | 多仓库 worktree、GPU 租约、机器遥测与污染规则、overlay、cmd / serving 适配器 |
-| **judge** 裁决 | 结果算不算数？ | 块配对验收、A/A 对照、正确性 / engagement / parity / 精度 / 复核 gate、审计 |
-| **ship** 交付 | 交付什么、学到什么？ | 里程碑卡（即提交信息）、学习报告、最终报告、SVG / HTML |
+| **ledger** | What happened? Which numbers count? | Task state machine, hash-chained events, measurement contract, DD_* protocol, engagement evidence, guards |
+| **recon** | What should we try? Does the community already have it? | Prior-art survey, environment fingerprint, profile and triage, roofline and ISA fingerprints, knowledge cards |
+| **lab** | Where and with what do experiments run? | Multi-repo worktrees, GPU leases, machine telemetry and contamination rules, overlays, cmd / serving adapters |
+| **judge** | Does the result count? | Block-paired acceptance, A/A control, correctness / engagement / parity / accuracy / review gates, audit |
+| **ship** | What leaves the task, and what did we learn? | Milestone cards (the commit messages), learning reports, final report, SVG / HTML |
 
-## 工作流程
+## Workflow
 
 ```mermaid
 flowchart TD
-  START["一句话任务<br/>/drdoom 或 doom prompt"] --> SPEC{{"需求确认 gate<br/>doom decide --gate spec"}}
-  SPEC --> PRE["环境指纹<br/>doom preflight"]
-  PRE --> FREEZE["冻结基线、oracle、噪声底<br/>doom freeze"]
-  FREEZE --> SURVEY["复用调研<br/>doom survey → doom note --kind survey"]
-  SURVEY --> ROUTE{{"选方向"}}
-  ROUTE -->|"自动"| TRIAGE["profile → analyze → triage<br/>杠杆阶梯 · 收益上限 · 相关经验卡"]
-  ROUTE -->|"人工指定类别"| PLAN
-  TRIAGE --> PLAN["里程碑计划<br/>doom ms plan：预测 · 依据 · 上限"]
-  TRIAGE -.->|"热点 kernel"| CHILD["kernel 子任务<br/>doom extract，走同一流程"]
-  CHILD -.->|"回填，按父层级重验"| LANES
-  PLAN --> LANES["并行 lane 实验<br/>doom lane new · doom try（自测，不进报告）"]
-  LANES --> PREP{{"官方验收 doom ms prep<br/>配对 A/B（可加 A/A）+ gates"}}
-  PREP -->|"accepted"| CLOSE["里程碑卡 + tag + 推送<br/>doom ms close / push"]
-  PREP -->|"flat · noisy · drift · regressed"| DEAD["记录死路<br/>doom note --kind deadend · doom ms drop"]
+  START["One-sentence task<br/>/drdoom or doom prompt"] --> SPEC{{"Spec gate<br/>doom decide --gate spec"}}
+  SPEC --> PRE["Environment fingerprint<br/>doom preflight"]
+  PRE --> FREEZE["Freeze baseline, oracle, noise floor<br/>doom freeze"]
+  FREEZE --> SURVEY["Prior-art survey<br/>doom survey → doom note --kind survey"]
+  SURVEY --> ROUTE{{"Pick a direction"}}
+  ROUTE -->|"auto"| TRIAGE["profile → analyze → triage<br/>lever ladder · gain ceiling · related cards"]
+  ROUTE -->|"category given by the user"| PLAN
+  TRIAGE --> PLAN["Milestone plan<br/>doom ms plan: expected gain · basis · ceiling"]
+  TRIAGE -.->|"hot kernel"| CHILD["Kernel sub-task<br/>doom extract, same flow"]
+  CHILD -.->|"backfill, re-verify at parent level"| LANES
+  PLAN --> LANES["Parallel lane experiments<br/>doom lane new · doom try (self-test, not reported)"]
+  LANES --> PREP{{"Official acceptance doom ms prep<br/>paired A/B (optional A/A) + gates"}}
+  PREP -->|"accepted"| CLOSE["Milestone card + tag + push<br/>doom ms close / push"]
+  PREP -->|"flat · noisy · drift · regressed"| DEAD["Record the dead end<br/>doom note --kind deadend · doom ms drop"]
   DEAD --> PLAN
-  CLOSE --> LEARN["阶段学习与经验卡<br/>doom learn · doom kb attest"]
-  LEARN --> DONE{{"达到目标或预算用尽？"}}
-  DONE -->|"否：瓶颈已转移，重新 profile"| TRIAGE
-  DONE -->|"是"| REPORT["最终报告 + 审计<br/>doom report --done · doom audit"]
+  CLOSE --> LEARN["Stage learning and cards<br/>doom learn · doom kb attest"]
+  LEARN --> DONE{{"Goal reached or budget spent?"}}
+  DONE -->|"no: the bottleneck moved, profile again"| TRIAGE
+  DONE -->|"yes"| REPORT["Final report + audit<br/>doom report --done · doom audit"]
 ```
 
 ---
 
-## 1. 安装（一次）
+## 1. Install (once)
 
 ```bash
 git clone https://github.com/yicyang/drdoom.git /root/workspace/drdoom
 cat >> ~/.bashrc <<'EOF'
 export PATH=/root/workspace/drdoom/bin:$PATH
-export DRDOOM_HOME=/root/workspace/.drdoom      # 任务数据；放在持久卷上，不要用 /tmp
+export DRDOOM_HOME=/root/workspace/.drdoom      # task data; keep it on a persistent volume, not /tmp
 EOF
 source ~/.bashrc
 
-doom selftest                                   # 约 1 分钟，约 200 个测试
-doom install-skills --runtime both              # 把 skill 和 /drdoom 命令装给 Claude Code / Copilot
-doom install-skills --runtime both --project /root/workspace/sglang   # 可选：装到项目里（Copilot Chat 的 /drdoom 需要这一步）
-doom hw calibrate --device <空闲卡编号>          # 可选：实测本机的带宽、算力和空 kernel 时长
+doom selftest                                   # about 1 minute, 200+ tests
+doom install-skills --runtime both              # install skills and the /drdoom command for Claude Code / Copilot
+doom install-skills --runtime both --project /root/workspace/sglang   # optional: install into a project (needed for /drdoom in Copilot Chat)
+doom hw calibrate --device <idle GPU index>     # optional: measure this machine's bandwidth, compute, and empty-kernel time
 ```
 
-- 容器里的 `/root` 不持久：换容器后要重新执行 `doom install-skills`。`DRDOOM_HOME` 在持久卷上，任务数据不会丢。
-- 想先看看效果：`bash examples/toy-pipeline/demo.sh` 是纯 CPU 的完整演示，约 15 秒。
-- 想看真实 kernel 任务怎么走完一遍（包括失败的方向和 flat 判定）：[examples/aiter-gdn-8792](examples/aiter-gdn-8792/README.md)。
-- 想用 doom 验证别人 PR 里的性能结论（base 对 head 的配对 A/B）：[examples/aiter-gdn-8804](examples/aiter-gdn-8804/README.md)。
-- 想看多里程碑的 kernel 优化，以及 kernel 内部改动怎么用 ISA 指纹取证：[examples/aiter-gdn-8804-opt](examples/aiter-gdn-8804-opt/README.md)。
+- `/root` inside a container is not persistent. After switching containers, run `doom install-skills` again. Task data in `DRDOOM_HOME` lives on the persistent volume and is not lost.
+- Quick taste: `bash examples/toy-pipeline/demo.sh` is a complete CPU-only demo that takes about 15 seconds.
+- A real kernel task end to end, including failed directions and a flat verdict: [examples/aiter-gdn-8792](examples/aiter-gdn-8792/README.md).
+- Verifying the performance claim of someone else's PR (paired A/B of base vs head): [examples/aiter-gdn-8804](examples/aiter-gdn-8804/README.md).
+- Multi-milestone kernel optimization, and how ISA fingerprints prove changes inside a kernel: [examples/aiter-gdn-8804-opt](examples/aiter-gdn-8804-opt/README.md).
+
+The example write-ups and the other documents under `docs/` are in Chinese.
 
 ---
 
-## 2. 一个任务怎么走
+## 2. Walking through a task
 
-下面以一个 serving 优化任务为例；kernel 任务的流程相同，只是测量层级更低。
+The example below is a serving optimization. A kernel task follows the same flow at a lower measurement level.
 
-### 2.1 发起：一句话任务
+### 2.1 Start: a one-sentence task
 
-在 Claude Code 或 Copilot 的对话框里输入：
+Type this in the Claude Code or Copilot chat:
 
 ```
-/drdoom 把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 降 15%，模型 /models/Qwen3.5-35B-A3B-PTPC-FP8，
-      改 /root/workspace/sglang，对标当前版本，推送到 github.com/yicyang/sglang 的 drdoom/q35-tpot 分支
+/drdoom Cut TPOT of Qwen3.5-35B by 15% at TP2, ISL 1024/OSL 256, concurrency 16, model /models/Qwen3.5-35B-A3B-PTPC-FP8,
+        modify /root/workspace/sglang, push to github.com/yicyang/sglang branch drdoom/q35-tpot
 ```
 
-- **不用 `/drdoom` 也可以**：直接说“用 doom 把……降 15%”，agent 会读 `drdoom-orchestrator` skill 并替你运行 `doom prompt`。对话框里不需要手打 `doom prompt`。
-- 一句话里可以写：
-  - 指标：TPOT / TTFT / 吞吐 / step 时间 / kernel 延迟；
-  - 目标：“降 15%”“提升 20%”“1.2x”；
-  - workload：模型和路径、TP/DP/EP、ISL/OSL、并发、decode/prefill、框架、GPU 型号；
-  - 改哪个仓库、杠杆提示（“通信 overlap”“调优表”“量化”……）、对照基线、交付方式。
+- **`/drdoom` is optional.** Saying "use doom to cut … by 15%" also works: the agent reads the `drdoom-orchestrator` skill and runs `doom prompt` for you. You never need to type `doom prompt` in the chat.
+- The sentence can include, in English or Chinese:
+  - **metric:** TPOT / TTFT / throughput / step time / kernel latency;
+  - **goal:** "cut by 15%", "improve by 20%", "1.2x";
+  - **workload:** model and path, TP/DP/EP, ISL/OSL, concurrency, decode/prefill, framework, GPU type;
+  - **where and how:** which repo to change, lever hints ("comm overlap", "tuning table", "quantization", …), the reference baseline, and how to deliver.
 
-  只做实验时写“不推送”，里程碑只打本地 tag。完整写法见 [docs/PROMPT.md](docs/PROMPT.md)。
-- 没写到的信息不要紧，需求确认时会一次问齐。
+  For experiments only, say "don't push": milestones then get local tags only. The full phrasing guide is in [docs/PROMPT.md](docs/PROMPT.md).
+- Anything you leave out will be asked once, all together, at the spec gate.
 
-### 2.2 需求确认（spec gate）
+### 2.2 Spec gate
 
-agent 把 DrDoom 解析出的理解和问题一次性交给你，分六部分：
-1. 理解与假设：任务类型、测量层级、路线、仓库、workload；
-2. 待回答的问题，每题都附推荐答案；
-3. 性能目标与对照来源；
-4. 精度参考：
-   - kernel / layer 级：与参考实现对比的正确性测试；
-   - serving 级：输出一致性；基线自身不确定时，降级为 4 类 prompt 冒烟；
-   - 量化任务：另加 gsm8k；
-5. 推送目标；
-6. 相关经验卡（带 ★ 等级）。
+The agent hands you DrDoom's understanding and its open questions in one message, in six parts:
+1. Understanding and assumptions: task kind, measurement level, route, repos, workload.
+2. Open questions, each with a recommended answer.
+3. Performance target and where the comparison numbers come from.
+4. Accuracy reference:
+   - kernel / layer level: a correctness test against a reference implementation;
+   - serving level: output parity, falling back to a 4-category prompt smoke test when the baseline itself is non-deterministic;
+   - quantization tasks: gsm8k as well.
+5. Push target.
+6. Related knowledge cards, with ★ grades.
 
-你在对话框里回答，或者只说“按推荐”。agent 用 `doom decide --gate spec --quote "<你的原话>"` 记录。批准需求就同时批准了推送目标，之后推送不再单独问。
+Answer in the chat, or just say "go with the recommendations". The agent records your answer with `doom decide --gate spec --quote "<your words>"`. Approving the spec also approves the push target, so pushes are not asked about again.
 
-### 2.3 侦察（recon）
+### 2.3 Recon
 
-- `doom preflight`：生成环境报告，内容包括 GPU、ROCm、框架版本、可用后端、模型结构，作为环境指纹。
-- `doom freeze`：在干净 worktree 上把基线测若干次，记录逐 case 数字和**噪声底**，并冻结 oracle（正确性测试、bench、容差）和测量契约。之后 bench 或 workload 的任何改动都会被发现。
-- `doom survey`：在 ROCm/aiter 的 `aiter/`、ROCm/mori 等社区仓库里检索能直接用或改写的实现，生成 `reports/SURVEY.md`。
-  - agent 读完命中的实现后，用 `doom note --kind survey "<直接复用 / 参考改写 / 没有可用实现：原因>"` 记录结论。
-  - **没有结论时，第一个里程碑无法计划**；确实不需要调研时，用 `doom survey --skip --why "..."` 说明原因。
-  - 检索源可以用 `survey.sources` 或 `--source name=URL[@subdir]` 增加。
-- 选方向：
-  - **自动路线**：采集 profile（graph on、按阶段、多 rank）后，运行 `doom analyze` 和 `doom triage` 生成 `triage.md`，内容包括瓶颈画像、按 %GPU 和按预期收益的两种排序、杠杆阶梯，以及各候选的收益上限（标明是可证明的上界还是估计）。
-  - **人工路线**：一句话里已经指明类别时，跳过分诊直接做。
+- **`doom preflight`** writes an environment report (GPU, ROCm, framework versions, available backends, model structure) that serves as the environment fingerprint.
+- **`doom freeze`** measures the baseline several times in a clean worktree and records:
+  - per-case numbers and the **noise floor**;
+  - the frozen oracle: correctness test, bench and tolerances;
+  - the measurement contract. Any later change to the bench or the workload is detected.
+- **`doom survey`** searches community repositories, such as `aiter/` in ROCm/aiter and ROCm/mori, for implementations that can be reused or adapted. It writes `reports/SURVEY.md`.
+  - After reading the hits, the agent records a conclusion: `doom note --kind survey "<reuse as is / adapt / nothing usable: why>"`.
+  - **Without a conclusion, the first milestone cannot be planned.** When a survey is genuinely unnecessary, say why with `doom survey --skip --why "..."`.
+  - Add sources with `survey.sources` or `--source name=URL[@subdir]`.
+- **Pick a direction:**
+  - **Auto route:** capture profiles (graph on, per phase, multi-rank), then run `doom analyze` and `doom triage` to get `triage.md`. It contains a bottleneck portrait, two rankings (by %GPU and by expected gain), the lever ladder, and each candidate's gain ceiling, marked as a provable bound or an estimate.
+  - **Manual route:** if the sentence already names a category, triage is skipped.
 
-### 2.4 实验（lab）
+### 2.4 Lab
 
-- `doom ms plan`：写清预测收益、依据和上限。
-  - 第一次计划和偏离上次承诺的计划会问你；与承诺一致的只发通知。
-  - 预测收益低于 2 倍噪声底时，DrDoom 会提示“这个 A/B 回答不了问题”。
-- 每个方向一条 lane：一组独立 worktree，缓存目录各自隔离；建 lane 时就要写好 engagement 证据规则（`--engage`）。
-- 子 agent 用 `doom try` 提交尝试，得到的只是**自测数字**：没有配对，不进报告。
+- **`doom ms plan`** states the expected gain, the basis for it, and the ceiling.
+  - The first plan, and any plan that deviates from the last promise, asks you. Plans that keep the promise only notify you.
+  - If the expected gain is below 2× the noise floor, DrDoom warns that "this A/B cannot answer the question".
+- **One lane per direction.** A lane is a set of independent worktrees with isolated cache directories. Its engagement evidence rule (`--engage`) is written when the lane is created.
+- **Self-tests.** Sub-agents submit attempts with `doom try`. These produce **self-test numbers** only: unpaired, and never reported.
 
-### 2.5 裁决（judge）
+### 2.5 Judge
 
-`doom ms prep` 在干净 worktree 里换随机种子，在同一组卡上按预先登记的顺序交替测量：
-- 默认对比上一里程碑和候选（ABBA）；
-- 单元便宜时加入冻结基线，用三臂 Williams 设计；
-- 开启 `verify.aa_control` 时，参考臂在每块里出现两次，两次之间的差异并入噪声底。
+`doom ms prep` reseeds and interleaves the arms on the same GPUs, in clean worktrees, in a pre-registered order:
+- by default it compares the previous milestone against the candidate (ABBA);
+- when units are cheap, it adds the frozen baseline in a three-arm Williams design;
+- with `verify.aa_control`, the reference appears twice in every block, and the spread between those two runs is folded into the noise floor.
 
-判定结果中只有一种能关闭里程碑：
-- `accepted`：块配对比值的中位数超过阈值，且各块方向一致；
-- `stack`（只是假设）、`noisy`、`drift`、`flat`、`regressed`、`void`：都不能关闭里程碑。
+Only one verdict closes a milestone:
+- **`accepted`:** the median block-paired ratio clears the threshold, and the blocks agree in direction.
+- `stack` (a hypothesis only), `noisy`, `drift`, `flat`, `regressed` and `void` cannot close a milestone.
 
-同时必须通过以下 gate：
-- engagement：新路径真的执行了。证据是独立采集的日志、kernel 名或 ISA 指纹（`doom hw isa`）；证据规则写错时，用 `doom ms regate` 从已记录的日志重评，不用重测。
-- 输出一致或精度冒烟；
-- 正确性。
+The candidate must also pass these gates:
+- **Engagement:** the new code path really ran. The evidence comes from independently collected logs, kernel names, or ISA fingerprints (`doom hw isa`). If an evidence rule was wrong, `doom ms regate` re-judges from the recorded logs without re-measuring.
+- **Output parity or accuracy smoke.**
+- **Correctness.**
 
-收益超过预测 2 倍时，还要派一个独立的复核 agent。
+A gain of more than 2× the prediction also requires an independent review agent.
 
-**每个性能里程碑都必须比上一个快。** 只在自测里变快的改动（例如依赖未提交的文件或本地缓存）会在干净 worktree 里被识破。
+**Every performance milestone must beat the previous one.** Changes that are only faster in self-tests (for example, because they depend on uncommitted files or a local cache) are caught in the clean worktree.
 
-### 2.6 交付与沉淀（ship）
+### 2.6 Ship
 
-- `doom ms close` + `doom ms push`：提交 + tag + 推送。提交信息就是里程碑卡：做了什么、为什么、与计划的差异、性能、gate、下一步承诺。
-- 每个里程碑之后重新 profile、重新分诊，因为瓶颈会转移。
-- 每轮结束时，`doom learn` 生成阶段学习报告 `LEARN-R<k>.md`：
-  - 内容：一句话结论、瓶颈画像、有效改动和原理、**死路**、预测 vs 实测、可迁移结论，外加 5 类 SVG 图；
-  - 叙述中的结果数字必须用占位符引用工具算出的值，`doom learn --check` 会检查。
-- 结束时：
-  - `doom report --done` 生成最终报告；
-  - `doom audit` 从原始日志重算所有判定。
-- 经验卡在 `knowledge/cards/`：
-  - `doom kb attest <card> --outcome confirm|refute` 记录这次任务验证或反驳了哪张卡；
-  - `doom kb retract` 作废错误的卡；
-  - `doom kb check` 检查并更新索引。
+- **`doom ms close` + `doom ms push`** commit, tag and push. The commit message is the milestone card: what was done, why, how it differs from the plan, performance, gates, and the promise for the next milestone.
+- After each milestone, profile and triage again, because the bottleneck moves.
+- At the end of each round, `doom learn` writes a stage learning report, `LEARN-R<k>.md`:
+  - It covers a one-line conclusion, the bottleneck portrait, what worked and why, **dead ends**, predicted vs measured, and transferable lessons, plus 5 kinds of SVG charts.
+  - Result numbers in the narrative must be placeholders that reference tool-computed values; `doom learn --check` enforces this.
+- At the end of the task:
+  - `doom report --done` writes the final report;
+  - `doom audit` recomputes every verdict from the raw logs.
+- Knowledge cards live in `knowledge/cards/`:
+  - `doom kb attest <card> --outcome confirm|refute` records which cards this task confirmed or refuted;
+  - `doom kb retract` retires a wrong card;
+  - `doom kb check` validates the cards and rebuilds the index.
 
-### 2.7 kernel 子任务（需要时）
+### 2.7 Kernel sub-tasks (when needed)
 
-分诊指向某个离 roofline 很远的热点 kernel 时，agent 用 `doom extract` 抽出一个独立的 kernel 子任务（真实 shape + 参考 I/O），子任务里同样先做复用调研再优化。完成后把改动回填到父任务的 lane，**按父任务的层级（serving / step）重新验收**：单独测快、端到端没收益的改动会被拒绝。
+When triage points at a hot kernel far from the roofline, the agent extracts an independent kernel sub-task with `doom extract`, using real shapes and reference I/O. The sub-task also starts with a prior-art survey.
+
+When it is done, the change is backfilled into a parent lane and **re-verified at the parent's level (serving / step)**. A change that is faster in isolation but brings no end-to-end gain is rejected.
 
 ---
 
-## 3. 观察与干预
+## 3. Watching and steering
 
-### 看什么
+### What to look at
 
-| 想知道 | 看哪里 |
+| You want to know | Look at |
 |---|---|
-| 现在在做什么、下一步是什么 | `doom status -t <task>`、`doom next -t <task>` |
-| 有哪些问题等你回答 | `doom await -t <task>` |
-| 网页看板（任务、里程碑、A/B 分布图、待答问题，可以直接留言） | `doom serve`，打开 http://127.0.0.1:8765（VS Code Remote 要在 Ports 面板转发端口） |
-| 每个里程碑改了什么、为什么 | 仓库里的 tag `<task>-M<n>`，提交信息就是里程碑卡；任务目录下的 `milestones/M<n>/CARD.md` |
-| 分诊结论 | `$DRDOOM_HOME/tasks/<task>/triage/triage.md` |
-| 报告 | `$DRDOOM_HOME/tasks/<task>/reports/`（Markdown + HTML + SVG） |
-| GPU 被谁占着、为什么在等 | `doom lease status`；看板上的等待原因 |
+| What is happening now, and what comes next | `doom status -t <task>`, `doom next -t <task>` |
+| Which questions are waiting for you | `doom await -t <task>` |
+| Web dashboard (tasks, milestones, A/B distributions, pending questions; you can leave messages) | `doom serve`, then open http://127.0.0.1:8765 (with VS Code Remote, forward the port in the Ports panel) |
+| What each milestone changed and why | The tag `<task>-M<n>` in the repo (its commit message is the milestone card), or `milestones/M<n>/CARD.md` in the task directory |
+| Triage conclusions | `$DRDOOM_HOME/tasks/<task>/triage/triage.md` |
+| Reports | `$DRDOOM_HOME/tasks/<task>/reports/` (Markdown + HTML + SVG) |
+| Who holds the GPUs, and why a run is waiting | `doom lease status`; the wait reason on the dashboard |
 
-agent 是否在推进，由证据判断（“doom 提醒”和看板都会显示）：
+Progress is judged from evidence. These signals appear in the "doom reminders" and on the dashboard:
 
-| 信号 | 含义 |
+| Signal | Meaning |
 |---|---|
-| `stale` | 什么活动都没有（可能卡住或退出了） |
-| `spin` | 还在调用 doom，但没有进展，文件也没动（原地打转） |
-| `no_record` | 文件在改，但没有记录 |
-| `await_user` | 在等你答复 |
-| `no_report` | 有进展，但超过 60 分钟没向你汇报 |
-| `run_lost` | 某个命令超时后一直没结束 |
+| `stale` | No activity at all (possibly stuck or exited) |
+| `spin` | Still calling doom, but no progress and no file changes (going in circles) |
+| `no_record` | Files are changing, but nothing is recorded |
+| `await_user` | Waiting for your reply |
+| `no_report` | Making progress, but has not reported to you for over 60 minutes |
+| `run_lost` | A command timed out and never finished |
 
-### 做什么（只在需要时）
+### What to do (only when needed)
 
-| 情况 | 你说 / 做 | doom 里的记录 |
+| Situation | What you say / do | What doom records |
 |---|---|---|
-| agent 问你问题 | 在对话框里回答 | `doom decide --gate <key> "…" --quote "<原话>"` |
-| 补充要求、纠正方向 | 直接告诉 agent，或在终端 `doom prompt -t <task> "…"` | 记为 steer，agent 必须 `doom note --ack N` 确认后才能继续 |
-| 叫停 | `doom steer <task> "收尾" --stop` | 不再开始新的尝试，agent 收尾 |
-| 已推送的里程碑做错了 | 告诉 agent | `doom ms revoke` 撤回最近一个里程碑；覆盖远端前会问你 |
-| 一段时间不在，让它按推荐继续 | “接下来 6 小时按推荐决定” | `doom decide --gate auto --default --delegate 6`，代决的事项会单独列在报告里 |
-| agent 停了（会话结束、断线） | `doom revive start <task>` | 60 分钟无活动时自动续跑，每天最多 6 次，连续 2 次没进展就停 |
-| 想让它在后台跑，不占对话框 | `doom prompt -t <task> "继续" --run` | 后台启动 Claude Code / Copilot；日志在 `notes/agent-*.log` |
+| The agent asks you something | Answer in the chat | `doom decide --gate <key> "…" --quote "<your words>"` |
+| Add a requirement or correct the direction | Tell the agent, or run `doom prompt -t <task> "…"` in a terminal | A steer; the agent must acknowledge it with `doom note --ack N` before continuing |
+| Stop | `doom steer <task> "wrap up" --stop` | No new attempts start; the agent wraps up |
+| A pushed milestone was wrong | Tell the agent | `doom ms revoke` takes back the latest milestone; you are asked before the remote is overwritten |
+| You will be away; let it follow its recommendations | "Use the recommendations for the next 6 hours" | `doom decide --gate auto --default --delegate 6`; delegated decisions are listed separately in the report |
+| The agent stopped (session ended, disconnected) | `doom revive start <task>` | Auto-resumes after 60 minutes of inactivity, at most 6 times a day; stops after 2 resumes without progress |
+| Run it in the background without tying up the chat | `doom prompt -t <task> "continue" --run` | Starts Claude Code / Copilot in the background; logs go to `notes/agent-*.log` |
 
 ---
 
-## 4. 在终端里手动用（可选）
+## 4. Using it from the terminal (optional)
 
-所有事情都可以不经过 agent 直接用命令完成。下面是一个完整流程：
+Everything can be done with commands directly, without an agent. A complete run:
 
 ```bash
 export DRDOOM_TASK=q35-tpot
-doom prompt "把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 降 15%，模型 /models/X，推送到 github.com/me/sglang 的 drdoom/q35 分支" \
-     --repo /root/workspace/sglang --id q35-tpot      # 加 --dry-run 只看解析结果
-doom decide "按推荐" --gate spec --quote "按推荐"
+doom prompt "Cut TPOT of Qwen3.5-35B by 15% at TP2, ISL 1024/OSL 256, concurrency 16, model /models/X, push to github.com/me/sglang branch drdoom/q35" \
+     --repo /root/workspace/sglang --id q35-tpot      # add --dry-run to see only the parse result
+doom decide "go with the recommendations" --gate spec --quote "go with the recommendations"
 doom preflight && doom freeze
-doom survey --query <算子名> <关键词>   # 读命中的实现后：
-doom note --kind survey "参考 aiter/... 改写 / 没有可用实现：原因"
+doom survey --query <op name> <keywords>   # after reading the hits:
+doom note --kind survey "adapt aiter/... / nothing usable: why"
 doom profile --trace TP-0.trace.json.gz --trace TP-1.trace.json.gz && doom analyze && doom triage
-doom lane new graph --env SOME_FLAG=1 --engage '<只在新路径出现的日志正则>'
-doom ms plan "开启 X" --expect 0.08 --lanes graph
-doom try --lane graph --idea "开启 X" --expect 0.08      # 自测
-doom ms prep --lane graph                                # 官方验收
-doom ms close --what "…" --why "…" --next "<下一步承诺>"
+doom lane new graph --env SOME_FLAG=1 --engage '<log regex that only the new path prints>'
+doom ms plan "enable X" --expect 0.08 --lanes graph
+doom try --lane graph --idea "enable X" --expect 0.08      # self-test
+doom ms prep --lane graph                                  # official acceptance
+doom ms close --what "…" --why "…" --next "<promise for the next milestone>"
 doom ms push
 doom learn && doom report --done && doom audit
 ```
 
-也可以从模板建任务：`doom new <id> --from-json templates/task.pipeline.json`（另有 `task.kernel.json`、`task.layer.json`）。
+You can also create a task from a template: `doom new <id> --from-json templates/task.pipeline.json` (also `task.kernel.json` and `task.layer.json`).
 
-### 常用命令（按平面）
+### Commands by plane
 
-| 平面 | 命令 |
+| Plane | Commands |
 |---|---|
-| 驾驶舱 | `prompt "<一句话>"`、`brief [--ask --gate K]`、`decide`、`await`、`steer`、`resume`、`status`、`next`、`serve`、`watch`、`notify`、`revive start/stop/status/check`、`install-skills`、`selftest`、`config` |
-| 账本 | `new`、`set key=value --why`、`note`、`audit` |
-| 侦察 | `preflight`、`survey [--query …] [--skip --why]`、`profile --trace …`、`analyze`、`triage`、`hw show/calibrate/isa`、`kb search/new/check/attest/retract` |
-| 实验 | `freeze`、`lane new/set/list`、`try`、`run -- <cmd>`、`overlay apply/drop/status`、`lease status`、`extract`（kernel 子任务） |
-| 裁决与交付 | `ms plan/bootstrap/prep/regate/review/close/push/drop/revoke`、`learn [--check]`、`report [--done]` |
+| cockpit | `prompt "<sentence>"`, `brief [--ask --gate K]`, `decide`, `await`, `steer`, `resume`, `status`, `next`, `serve`, `watch`, `notify`, `revive start/stop/status/check`, `install-skills`, `selftest`, `config` |
+| ledger | `new`, `set key=value --why`, `note`, `audit` |
+| recon | `preflight`, `survey [--query …] [--skip --why]`, `profile --trace …`, `analyze`, `triage`, `hw show/calibrate/isa`, `kb search/new/check/attest/retract` |
+| lab | `freeze`, `lane new/set/list`, `try`, `run -- <cmd>`, `overlay apply/drop/status`, `lease status`, `extract` (kernel sub-task) |
+| judge & ship | `ms plan/bootstrap/prep/regate/review/close/push/drop/revoke`, `learn [--check]`, `report [--done]` |
 
-每条命令都支持 `--json`。退出码：0 成功 · 1 检查未通过 · 2 错误 · 3 被守卫拒绝（预算用尽、问题未答、已停止、门禁失败等）。每条命令的输出末尾都附有“doom 提醒”。
+Every command supports `--json`.
 
-### bench 怎么写
+Exit codes:
+- 0: success;
+- 1: a check failed;
+- 2: error;
+- 3: refused by a guard (budget spent, unanswered question, stopped, gate failed, …).
 
-bench 命令向 stdout 打印协议行，doom 只认这些行：
+The output of every command ends with the "doom reminders".
+
+### Writing a bench
+
+The bench command prints protocol lines to stdout; doom reads only these lines:
 ```
 DD_METRIC case=<c> metric=<m> value=<v> [unit=us] [rank=<r>] [sample=<i>]
-DD_REF case=<c> impl=<对照实现> value=<v>          # 对标对象的数字，只进表格；impl=canary 用于检测机器状态
-DD_ENGAGE case=<c> path=<声明执行的路径>           # 只是声明，gate 还会用独立证据核对
+DD_REF case=<c> impl=<reference impl> value=<v>    # numbers of the comparison target, shown in tables only; impl=canary checks machine state
+DD_ENGAGE case=<c> path=<declared code path>       # a claim only; the gate checks it against independent evidence
 ```
-随机种子用环境变量 `DRDOOM_SEED`，臂的代码目录用 `{wt:<repo>}` 或 `$DRDOOM_WT_<REPO>` 引用。serving 级任务可以由 doom 管理 server 生命周期（`serving.launch` 加 bench 命令），也可以由 bench 脚本自己启停 server（`serving.lifecycle=external`）。详见 `skills/drdoom-measure/SKILL.md` 和 `examples/moe-layer-tp/`。
+- The random seed comes from `DRDOOM_SEED`.
+- An arm's code directory is referenced with `{wt:<repo>}` or `$DRDOOM_WT_<REPO>`.
+- Serving-level tasks can let doom manage the server lifecycle (`serving.launch` plus a bench command), or let the bench script start and stop the server itself (`serving.lifecycle=external`).
+
+See `skills/drdoom-measure/SKILL.md` and `examples/moe-layer-tp/`.
 
 ---
 
-## 5. 在 Claude Code / Copilot 里的差别
+## 5. Claude Code vs Copilot
 
-| | Claude Code | Copilot（VS Code Chat / Copilot CLI） |
+| | Claude Code | Copilot (VS Code Chat / Copilot CLI) |
 |---|---|---|
-| `/drdoom` 命令 | `~/.claude/commands/drdoom.md`（用户级）或项目 `.claude/commands/` | 项目 `.github/prompts/drdoom.prompt.md`（用 `--project` 安装） |
-| skill 位置 | `~/.claude/skills/` | `~/.copilot/skills/`，项目级为 `.github/skills/` |
-| 直接执行命令 | 对话框里以 `!` 开头，例如 `!doom status` | 请 agent 代为执行，或用终端 |
-| 后台运行 | `doom prompt -t <task> "继续" --run --runtime claude` | `… --run --runtime copilot` |
+| `/drdoom` command | `~/.claude/commands/drdoom.md` (user level) or the project's `.claude/commands/` | The project's `.github/prompts/drdoom.prompt.md` (install with `--project`) |
+| Skill location | `~/.claude/skills/` | `~/.copilot/skills/`; `.github/skills/` at project level |
+| Run a command directly | Prefix with `!` in the chat, e.g. `!doom status` | Ask the agent to run it, or use a terminal |
+| Background run | `doom prompt -t <task> "continue" --run --runtime claude` | `… --run --runtime copilot` |
 
-后台运行时，Claude 默认使用 `--permission-mode acceptEdits` 并禁止 `git push`。想让它不停下来请求执行权限，可以在 `$DRDOOM_HOME/config.json` 的 `revive.claude_flags` 里加上 `--allowedTools "Bash(doom:*)"` 之类的规则。Copilot 的 skill 路径和命令参数尚未实测，不生效时直接告诉 agent“先读 /root/workspace/drdoom/skills/drdoom-orchestrator/SKILL.md”。
+In background runs, Claude uses `--permission-mode acceptEdits` by default and `git push` is blocked. To stop it pausing for permission, add rules such as `--allowedTools "Bash(doom:*)"` to `revive.claude_flags` in `$DRDOOM_HOME/config.json`.
+
+Copilot's skill paths and command flags have not been tested yet. If the skills are not picked up, tell the agent: "read /root/workspace/drdoom/skills/drdoom-orchestrator/SKILL.md first".
 
 ---
 
-## 6. 目录
+## 6. Layout
 
-| 路径 | 内容 |
+| Path | Contents |
 |---|---|
-| `drdoom/ledger/` | 证据账本：`core` 任务与状态机、`events` 哈希链、`schema` 契约、`config`、`protocol` DD_* 解析、`evidence` engagement 证据、`guard` 守卫 |
-| `drdoom/recon/` | 侦察：`survey` 复用调研、`preflight`、`profile/`、`triage/`、`hw/`（硬件表、标定、ISA 指纹）、`kb` 经验卡 |
-| `drdoom/lab/` | 实验：`gitops`、`lease` GPU 租约、`machine` 遥测与污染规则、`runner`、`overlay`、`adapters/`（cmd、serving/SGLang） |
-| `drdoom/judge/` | 裁决：`verify` 验收算法、`gates/`、`audit` |
-| `drdoom/ship/` | 交付：里程碑卡、学习报告、最终报告、入口文档、SVG / HTML |
-| `drdoom/campaign.py` | 指挥：freeze、lane、try、里程碑生命周期 |
-| `drdoom/cockpit/` | 驾驶舱：`cli`、`intent` 一句话解析、`serve` 看板、`notify`、`revive`、`runtime/` |
-| `skills/` | 6 个核心 skill（drdoom-orchestrator、lane、measure、review、triage、learn）和 5 个 playbook（kernel、launch、tuning、comm-overlap、sched）；方法论只链接 claude-skills（固定到 commit） |
-| `commands/` | Claude Code 的 `/drdoom` 斜杠命令；Copilot 的 prompt 文件在 `templates/copilot/` |
-| `templates/` | task.kernel / layer / pipeline.json，SPEC、LEARN、ENTRY、card、lane_brief |
-| `knowledge/` | 经验卡（带 ★ 信任等级）与索引 |
-| `examples/` | `toy-kernel`、`toy-pipeline`（CPU 演示）、`moe-layer-tp`（真实试点 A / B 模板）、`aiter-gdn-8792`（kernel 任务完整实例：继续优化 aiter PR #8792）、`aiter-gdn-8804`（验证 aiter PR #8804 的加速）、`aiter-gdn-8804-opt`（在 PR #8804 之上继续优化 +18.2%，并修掉工具自身 12 个问题） |
-| `docs/` | [ARCHITECTURE.md](docs/ARCHITECTURE.md)（架构与路线）、[PROMPT.md](docs/PROMPT.md)（一句话任务的写法）、[DESIGN.md](docs/DESIGN.md)（接口契约与实现修正）、[PILOT-A.md](docs/PILOT-A.md) / [PILOT-B.md](docs/PILOT-B.md)（真实 GPU 试点）、[RSI.md](docs/RSI.md)（自进化规划）、`planning/`（规划文档） |
-| `tests/` | 单元测试、端到端测试、架构依赖测试 |
+| `drdoom/ledger/` | Evidence ledger: `core` (tasks and state machine), `events` (hash chain), `schema` (contract), `config`, `protocol` (DD_* parsing), `evidence` (engagement evidence), `guard` |
+| `drdoom/recon/` | Recon: `survey` (prior-art survey), `preflight`, `profile/`, `triage/`, `hw/` (hardware table, calibration, ISA fingerprints), `kb` (knowledge cards) |
+| `drdoom/lab/` | Lab: `gitops`, `lease` (GPU leases), `machine` (telemetry and contamination rules), `runner`, `overlay`, `adapters/` (cmd, serving/SGLang) |
+| `drdoom/judge/` | Judge: `verify` (acceptance algorithm), `gates/`, `audit` |
+| `drdoom/ship/` | Ship: milestone cards, learning reports, final report, entry docs, SVG / HTML |
+| `drdoom/campaign.py` | Conductor: freeze, lanes, try, milestone lifecycle |
+| `drdoom/cockpit/` | Cockpit: `cli`, `intent` (one-sentence parsing), `serve` (dashboard), `notify`, `revive`, `runtime/` |
+| `skills/` | 6 core skills (drdoom-orchestrator, lane, measure, review, triage, learn) and 5 playbooks (kernel, launch, tuning, comm-overlap, sched). Methodology is linked from claude-skills (pinned to a commit), never copied |
+| `commands/` | The `/drdoom` slash command for Claude Code; Copilot's prompt file is in `templates/copilot/` |
+| `templates/` | task.kernel / layer / pipeline.json; SPEC, LEARN, ENTRY, card, lane_brief |
+| `knowledge/` | Knowledge cards (with ★ trust grades) and their index |
+| `examples/` | `toy-kernel` and `toy-pipeline` (CPU demos); `moe-layer-tp` (templates from real pilots A / B); `aiter-gdn-8792` (a full kernel task on aiter PR #8792); `aiter-gdn-8804` (verifying the speed-up of aiter PR #8804); `aiter-gdn-8804-opt` (+18.2% on top of PR #8804, plus 12 harness defects fixed) |
+| `docs/` | [ARCHITECTURE.md](docs/ARCHITECTURE.md) (architecture and roadmap), [PROMPT.md](docs/PROMPT.md) (how to phrase a task), [DESIGN.md](docs/DESIGN.md) (interface contracts and implementation corrections), [PILOT-A.md](docs/PILOT-A.md) / [PILOT-B.md](docs/PILOT-B.md) (real GPU pilots), [RSI.md](docs/RSI.md) (self-improvement plan), `planning/` (planning documents). All in Chinese |
+| `tests/` | Unit tests, end-to-end tests, architecture dependency tests |
 
-## 7. 已知限制（v0.1）
+## 7. Known limitations (v0.1)
 
-- 未实现：serial chain / precision map / serving knee 分析器，量化 / 任务并行 / 并行布局 / 投机解码 playbook，warm A/B，vLLM 与 ATOM 原生 server 适配器（目前需要在 spec 里给出完整启动命令，或用外部生命周期），teachback，`kb promote`，按平面组织的命令组（见 [ARCHITECTURE.md](docs/ARCHITECTURE.md) 后续路线）。
-- 硬件表：MI308X 需要在本机运行一次 `doom hw calibrate`；MI300X / MI355X 是规格书数值。
-- 容器里的 amd-smi 能看到其他容器的进程，但无法对应到本容器的 PID，所以卡是否被占用按显存和利用率阈值判断。
-- Copilot 的 skill 路径和后台运行参数尚未实测。
-- 复用调研是关键词检索（路径和内容命中排序），是否能复用仍由 agent 读代码判断。
+- Not implemented yet:
+  - analyzers: serial chain, precision map, serving knee;
+  - playbooks: quantization, task parallelism, parallel layout, speculative decoding;
+  - warm A/B;
+  - native server adapters for vLLM and ATOM (for now, give the full launch command in the spec, or use an external lifecycle);
+  - teachback and `kb promote`;
+  - command groups organized by plane (see the roadmap in [ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+- Hardware table: MI308X needs one local run of `doom hw calibrate`; the MI300X and MI355X values come from the spec sheets.
+- Inside a container, amd-smi sees other containers' processes but cannot map them to this container's PIDs. Whether a GPU is busy is therefore judged by memory and utilization thresholds.
+- Copilot's skill paths and background-run flags have not been tested yet.
+- The prior-art survey is a keyword search, ranked by path and content hits. Whether code can actually be reused is still decided by the agent reading it.
+- Spec-gate questions and reports are written in Chinese.
 
-## 8. 版权与致谢
+## 8. License and credits
 
-早期设计借鉴 myflow（只借鉴设计，不含代码和原文；两者的区别见 [ARCHITECTURE.md](docs/ARCHITECTURE.md) 第 5 节）、GEAK（Apache-2.0，公式和协议注明出处）、claude-skills（方法论只链接）。详见 `NOTICE`。
+- **myflow:** the early design borrowed ideas from myflow. Design ideas only; no code or text copied. Section 5 of [ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the two differ.
+- **GEAK:** Apache-2.0; formulas and protocols are cited with links.
+- **claude-skills:** methodology is linked, never copied.
+
+See `NOTICE` for details.

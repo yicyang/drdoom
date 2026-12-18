@@ -23,6 +23,12 @@ class IntentParseTest(DrDoomTestCase):
         self.assertIn("quant", p["category_hints"])
         self.assertEqual(intent.parse("decode 通信 overlap，TP4，step 时间快 10%")["level"], "step")
 
+    def test_english_targets_with_by(self):
+        it = intent.parse("Cut TPOT of Qwen3.5-35B by 15% at TP2, ISL 1024/OSL 256, concurrency 16")
+        self.assertAlmostEqual(it["target"], 1 / 0.85, places=4)
+        self.assertEqual((it["tp"], it["isl"], it["osl"], it["concurrency"]), (2, 1024, 256, 16))
+        self.assertAlmostEqual(intent.parse("improve decode throughput by 20% on MI355X")["target"], 1.2)
+
     def test_questions_cover_missing_fields(self):
         cfg, qs = intent.draft_config(intent.parse("TTFT 1.2x"))
         keys = [q["key"] for q in qs]

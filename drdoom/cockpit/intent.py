@@ -70,13 +70,16 @@ def parse(text: str) -> Dict[str, Any]:
             break
     # target ---------------------------------------------------------------
     direction = (out.get("metric") or {}).get("direction", "min")
-    m = re.search(r"(降低?|减少|缩短|下降|reduce|cut|lower)\s*(?:到原来的)?\s*(\d+(?:\.\d+)?)\s*%", t, re.I)
+    m = (re.search(r"(降低?|减少|缩短|下降|reduce|cut|lower)\s*(?:到原来的)?\s*(\d+(?:\.\d+)?)\s*%", t, re.I)
+         or re.search(r"\b(reduce|cut|lower|shrink)\b[^,;\n]{0,80}?\bby\s+(\d+(?:\.\d+)?)\s*%", t, re.I))
     if m:
         p = float(m.group(2)) / 100.0
         out["target"] = 1.0 / (1.0 - p) if direction == "min" else 1.0 + p
         ev("target", m.group(0))
     else:
-        m = re.search(r"(提升|提高|增加|加速|快|improve|increase|speed\s*up|boost)\s*(\d+(?:\.\d+)?)\s*%", t, re.I)
+        m = (re.search(r"(提升|提高|增加|加速|快|improve|increase|speed\s*up|boost)\s*(\d+(?:\.\d+)?)\s*%", t, re.I)
+             or re.search(r"\b(improve|increase|speed\s*up|boost|raise)\b[^,;\n]{0,80}?\bby\s+(\d+(?:\.\d+)?)\s*%",
+                          t, re.I))
         if m:
             out["target"] = 1.0 + float(m.group(2)) / 100.0
             ev("target", m.group(0))
