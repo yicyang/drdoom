@@ -397,3 +397,39 @@ class UnitLifetimeTest(DrDoomTestCase):
         p.send_signal(signal.SIGTERM)
         p.wait(timeout=60)
         self.assertTrue(self._wait_for(cleaned), "doom exited on SIGTERM but left its unit running")
+
+
+class TransientUnitErrorTest(DrDoomTestCase):
+    def _flaky_bench(self, fail_runs):
+        # fails on the listed invocation numbers (1-based, counted across the whole task)
+        counter = os.path.join(self.tmp, "bench_calls")
+        script = os.path.join(self.tmp, "flaky_bench.sh")
+        with open(script, "w") as f:
+            f.write("n=$(( $(cat %s 2>/dev/null || echo 0) + 1 )); echo $n > %s\n" % (counter, counter))
+            f.write("case \" %s \" in *\" $n \"*) echo 'startup crash' >&2; exit 4;; esac\n" % " ".join(map(str, fail_runs)))
+            f.write("exec python3 bench.py\n")
+        return "bash %s" % script
+
+    def test_one_off_errors_are_retried_in_freeze_and_prep(self):
+        repo = self.toy_task("e1", extra={"commands": {"bench": self._flaky_bench([2, 9]),
+                                                      "correctness": "python3 tests/test_kernel.py"}})
+        r = self.doom("freeze", "-t", "e1")
+        units = [e["data"] for e in Task("e1").events.filter("unit")]
+        self.assertEqual([u["status"] for u in units].count("error"), 1)
+        self.doom("lane", "new", "fast", "-t", "e1")
+        sh(self.wt("e1", "fast"), "sed", "-i", 's/DEFAULT_IMPL = "naive"/DEFAULT_IMPL = "fast"/', "kernel.py")
+        self.doom("try", "-t", "e1", "--lane", "fast", "--idea", "fast impl", "--expect", "1.2", "--no-bench")
+        self.doom("ms", "plan", "fast", "--expect", "1.2", "--lanes", "fast", "-t", "e1")
+        p = self.doom("ms", "prep", "--lane", "fast", "-t", "e1", expect=None)
+        self.assertNotIn("not retried further", str(p))
+        self.assertIn(p["_code"], (0, 1))
+        prep_units = [e["data"] for e in Task("e1").events.filter("unit")
+                      if not e["data"]["verify_id"].startswith("freeze")]
+        self.assertEqual([u["status"] for u in prep_units].count("error"), 1)  # call 9 failed, was retried
+        self.assertEqual(len([u for u in prep_units if u["status"] == "ok"]), 8)
+
+    def test_repeated_errors_still_stop_the_freeze(self):
+        self.toy_task("e2", extra={"commands": {"bench": self._flaky_bench([1, 2, 3, 4, 5, 6]),
+                                               "correctness": "python3 tests/test_kernel.py"}})
+        r = self.doom("freeze", "-t", "e2", expect=1)
+        self.assertIn("2 times in a row", r.get("error", ""))

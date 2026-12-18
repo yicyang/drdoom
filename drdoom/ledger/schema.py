@@ -61,6 +61,7 @@ DEFAULTS: Dict[str, Any] = {
         "max_regime": 0.02,
         "regime_wait_s": 300,
         "max_void_retries": 8,
+        "max_error_retries": 1,  # consecutive errored units (crash, exit != 0) retried per arm
         "max_verdicts": 2,
         "review_ratio": 2.0,
         "cheap_unit_s": 60,

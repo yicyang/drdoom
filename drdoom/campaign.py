@@ -306,15 +306,25 @@ def freeze(task, refreeze: bool = False, units: Optional[int] = None) -> Dict[st
     try:
         fn = _unit_fn(task, {"F": arm}, None)
         us = []
-        for i in range(n):
+        err_retries = int(cfg["verify"].get("max_error_retries", 1))
+        consecutive_err = 0
+        i = 0
+        while i < n:
             u = fn("F", i + 1, 1000 + i)
             u.update(arm="F", block=i + 1, verify_id=vid, t=util.now_ts())
             task.events.append("unit", {k: u.get(k) for k in ("verify_id", "arm", "block", "status",
                                                               "void_reason", "values", "duration_s",
                                                               "run_id", "evidence", "refs", "clock_phys")})
             if u["status"] == "error":
-                raise CheckFailed("baseline bench failed during freeze: %s" % u.get("void_reason"))
+                # retry a one-off failure in place; the same failure twice in a row is real
+                consecutive_err += 1
+                if consecutive_err > err_retries:
+                    raise CheckFailed("baseline bench failed %d times in a row during freeze: %s"
+                                      % (consecutive_err, u.get("void_reason")))
+                continue
+            consecutive_err = 0
             us.append(u)
+            i += 1
         ok = [u for u in us if u["status"] == "ok"]
         if len(ok) < 2:
             raise CheckFailed("freeze needs >= 2 clean units, got %d (void: %s)" % (

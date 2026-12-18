@@ -260,6 +260,8 @@ def run_design(task, verify_id: str, arms: Dict[str, str], blocks: int, unit_fn:
     letters = list(arms.keys())
     units: List[Dict[str, Any]] = []
     retries = 0
+    err_retries = int(((task.cfg.get("verify") or {}).get("max_error_retries", 1)) if task is not None else 1)
+    consecutive_err: Dict[str, int] = {}
     for block, letter in order(letters, blocks, aa="R" in arms):
         arm = arms[letter]
         while True:
@@ -271,10 +273,15 @@ def run_design(task, verify_id: str, arms: Dict[str, str], blocks: int, unit_fn:
                 "evidence", "duration_s", "run_id", "engage", "clock_phys", "work", "intensity")}, lane=lane)
             units.append(u)
             if u.get("status") == "ok":
+                consecutive_err[arm] = 0
                 break
             if u.get("status") == "error":
-                raise Refused("unit failed (%s); not retried automatically: %s" % (
-                    arm, u.get("void_reason") or u.get("error")), code=1)
+                # one-off failures (a startup crash, a port race on a shared host) are retried; the same
+                # arm failing again in a row is a real failure
+                consecutive_err[arm] = consecutive_err.get(arm, 0) + 1
+                if consecutive_err[arm] > err_retries:
+                    raise Refused("unit failed %d times in a row (%s); not retried further: %s" % (
+                        consecutive_err[arm], arm, u.get("void_reason") or u.get("error")), code=1)
             retries += 1
             if retries > max_void_retries:
                 return units
