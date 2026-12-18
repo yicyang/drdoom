@@ -135,7 +135,10 @@ class FlowTest(DrDoomTestCase):
         sh(self.wt("n1", "x", "noisy"), "sed", "-i", 's/DEFAULT_IMPL = "naive"/DEFAULT_IMPL = "fast"/', "kernel.py")
         self.doom("try", "-t", "n1", "--lane", "x", "--idea", "fast", "--expect", "0.05", expect=None)
         r = self.doom("ms", "plan", "tiny", "--expect", "0.05", "--lanes", "x", "-t", "n1", expect=3)
-        self.assertIn("cannot answer", " ".join(r.get("warnings", [])))
+        self.assertIn("cannot answer", r["error"])
+        self.assertEqual(Task("n1").events.filter("ms.plan"), [])          # refused = nothing recorded
+        f = self.doom("ms", "plan", "tiny", "--expect", "0.05", "--lanes", "x", "--force", "-t", "n1")
+        self.assertIn("cannot answer", " ".join(f["warnings"]))           # the advised rerun works
         self.doom("ms", "drop", "-t", "n1")
         self.doom("ms", "plan", "big", "--expect", "1.5", "--lanes", "x", "-t", "n1")
         p = self.doom("ms", "prep", "--lane", "x", "-t", "n1", expect=1)

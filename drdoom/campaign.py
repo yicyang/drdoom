@@ -568,7 +568,7 @@ def _same_step(promised: str, planned: str, min_overlap: float = 0.6) -> bool:
 
 def plan(task, title: str, expect: Optional[float], category: Optional[str] = None,
          lanes_: Optional[List[str]] = None, basis: str = "", ceiling: Optional[float] = None,
-         bootstrap: bool = False) -> Dict[str, Any]:
+         bootstrap: bool = False, force: bool = False) -> Dict[str, Any]:
     frozen(task)
     if current_plan(task):
         raise Refused("milestone M%d is already planned (prep/close it or `doom ms drop`)" % _next_n(task))
@@ -597,6 +597,9 @@ def plan(task, title: str, expect: Optional[float], category: Optional[str] = No
     if expect is not None and expect < min_imp:
         warn.append("expect %.3f < metric.min_improve %.3f: even if the gain is real, the best verdict is flat"
                     % (expect, min_imp))
+    if warn and not force:
+        # refuse before recording, so the advised `--force` rerun is not blocked as "already planned"
+        raise Refused("%s; rerun with --force and a justification in --basis" % "; ".join(warn))
     promised = ms[-1].get("next") if ms else None
     deviation = bool(promised and title.strip() and promised.strip() and not _same_step(promised, title))
     data = {"n": n, "title": title, "expect": expect, "category": category or task.cfg.get("category"),

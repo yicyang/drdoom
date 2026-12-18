@@ -314,15 +314,13 @@ def cmd_ms(a, out: Out) -> None:
     act = a.ms_action
     if act in ("plan", "bootstrap"):
         d = ms.plan(t, a.title, _ratio(a.expect), category=a.category, lanes_=a.lanes.split(",") if a.lanes else None,
-                    basis=a.basis or "", ceiling=_ratio(a.ceiling), bootstrap=act == "bootstrap")
+                    basis=a.basis or "", ceiling=_ratio(a.ceiling), bootstrap=act == "bootstrap", force=a.force)
         txt = "已计划 M%d：%s" % (d["n"], a.title)
         if d.get("warnings"):
             txt += "\n警告：" + "；".join(d["warnings"])
         if d.get("gate"):
             txt += "\n计划需要人批准（gate plan）：用 doom brief 转达，答复后 doom decide --gate plan --quote ..."
         out.emit(d, txt)
-        if d.get("warnings") and not a.force:
-            raise Refused("%s; rerun with --force and a justification in --basis" % "; ".join(d["warnings"]))
     elif act == "prep":
         d = ms.prep(t, a.lane, force=a.force)
         inc = d["inc"]
