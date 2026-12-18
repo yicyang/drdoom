@@ -125,6 +125,25 @@ def _vdir(task, vid: str) -> str:
     return task.mkdir("wt", "_v", vid)
 
 
+def _dep_paths(task) -> Dict[str, str]:
+    return {r["name"]: r["path"] for r in task.cfg["repos"] if r["role"] != "target"}
+
+
+def run_setup(task, repos: Dict[str, str], lane: Optional[str] = None) -> None:
+    """Run ``commands.setup`` once per fresh worktree set (arm or lane), e.g. to restore ignored build
+    artifacts that a clean checkout lacks. ``{wt:<repo>}`` / ``$DRDOOM_WT_<REPO>`` name the worktrees."""
+    cmd = task.cfg["commands"].get("setup")
+    if not cmd:
+        return
+    arm = {"repos": repos}
+    env = runner.build_env(extra={"DRDOOM_WT_" + re.sub(r"[^A-Za-z0-9]", "_", n).upper(): p
+                                  for n, p in repos.items()})
+    res = runner.record_run(task, cmd_adapter.substitute(cmd, arm), next(iter(repos.values()), None), env,
+                            task.cfg["budget"]["timeout_s"], lane=lane, tag="setup")
+    if res.rc != 0 or res.timed_out:
+        raise CheckFailed("commands.setup failed (rc=%s, log %s): %s" % (res.rc, res.log, res.output[-300:]))
+
+
 def build_arm(task, label: str, commits: Dict[str, str], vid: str, env: Optional[Dict[str, str]] = None,
               overlays: Optional[List[str]] = None, lane: Optional[str] = None) -> Dict[str, Any]:
     """Clean detached worktrees at the given commits for all target repos; deps use their path."""
@@ -136,6 +155,13 @@ def build_arm(task, label: str, commits: Dict[str, str], vid: str, env: Optional
             repos[r["name"]] = p
         else:
             repos[r["name"]] = r["path"]
+    try:
+        run_setup(task, repos, lane=lane)
+    except Exception:
+        for r in task.cfg["repos"]:
+            if r["role"] == "target":
+                gitops.worktree_remove(r["path"], repos[r["name"]])
+        raise
     mans = [overlay.load(task, o) for o in (overlays or [])]
     oenv = overlay.env_of(mans, dict(os.environ, **(env or {})))
     arm_env = dict(env or {})
@@ -310,6 +336,7 @@ def lane_new(task, lane: str, repos: Optional[List[str]] = None, env: Optional[D
         gitops.worktree_add(r["path"], p, "drdoom/%s/%s" % (task.id, util.slug(lane)), commits[r["name"]])
         gitops.ensure_identity(p)
         wts[r["name"]] = p
+    run_setup(task, dict(_dep_paths(task), **wts), lane=lane)
     info = {"lane": lane, "repos": wts, "base": {k: commits[k] for k in wts}, "env": env or {},
             "allowed": {"repos": list(wts), "env": sorted(set(allowed_env or []) | set((env or {}).keys()))},
             "overlays": overlays or [], "engage": engage or [],

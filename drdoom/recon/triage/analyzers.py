@@ -257,17 +257,41 @@ def _flops_bytes(ev: TraceEvent) -> Optional[Tuple[float, float, Optional[str], 
 # --------------------------------------------------------------------------- main
 
 
+PHASE_DOMINANT_FRAC = 0.8
+
+
 def _select_steps(trace: Trace, phase: Optional[str]) -> Tuple[List[Dict[str, Any]], Optional[str], Dict[str, int]]:
     present: Dict[str, int] = {}
+    span: Dict[str, float] = {}
     for st in trace.steps:
         k = st.get("phase") or "unknown"
         present[k] = present.get(k, 0) + 1
+        span[k] = span.get(k, 0.0) + float(st.get("span_us") or 0.0)
     if phase == "all" or not present:
         return list(trace.steps), "all", present
     if phase is None:
-        phase = max(sorted(present), key=lambda k: present[k])
+        # weigh phases by step time, not step count: a serving trace has many short decode steps and
+        # a few long prefill steps that can hold most of the GPU time
+        tot = sum(span.values())
+        top = max(sorted(present), key=lambda k: (span.get(k, 0.0), present[k]))
+        if tot > 0 and span.get(top, 0.0) / tot < PHASE_DOMINANT_FRAC:
+            return list(trace.steps), "all", present
+        phase = top
     sel = [st for st in trace.steps if (st.get("phase") or "unknown") == phase]
     return sel, phase, present
+
+
+def phase_mix(trace: Trace) -> Dict[str, Dict[str, float]]:
+    """Per-phase step count and share of summed step time (per rank, then summed)."""
+    span: Dict[str, float] = {}
+    cnt: Dict[str, int] = {}
+    for st in trace.steps:
+        k = st.get("phase") or "unknown"
+        span[k] = span.get(k, 0.0) + float(st.get("span_us") or 0.0)
+        cnt[k] = cnt.get(k, 0) + 1
+    tot = sum(span.values()) or 1.0
+    return {k: {"steps": cnt[k], "time_frac": _r(span[k] / tot), "time_ms": _r(span[k] / 1000.0)}
+            for k in sorted(span)}
 
 
 def analyze(trace: Trace, hw: Optional[Dict[str, Any]] = None, opts: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -299,6 +323,8 @@ def analyze(trace: Trace, hw: Optional[Dict[str, Any]] = None, opts: Optional[Di
         "version": SIGNALS_VERSION,
         "phase": phase,
         "phases_present": present,
+        "phase_mix": phase_mix(trace),
+        "step_coverage": trace.meta.get("step_coverage"),
         "ranks": list(trace.ranks),
         "n_steps": len(sel_steps),
         "n_device_steps": len(groups),

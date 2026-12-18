@@ -192,6 +192,27 @@ class ExternalBenchFileTest(DrDoomTestCase):
         self.doom("try", "-t", "x1", "--lane", "a", "--idea", "same", "--expect", "0.1", "--no-bench")
 
 
+class SetupCommandTest(DrDoomTestCase):
+    def test_setup_runs_in_every_fresh_worktree(self):
+        # commands.setup restores ignored artifacts a clean checkout lacks (e.g. prebuilt JIT .so files)
+        marker = "setup_marker.txt"
+        repo = self.toy_repo()
+        with open(os.path.join(repo, ".gitignore"), "a") as f:
+            f.write(marker + "\n")
+        sh(repo, "git", "add", ".gitignore")
+        sh(repo, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "ignore marker")
+        bench = ("test -f %s && python3 bench.py" % marker)
+        self.toy_task("s1", repo=repo, extra={"commands": {"bench": bench, "setup": "touch {wt}/%s" % marker,
+                                                          "correctness": "python3 tests/test_kernel.py"}})
+        self.doom("freeze", "-t", "s1")  # the frozen arm's worktree only has the file via setup
+        self.doom("lane", "new", "a", "-t", "s1")
+        self.assertTrue(os.path.exists(os.path.join(self.wt("s1", "a"), marker)))
+
+    def test_failing_setup_stops_the_freeze(self):
+        self.toy_task("s2", extra={"commands": {"bench": "python3 bench.py", "setup": "false"}})
+        self.doom("freeze", "-t", "s2", expect=1)
+
+
 class EngagementEvidenceFlowTest(DrDoomTestCase):
     def test_missing_pattern_refused_early_then_regate_from_logs(self):
         self.toy_task("e1", extra={"gates": {"spec": "notify", "plan": "notify",

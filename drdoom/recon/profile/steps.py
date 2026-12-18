@@ -16,9 +16,26 @@ PHASE_PATTERNS = [
 ]
 MIN_SPLIT_GAP_US = 50.0
 MIN_GAP_RATIO = 4.0
+STEP_COVERAGE_WARN = 0.10
+
+
+_TOKS_RX = re.compile(r"\bbs=(\d+)\b.*\btoks=(\d+)")
+# Speculative decoding (SGLang EAGLE/MTP): `step[VERIFY bs=14]` is the target-model decode step;
+# `step[DRAFT bs=1 toks=12000]` is the draft model extending a fresh prefill (prefill work), while a
+# draft step with ~1 token per request is decode work.
+_SPEC_VERIFY_RX = re.compile(r"\b(target_)?verify\b", re.IGNORECASE)
+_SPEC_DRAFT_RX = re.compile(r"\bdraft", re.IGNORECASE)
+DRAFT_PREFILL_TOKS_PER_REQ = 32
 
 
 def phase_of(name: str) -> Optional[str]:
+    if _SPEC_VERIFY_RX.search(name):
+        return "decode"
+    if _SPEC_DRAFT_RX.search(name):
+        m = _TOKS_RX.search(name)
+        if m and int(m.group(2)) >= DRAFT_PREFILL_TOKS_PER_REQ * max(1, int(m.group(1))):
+            return "prefill"
+        return "decode"
     for rx, ph in PHASE_PATTERNS:
         if rx.search(name):
             return ph
@@ -138,6 +155,12 @@ def segment(trace: Trace, marker_regex: Optional[str] = None, gap_us: Optional[f
                 st["n_events"] += 1
         for st in rsteps:
             st["span_us"] = max(0.0, st["end_us"] - st["start_us"])
+        tot = sum(e.dur_us for e in gpu)
+        outside = sum(e.dur_us for e in gpu if e.step_id is None)
+        if tot > 0 and outside / tot > STEP_COVERAGE_WARN:
+            trace.limit("rank %d: %.0f%% of GPU time is outside every step window and is not analyzed "
+                        "(unmarked work, e.g. speculative draft steps between markers)" % (rank, 100.0 * outside / tot))
+        trace.meta.setdefault("step_coverage", {})[rank] = round(1.0 - outside / tot, 4) if tot > 0 else None
         steps.extend(rsteps)
     trace.steps = steps
     trace.meta["step_inferred"] = any_inferred

@@ -354,7 +354,9 @@ class TestRealTriageSmoke(unittest.TestCase):
         tr = load.load_any(REAL_SMALL)
         hw = hwtable.from_device_properties(tr.meta["ranks"][0][0]["device_properties"])
         s = analyzers.analyze(tr, hw)
-        self.assertEqual(s["phase"], "decode")
+        self.assertEqual(s["phase"], "all")  # 68% decode / 32% prefill by step time: no dominant phase
+        self.assertAlmostEqual(s["phase_mix"]["decode"]["time_frac"], 0.68, places=2)
+        self.assertEqual(analyzers.analyze(load.load_any(REAL_SMALL), hw, {"phase": "decode"})["phase"], "decode")
         self.assertAlmostEqual(sum(s["partition"]["frac"].values()), 1.0, places=4)
         self.assertGreater(s["exposed_comm"]["total_raw_frac"], 0.0)
         c = rules.evaluate(s, {"noise_floor": 0.01})

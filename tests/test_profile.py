@@ -208,6 +208,31 @@ class TestSteps(unittest.TestCase):
         self.assertIsNone(f([10, 20, 30]))
         self.assertEqual(f([4000, 900, 800, 60, 5]), 800)  # biggest ratio: 800/60 > 60/5 > 4000/900
 
+    def test_spec_decode_phase_names(self):
+        # SGLang EAGLE/MTP markers: VERIFY is the decode step; DRAFT over a fresh prefill is prefill work
+        p = steps.phase_of
+        self.assertEqual(p("step[VERIFY bs=14]"), "decode")
+        self.assertEqual(p("step[TARGET_VERIFY bs=8]"), "decode")
+        self.assertEqual(p("step[DRAFT bs=1 toks=12000]"), "prefill")
+        self.assertEqual(p("step[DRAFT bs=14 toks=56]"), "decode")
+        self.assertEqual(p("step[EXTEND bs=2 toks=16352]"), "prefill")
+        self.assertEqual(p("step[DECODE bs=1]"), "decode")
+
+    def test_phase_selected_by_time_not_count(self):
+        from drdoom.recon.triage import analyzers
+
+        tr = model.Trace()
+        tr.steps = ([{"phase": "decode", "span_us": 30.0, "rank": 0, "step_id": i} for i in range(10)]
+                    + [{"phase": "prefill", "span_us": 1000.0, "rank": 0, "step_id": 10 + i} for i in range(2)])
+        sel, ph, _ = analyzers._select_steps(tr, None)
+        self.assertEqual((ph, len(sel)), ("prefill", 2))  # 2000 of 2300 us
+        tr.steps[-1]["span_us"] = 100.0  # prefill 1100 vs decode 300: 79% < 80% -> analyze all
+        sel, ph, _ = analyzers._select_steps(tr, None)
+        self.assertEqual((ph, len(sel)), ("all", 12))
+        mix = analyzers.phase_mix(tr)
+        self.assertEqual(mix["decode"]["steps"], 10)
+        self.assertAlmostEqual(mix["prefill"]["time_frac"], 1100 / 1400, places=4)
+
 
 @unittest.skipUnless(os.path.exists(REAL_SMALL), "real trace not available")
 class TestRealTraceSmoke(unittest.TestCase):
