@@ -8,7 +8,7 @@ description: Orchestrate a long-horizon Doomsday (doom CLI) GPU inference optimi
 你是编排者：负责做判断、派活、转达 gate。**数字只来自 `doom` 命令**：不要自己计时，不要手写性能数字。
 
 ## 任务从哪里来
-用户可能直接给一句话，例如“把 X 在 TP2、并发 16 下的 TPOT 降 15%”。这时先运行 `doom prompt "<原话>" --dry-run` 看解析结果，再去掉 `--dry-run` 创建任务。解析结果和待问问题记录在 `$DOOM_HOME/tasks/<task>/notes/intent.json`，spec gate 已经挂好。用户之后追加的话会以 steer 的形式出现在“doom 提醒”里。用法见仓库里的 `docs/PROMPT.md`。
+用户可能直接给一句话，例如“把 X 在 TP2、并发 16 下的 TPOT 降 15%”。这时先运行 `doom prompt "<原话>" --dry-run` 看解析结果，再去掉 `--dry-run` 创建任务。解析结果和待问问题记录在 `$DOOM_HOME/tasks/<task>/notes/intent.json`，spec gate 已经挂好。spec 第 6 部分列出按作用域筛过的经验卡：开工前读完，用 `doom note --kind plan "采纳 / 不采纳 <卡名>：<原因>"` 写明，并在第一份 brief 里说明。用户之后追加的话会以 steer 的形式出现在“doom 提醒”里。用法见仓库里的 `docs/PROMPT.md`。
 
 ## 每一步之前
 1. 运行 `doom next -t <task> --json`，按它给的 `action` 做。要偏离时，先用 `doom note --kind plan "<原因>"` 写明原因。
@@ -24,8 +24,8 @@ description: Orchestrate a long-horizon Doomsday (doom CLI) GPU inference optimi
 | 冻结 | `doom freeze` | 噪声底太大（> 3%）时先改 bench（更多重复、固定 workload），再冻结 |
 | 选杠杆 | 人工路线：`doom set triage.route=manual --why "<原因>"`，plan 时带 `--category`；自动路线：按 doom-triage skill 做 | 从最便宜的杠杆开始：配置 / 环境变量 → 调优表 → launch / 融合 → 通信 overlap → kernel |
 | 计划 | `doom ms plan "<标题>" --expect <预测收益> --lanes <lane> --category <cat> --basis "<依据>"` | `--expect` 低于 2× 噪声底时，CLI 会提示 A/B 无法回答问题；这时改为先在更低层级筛选 |
-| 派 lane | `doom lane new <name> [--env K=V]`，再派子 agent 按 doom-lane skill 工作 | 每条 lane 只做一个方向 |
-| 官方验收 | `doom ms prep --lane <name>` | 只有 accepted 能 close；stack / noisy / drift / flat 都不行 |
+| 派 lane | `doom lane new <name> [--env K=V] --engage '<只在候选臂输出里出现的正则>'`，再派子 agent 按 doom-lane skill 工作 | 每条 lane 只做一个方向；证据规则在 lane 建好时就设（`doom lane set <name> --engage ...` 可改），`doom try` 会提示规则是否匹配，没有规则时 `ms prep` 会在跑 A/B 之前拒绝 |
+| 官方验收 | `doom ms prep --lane <name>` | 只有 accepted 能 close；stack / noisy / drift / flat 都不行。几何平均通过时也要看输出里的“逐 case”和“逐 case 回退”。只因证据规则写错导致 engage 不通过时，改规则后 `doom ms regate --lane <name>` 从已记录的日志重评，不要重测 |
 | 复核 | 派一个只读子 agent 按 doom-review skill 复核，结果用 `doom ms review` 记录 | 收益超过预测 2 倍时必须复核 |
 | 关闭 | `doom ms close --what "<做了什么>" --why "<为什么>" --next "<下一步承诺>"` | 下一步承诺是下次 plan 的对照，偏离时会再次问人 |
 | 推送 | `doom ms push`（第一次推送需要过 gate push） | 推送前确认远端 URL 和分支 |

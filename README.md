@@ -31,6 +31,7 @@ doom hw calibrate --device <空闲卡编号>          # 可选：实测本机的
 - 想先看看效果：`bash examples/toy-pipeline/demo.sh` 是纯 CPU 的完整演示，约 15 秒。
 - 想看真实 kernel 任务怎么走完一遍（包括失败的方向和 flat 判定）：[examples/aiter-gdn-8792](examples/aiter-gdn-8792/README.md)。
 - 想用 doom 验证别人 PR 里的性能结论（base 对 head 的配对 A/B）：[examples/aiter-gdn-8804](examples/aiter-gdn-8804/README.md)。
+- 想看多里程碑的 kernel 优化，以及 kernel 内部改动怎么用 ISA 指纹取证：[examples/aiter-gdn-8804-opt](examples/aiter-gdn-8804-opt/README.md)。
 
 ---
 
@@ -207,7 +208,7 @@ DD_ENGAGE case=<c> path=<声明执行的路径>           # 只是声明，gate 
 | `commands/` | Claude Code 的 `/doom` 斜杠命令；Copilot 的 prompt 文件在 `templates/copilot/` |
 | `templates/` | task.kernel / layer / pipeline.json，SPEC、LEARN、ENTRY、card、lane_brief |
 | `knowledge/` | 经验卡与索引 |
-| `examples/` | `toy-kernel`、`toy-pipeline`（CPU 演示）、`moe-layer-tp`（真实试点 A / B 模板）、`aiter-gdn-8792`（kernel 任务完整实例：继续优化 aiter PR #8792）、`aiter-gdn-8804`（用 doom 验证 aiter PR #8804 的加速） |
+| `examples/` | `toy-kernel`、`toy-pipeline`（CPU 演示）、`moe-layer-tp`（真实试点 A / B 模板）、`aiter-gdn-8792`（kernel 任务完整实例：继续优化 aiter PR #8792）、`aiter-gdn-8804`（用 doom 验证 aiter PR #8804 的加速）、`aiter-gdn-8804-opt`（在 PR #8804 之上继续优化 +18.2%，并修掉 doom 自身 12 个问题） |
 | `docs/` | [PROMPT.md](docs/PROMPT.md)（一句话命令的写法）、[DESIGN.md](docs/DESIGN.md)（接口与实现修正）、[PILOT-A.md](docs/PILOT-A.md) / [PILOT-B.md](docs/PILOT-B.md)（真实 GPU 试点）、[RSI.md](docs/RSI.md)（自进化现状评估与规划）、`planning/`（规划文档） |
 | `tests/` | 单元测试与端到端测试 |
 

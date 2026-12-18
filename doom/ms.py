@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import time
 from typing import Any, Callable, Dict, List, Optional
@@ -68,11 +69,32 @@ def check_oracle(task, commits: Dict[str, str]) -> List[str]:
     return bad
 
 
+_PATH_TOKEN = re.compile(r"""(?<![\w{}])(/[^\s'";|&<>(){}]+)""")
+
+
+def command_files(cfg: Dict[str, Any]) -> Dict[str, Optional[str]]:
+    """sha256 of the files the measurement commands name by absolute path (bench scripts
+    outside the target repos are not covered by the oracle hashes)."""
+    out: Dict[str, Optional[str]] = {}
+    for k in ("bench", "bench_quick", "canary", "setup"):
+        for p in _PATH_TOKEN.findall(cfg["commands"].get(k) or ""):
+            # interpreters and tools (executables under bin/) belong to the environment fingerprint
+            if os.path.isfile(p) and not (os.access(p, os.X_OK) and "/bin/" in p):
+                out[p] = util.sha256_file(p)
+    return out
+
+
 def check_contract(task) -> None:
     fr = frozen(task)
     if fr["contract_hash"] != schema.contract_hash(task.cfg):
         raise Refused("measurement contract changed since freeze (contract hash %s != %s); re-freeze "
                       "with `doom freeze --refreeze`" % (schema.contract_hash(task.cfg), fr["contract_hash"]))
+    if "command_files" in fr:
+        now = command_files(task.cfg)
+        changed = sorted(p for p in set(fr["command_files"]) | set(now) if fr["command_files"].get(p) != now.get(p))
+        if changed:
+            raise Refused("measurement files changed since freeze: %s; re-freeze with `doom freeze --refreeze`"
+                          % ", ".join(changed))
 
 
 def milestones(task) -> List[Dict[str, Any]]:
@@ -235,6 +257,7 @@ def freeze(task, refreeze: bool = False, units: Optional[int] = None) -> Dict[st
     data = {
         "baseline": baseline,
         "contract_hash": schema.contract_hash(cfg),
+        "command_files": command_files(cfg),
         "oracle": oracle_hashes(task, baseline),
         "invariant_hash": env_report.get("fingerprint_hash"),
         "noise_floor": noise,
@@ -291,8 +314,10 @@ def lane_new(task, lane: str, repos: Optional[List[str]] = None, env: Optional[D
 
 
 def lane_set(task, lane: str, env: Optional[Dict[str, str]] = None, overlays: Optional[List[str]] = None,
-             allowed_env: Optional[List[str]] = None) -> Dict[str, Any]:
+             allowed_env: Optional[List[str]] = None, engage: Optional[List[str]] = None) -> Dict[str, Any]:
     info = lane_info(task, lane)
+    if engage is not None:
+        info["engage"] = list(engage)
     if env is not None:
         info["env"].update(env)
     if overlays is not None:
@@ -301,7 +326,8 @@ def lane_set(task, lane: str, env: Optional[Dict[str, str]] = None, overlays: Op
         info["allowed"]["env"] = sorted(set(info["allowed"]["env"]) | set(allowed_env))
     info["allowed"]["env"] = sorted(set(info["allowed"]["env"]) | set(info["env"]))
     util.write_json(lane_path(task, lane), info)
-    task.events.append("lane.set", {"lane": lane, "env": info["env"], "overlays": info["overlays"]}, lane=lane)
+    task.events.append("lane.set", {"lane": lane, "env": info["env"], "overlays": info["overlays"],
+                                    "engage": info.get("engage", [])}, lane=lane)
     return info
 
 
@@ -322,12 +348,19 @@ def lane_commits(task, lane: str) -> Dict[str, str]:
 # --------------------------------------------------------------------------- try (self-test)
 
 
+def _apply_lane_engage(task, info: Dict[str, Any]) -> None:
+    if info.get("engage"):
+        # lane-specific engagement evidence (in memory only; task.json is not rewritten)
+        task.cfg["gates"]["engage"]["log_patterns"] = list(info["engage"])
+
+
 def try_(task, lane: str, idea: str, expect: Optional[float], no_bench: bool = False,
          quick: bool = False) -> Dict[str, Any]:
     guard.require_can_try(task, lane)
     fr = frozen(task)
     check_contract(task)
     info = lane_info(task, lane)
+    _apply_lane_engage(task, info)
     commits = {}
     with util.file_lock(task.path("lanes", ".%s.lock" % util.slug(lane)), blocking=False) as fd:
         if fd is None:
@@ -370,6 +403,15 @@ def try_(task, lane: str, idea: str, expect: Optional[float], no_bench: bool = F
             finally:
                 task.cfg["commands"]["bench"] = saved
             data["metrics"] = u.get("values")
+            pats = task.cfg["gates"]["engage"].get("log_patterns") or []
+            hits = sum(((u.get("engage") or {}).get("observed") or {}).values())
+            data["engage_hits"] = hits if pats else None
+            if pats and not hits:
+                data["engage_warning"] = ("none of the engagement patterns %s matched this lane's bench output; "
+                                          "ms prep would end engage=fail/unvalidated" % pats)
+            elif not pats:
+                data["engage_warning"] = ("no engagement evidence pattern for this lane (doom lane set %s "
+                                          "--engage <regex>)" % lane)
             data["bench"] = "bench_quick" if bench != saved else "bench"
             data["gpus"] = u.get("gpus")
             data["unit_status"] = u.get("status")
@@ -420,6 +462,19 @@ def current_plan(task) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _same_step(promised: str, planned: str, min_overlap: float = 0.6) -> bool:
+    """A plan keeps the promise when one text contains the other or their word / CJK-bigram
+    sets overlap (|A&B| / min(|A|, |B|)) by at least ``min_overlap``: rewording is not a
+    deviation, a different technique is."""
+    from .kb import tokens
+
+    a, b = promised.strip(), planned.strip()
+    if a in b or b in a:
+        return True
+    ta, tb = tokens(a), tokens(b)
+    return bool(ta and tb) and len(ta & tb) / float(min(len(ta), len(tb))) >= min_overlap
+
+
 def plan(task, title: str, expect: Optional[float], category: Optional[str] = None,
          lanes_: Optional[List[str]] = None, basis: str = "", ceiling: Optional[float] = None,
          bootstrap: bool = False) -> Dict[str, Any]:
@@ -444,8 +499,7 @@ def plan(task, title: str, expect: Optional[float], category: Optional[str] = No
         warn.append("expect %.3f < metric.min_improve %.3f: even if the gain is real, the best verdict is flat"
                     % (expect, min_imp))
     promised = ms[-1].get("next") if ms else None
-    deviation = bool(promised and title.strip() and promised.strip() and
-                     not (title.strip() in promised or promised in title.strip()))
+    deviation = bool(promised and title.strip() and promised.strip() and not _same_step(promised, title))
     data = {"n": n, "title": title, "expect": expect, "category": category or task.cfg.get("category"),
             "lanes": lanes_ or [], "basis": basis, "ceiling": ceiling, "bootstrap": bootstrap,
             "deviation": deviation, "promised": promised, "warnings": warn}
@@ -490,9 +544,16 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
     if bad:
         raise Refused("oracle_modified: %s" % ", ".join(bad))
     lane_overlays = info.get("overlays") or []
-    if info.get("engage"):
-        # lane-specific engagement evidence (in memory only; task.json is not rewritten)
-        task.cfg["gates"]["engage"]["log_patterns"] = list(info["engage"])
+    _apply_lane_engage(task, info)
+    if not force and not cfg["gates"]["engage"].get("log_patterns") and \
+            cfg["gates"]["engage"].get("level", "observed") != "declared" and \
+            gates_blocking([{"gate": "engage", "result": "unvalidated"}], cfg["metric"]["level"], cfg):
+        # fail before the expensive A/B instead of after it
+        raise Refused("lane %s has no engagement evidence pattern, so this verification would end with "
+                      "engage=unvalidated (blocking at level %s). Set one first: doom lane set %s --engage "
+                      "'<regex seen only in the candidate's bench output>'; for a change inside a kernel "
+                      "that keeps its name, print an ISA fingerprint (doom isa) from the bench"
+                      % (lane, cfg["metric"]["level"], lane))
     # The reference arm carries the overlays/env that are already part of the last milestone.
     ms = milestones(task)
     ref_env = dict(ms[-1].get("env", {})) if ms else {}
@@ -690,6 +751,46 @@ def last_prep(task, n: int) -> Optional[Dict[str, Any]]:
         return None
     files = sorted((os.path.getmtime(os.path.join(d, f)), f) for f in os.listdir(d) if f.startswith("prep-"))
     return util.read_json(os.path.join(d, files[-1][1])) if files else None
+
+
+def regate(task, lane: str, n: Optional[int] = None) -> Dict[str, Any]:
+    """Re-evaluate the engagement gate of the last official verification from its recorded
+    unit logs (hash-checked) with the lane's current evidence patterns. No new samples:
+    the verdict and the numbers stay as they are; only the gate result is re-derived."""
+    from .gates import engage as engage_gate
+
+    pl = current_plan(task)
+    n = n if n is not None else (pl or {}).get("n")
+    prep_out = last_prep(task, n) if n is not None else None
+    if not prep_out:
+        raise Refused("no official verification to re-gate (doom ms prep first)")
+    patterns = lane_info(task, lane).get("engage") or task.cfg["gates"]["engage"].get("log_patterns") or []
+    if not patterns:
+        raise Refused("lane %s has no engagement evidence patterns (doom lane set %s --engage <regex>)"
+                      % (lane, lane))
+    vid = prep_out["verify_id"]
+    units = []
+    for e in task.events.filter("unit"):
+        u = dict(e["data"])
+        if u.get("verify_id") != vid or u.get("status") != "ok":
+            continue
+        log = task.path("runs", u["run_id"], "stdout.log")
+        if not os.path.exists(log) or util.sha256_file(log) != (u.get("evidence") or {}).get("log"):
+            raise CheckFailed("unit %s: recorded log missing or modified; cannot re-gate" % u.get("run_id"))
+        text = util.read_text(log)
+        u["engage"] = engage_gate.unit_evidence(text, protocol.parse(text).engages, patterns)
+        units.append(u)
+    cfg = dict(task.cfg, gates=dict(task.cfg["gates"], engage=dict(task.cfg["gates"]["engage"],
+                                                                    log_patterns=patterns)))
+    g = engage_gate.evaluate(units, "P", "C", cfg)
+    g["detail"] = dict(g.get("detail") or {}, regate=True, patterns=patterns, units=len(units))
+    level = task.cfg["metric"]["level"]
+    task.events.append("gate", dict(g, verify_id=vid, level=level), lane=lane)
+    gates_res = [g if x["gate"] == "engage" else x for x in prep_out["gates"]]
+    cfg_eff = dict(task.cfg, _review_triggered=any(x["gate"] == "review" for x in gates_res))
+    prep_out.update(gates=gates_res, blocking=gates_blocking(gates_res, level, cfg_eff))
+    util.write_json(task.path("milestones", "M%d" % n, "prep-%s.json" % vid), prep_out)
+    return prep_out
 
 
 def review(task, n: int, reviewer: str, findings: str, outcome: Optional[str] = None) -> Dict[str, Any]:

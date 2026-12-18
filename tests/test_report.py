@@ -369,3 +369,14 @@ class TestHtml(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestDroppedPlanCum(HomeCase):
+    def test_cum_of_a_dropped_plan_is_not_the_task_cumulative(self):
+        t = make_task("dp")
+        t.events.append("ms.plan", {"n": 3, "title": "tiny", "expect": 1.02})
+        t.events.append("verify", {"verify_id": "V9", "kind": "cum", "verdict": "accepted", "r": 1.5, "n": 3,
+                                   "noise": 0.001, "arms": ["F", "C"], "per_case": {}, "regress_cases": []})
+        t.events.append("ms.drop", {"n": 3, "title": "tiny", "why": "below threshold"})
+        v = View(t.events.read(), t.cfg, t.id)
+        self.assertEqual(v.latest_cum()["verify_id"], "V2")

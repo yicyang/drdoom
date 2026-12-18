@@ -1,0 +1,57 @@
+diff --git a/aiter/ops/flydsl/kernels/gdn/prefill_front.py b/aiter/ops/flydsl/kernels/gdn/prefill_front.py
+index 46dc460..ac7196b 100644
+--- a/aiter/ops/flydsl/kernels/gdn/prefill_front.py
++++ b/aiter/ops/flydsl/kernels/gdn/prefill_front.py
+@@ -60,6 +60,21 @@ def _bf16_round(x):
+     return ((b + fx.Int32(0x7FFF) + lsb) & fx.Int32(-65536)).bitcast(fx.Float32)
+ 
+ 
++def _round_pack8(vals):
++    """8 f32 -> 4 x i32 of bf16 (round to nearest even), without masking each value:
++    v_perm_b32 takes the high halves of two rounded words in one instruction."""
++    words = []
++    for c in range_constexpr(_OCT // 2):
++        r = []
++        for x in (vals[2 * c], vals[2 * c + 1]):
++            b = fx.Float32(x).bitcast(fx.Int32)
++            lsb = (b >> fx.Int32(16)) & fx.Int32(1)
++            r.append(b + fx.Int32(0x7FFF) + lsb)
++        # bytes 2,3 of the low word, then bytes 2,3 of the high word
++        words.append(fx.Int32(fx.rocdl.perm_b32(r[1], r[0], fx.Int32(0x07060302))))
++    return fx.Vector.from_elements(words, fx.Int32)
++
++
+ def _pack8(vals):
+     """8 bf16-exact f32 values -> 4 x i32 (the high halves, pairwise)."""
+     words = []
+@@ -216,17 +231,18 @@ def create_gdn_prefill_front_kernel(
+                     rows.append(vals)
+ 
+                 for t in range_constexpr(_TG):
+-                    ys = []
++                    zs = []
+                     for c in range_constexpr(_OCT):
+                         # fused multiply-add over the taps (v_pk_fma_f32 after SLP); the
+                         # products stay unrounded as in the separate mul + add
+                         acc = rows[t][c] * wv[c * 4]
+                         for j in range_constexpr(1, 4):
+                             acc = fx.math.fma(rows[t + j][c], wv[c * 4 + j], acc)
+-                        ys.append(_bf16_round(acc * sigmoid_f32(acc)))
+-                    ovec = _pack8(ys)
++                        zs.append(acc * sigmoid_f32(acc))
++                    ovec = _round_pack8(zs)
+                     # q/k heads only (uniform per workgroup): v heads skip the norm
+                     if is_qk:
++                        ys = [_bf16_round(z) for z in zs]
+                         ss = ys[0] * ys[0]
+                         for c in range_constexpr(1, _OCT):
+                             ss = fx.math.fma(ys[c], ys[c], ss)
+@@ -234,7 +250,7 @@ def create_gdn_prefill_front_kernel(
+                         # hardware rsqrt (v_rsq_f32, 1 ulp): the exact sqrt + divide is
+                         # ~20 VALU per token
+                         inv = fx.Float32(_rocdl_rsq(T.f32, _raw(ss + fx.Float32(l2_eps))))
+-                        ovec = _pack8([_bf16_round(ys[c] * inv) for c in range(_OCT)])
++                        ovec = _round_pack8([ys[c] * inv for c in range(_OCT)])
+                     tok = tok0 + fx.Int32(t)
+                     gtok = start + tok
+                     in_seq = tok < seqlen

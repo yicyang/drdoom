@@ -106,3 +106,29 @@ class TestCalibrate(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IsaExtractionTest(unittest.TestCase):
+    """Code objects are found in raw ELF, MLIR gpu.binary text and zlib'd FlyDSL cache pickles."""
+
+    def test_code_objects_from_mlir_and_pickled_zlib(self):
+        import pickle
+        import zlib
+
+        from doom.hw import isa
+
+        elf = b"\x7fELF\x02\x01\x01" + bytes(range(9)) + b'"\\q'
+        esc = "".join("\\%02X" % c for c in elf).encode()
+        mlir = b'gpu.binary @kernels [#gpu.object<#rocdl.target, bin = "' + esc + b'">]'
+        self.assertEqual(list(isa.code_objects(mlir)), [elf])
+        self.assertEqual(list(isa.code_objects(elf)), [elf])
+        pk = pickle.dumps({"ir_zlib": zlib.compress(mlir)})
+        self.assertEqual(list(isa.code_objects(pk)), [elf])
+        self.assertEqual(list(isa.code_objects(b"no code object here")), [])
+
+    def test_lines_carry_every_opcode(self):
+        from doom.hw import isa
+
+        ln = isa.lines({"k": {"instructions": 3, "valu": 2, "vgpr": 10, "v_rsq_f32": 1,
+                              "hist": {"v_perm_b32": 1, "v_rsq_f32": 1, "s_endpgm": 1}}})
+        self.assertEqual(ln, ["ISA kernel=k instructions=3 valu=2 vgpr=10 s_endpgm=1 v_perm_b32=1 v_rsq_f32=1"])

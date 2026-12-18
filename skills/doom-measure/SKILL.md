@@ -21,7 +21,9 @@ DD_INFO key=<k> value=<v>
 ## 必须配置的证据
 - `commands.correctness`：退出码 0 表示通过。kernel 级要求输出缓冲预填 sentinel。
 - `commands.parity`（layer / step）：在候选臂的 worktree 里运行，`$DOOM_REF_<REPO>` 指向参考臂；退出码 0 通过，1 失败，其他值记为 unvalidated。
-- `gates.engage.log_patterns`：只在候选路径真正执行时才会出现的日志或 kernel 名正则，参考臂里不能出现。调优类改动要设 `gates.engage.level=value`，并配置 `gates.engage.values`。
+- `gates.engage.log_patterns`：只在候选路径真正执行时才会出现的日志或 kernel 名正则，参考臂里不能出现。调优类改动要设 `gates.engage.level=value`，并配置 `gates.engage.values`。每条 lane 可以用 `--engage` 单独设置。
+- **kernel 内部的改动（kernel 名不变）用 ISA 指纹做证据**：bench 跑完后用 `doom.hw.isa.fingerprint_bytes(<编译产物>)`（FlyDSL：launcher 的 `_cf._keepalive._ir_text.encode()`）或 `doom hw isa <缓存目录>` 统计关键指令，打印 `ISA kernel=<名字> v_div_scale_f32=0 ...`，lane 的 `--engage` 匹配这一行（例如 `v_pk_fma_f32=[1-9]`）。`doom hw isa --hist` 还能看指令直方图，用来找 VALU 热点。
+- bench 命令里按绝对路径引用的文件会记进冻结记录，改动后必须 `doom freeze --refreeze`；bench 再 import 的辅助文件不会被自动追踪，尽量也在命令里显式引用。
 - `repos[].scope.protect`：正确性测试、参考实现、容差文件、bench 本身。
 - 共享机器上建议配置 `commands.canary`：一个代码固定的对照实现，用来发现整机被限频这类状态变化。
 

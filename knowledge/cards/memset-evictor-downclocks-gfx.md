@@ -8,10 +8,11 @@ applies:
   category: measurement
   regime: kernel 级冷缓存 bench（每次调用前写数百 MB），被测 kernel 受 VALU 限制
 confidence: high
-confirms: 2
+confirms: 3
 last_seen: 2026-12-18
 evidence:
   - gdn8804 冻结与 M1 验收前的排查：memset 循环下 spin kernel 反推频率降约 37%，换成 memset+GEMM 后 12 次测量全部单峰
+  - front8804：开工前按卡采纳 memset+GEMM，freeze 噪声底 ±0.06%–0.07%，3 次验收噪声 ≤ ±0.13%
   - gdn8792：N=30 时同一份代码出现两组相差约 25% 的数（同一现象的较轻表现）
 source: doom 实验 gdn8792 / gdn8804（aiter PR #8792、#8804），MI308X，2026-12
 ---

@@ -1,0 +1,390 @@
+diff --git a/aiter/ops/flydsl/gdn_prefill.py b/aiter/ops/flydsl/gdn_prefill.py
+index e4354c3..a8aa296 100644
+--- a/aiter/ops/flydsl/gdn_prefill.py
++++ b/aiter/ops/flydsl/gdn_prefill.py
+@@ -27,7 +27,12 @@ from ..prefill_batch_metadata import (
+     ChunkGrid,
+     build_causal_conv_prefill_metadata,
+ )
+-from .kernels.gdn.prefill_front import CHUNK_TOKENS, create_gdn_prefill_front_kernel
++from .kernels.gdn.prefill_front import (
++    CHUNK_TOKENS,
++    GROUP_TOKENS,
++    GROUPS_PER_ROW,
++    create_gdn_prefill_front_kernel,
++)
+ from .kernels.tensor_shim import _run_compiled
+ 
+ __all__ = ["CHUNK_TOKENS", "flydsl_gdn_prefill_front", "gdn_prefill_front_supported"]
+@@ -111,22 +116,37 @@ def gdn_prefill_front_supported(
+ 
+ 
+ @functools.cache
+-def _launcher(device_index: int, num_k_heads: int, num_v_heads: int, flag_bytes: bool):
++def _launcher(
++    device_index: int,
++    num_k_heads: int,
++    num_v_heads: int,
++    flag_bytes: bool,
++    packed: bool = False,
++):
+     """One launcher per GPU: a compiled handle built on one device does not launch
+     on another, and ``_run_compiled`` caches the first handle it builds."""
+     return create_gdn_prefill_front_kernel(
+-        num_k_heads, num_v_heads, flag_bytes=flag_bytes
++        num_k_heads, num_v_heads, flag_bytes=flag_bytes, packed=packed
+     )
+ 
+ 
++# Pack the 8-token chunks of short sequences into shared workgroups when that cuts the
++# workgroups per head by at least this fraction (long sequences keep the 128 grid).
++_PACK_MIN_SAVING = 0.25
++
++
+ def _chunk_grid(
+-    metadata, query_start_loc: torch.Tensor, num_seqs: int, num_rows: int
++    metadata,
++    query_start_loc: torch.Tensor,
++    num_seqs: int,
++    num_rows: int,
++    block: int = CHUNK_TOKENS,
+ ) -> ChunkGrid:
+-    """The flattened (sequence, 128-token chunk) grid of this batch."""
++    """The flattened (sequence, ``block``-token chunk) grid of this batch."""
+     if metadata is None:
+         seq_lens = query_start_loc.diff().tolist()  # one device-to-host copy
+         metadata = build_causal_conv_prefill_metadata(
+-            seq_lens, query_start_loc=query_start_loc, block_sizes=(CHUNK_TOKENS,)
++            seq_lens, query_start_loc=query_start_loc, block_sizes=(block,)
+         )
+     _require(
+         isinstance(metadata, CausalConvPrefillMetadata),
+@@ -138,13 +158,13 @@ def _chunk_grid(
+         sum(metadata.layout.seq_lens_cpu) <= num_rows,
+         "metadata describes more tokens than qkvz has rows",
+     )
+-    if CHUNK_TOKENS not in metadata.chunk_grids:
++    if block not in metadata.chunk_grids:
+         metadata = build_causal_conv_prefill_metadata(
+             metadata.layout.seq_lens_cpu,
+             query_start_loc=query_start_loc,
+-            block_sizes=(CHUNK_TOKENS,),
++            block_sizes=(block,),
+         )
+-    grid = metadata.get_chunk_grid(CHUNK_TOKENS)
++    grid = metadata.get_chunk_grid(block)
+     # the kernel reads both arrays as dense int32 [total_chunks] on this device; a
+     # grid shared by the caller may be a strided view
+     for name in ("sequence_ids", "chunk_ids"):
+@@ -251,9 +271,17 @@ def flydsl_gdn_prefill_front(
+     if T == 0 or N == 0:
+         return q, k, v
+     grid = _chunk_grid(metadata, qsl_in, N, T)
++    packed = False
++    if metadata is not None and grid.total_chunks > 0:
++        lens = metadata.layout.seq_lens_cpu
++        rows = -(-sum(-(-n // GROUP_TOKENS) for n in lens) // GROUPS_PER_ROW)
++        if rows <= (1 - _PACK_MIN_SAVING) * grid.total_chunks:
++            grid = _chunk_grid(metadata, qsl_in, N, T, block=GROUP_TOKENS)
++            packed = True
++    grid_rows = -(-grid.total_chunks // GROUPS_PER_ROW) if packed else grid.total_chunks
+     _require(
+-        grid.total_chunks <= _MAX_GRID_Y,
+-        f"at most {_MAX_GRID_Y} chunks of 128 tokens, got {grid.total_chunks}",
++        grid_rows <= _MAX_GRID_Y,
++        f"at most {_MAX_GRID_Y} chunks of 128 tokens, got {grid_rows}",
+     )
+     flag_bytes = False
+     if has_initial_state is None:
+@@ -285,7 +313,7 @@ def flydsl_gdn_prefill_front(
+     if grid.total_chunks == 0:
+         return q, k, v
+     with torch.cuda.device(qkvz.device):
+-        exe = _launcher(torch.cuda.current_device(), H, HV, flag_bytes)
++        exe = _launcher(torch.cuda.current_device(), H, HV, flag_bytes, packed)
+         _run_compiled(
+             exe,
+             qkvz,
+@@ -303,6 +331,7 @@ def flydsl_gdn_prefill_front(
+             qkvz.stride(0) // 8,
+             conv_state.stride(0) * conv_state.element_size(),
+             grid.total_chunks,
++            grid_rows,
+             torch.cuda.current_stream(),
+         )
+     return q, k, v
+diff --git a/aiter/ops/flydsl/kernels/gdn/prefill_front.py b/aiter/ops/flydsl/kernels/gdn/prefill_front.py
+index 16a348f..46dc460 100644
+--- a/aiter/ops/flydsl/kernels/gdn/prefill_front.py
++++ b/aiter/ops/flydsl/kernels/gdn/prefill_front.py
+@@ -26,6 +26,9 @@ import flydsl.compiler as flyc
+ import flydsl.expr as fx
+ from flydsl.expr import range_constexpr
+ 
++from flydsl._mlir.dialects.rocdl import rsq as _rocdl_rsq
++from flydsl.expr.typing import T
++
+ from aiter.ops.flydsl.kernels.act import sigmoid_f32
+ from aiter.ops.flydsl.kernels.dpp_utils import row16_sum_f32
+ from aiter.ops.flydsl.kernels.tensor_shim import (
+@@ -35,6 +38,7 @@ from aiter.ops.flydsl.kernels.tensor_shim import (
+     buf_scalar_load,
+     ptr_buf_tensor,
+ )
++from aiter.ops.flydsl.kernels.tensor_shim import _to_raw as _raw
+ 
+ _D = 128
+ _OCT = 8  # channels per thread: one 16-byte vector
+@@ -73,14 +77,24 @@ def _load8(view, unit_idx):
+ 
+ 
+ def create_gdn_prefill_front_kernel(
+-    num_k_heads: int, num_v_heads: int, l2_eps: float = 1e-6, flag_bytes: bool = False
++    num_k_heads: int,
++    num_v_heads: int,
++    l2_eps: float = 1e-6,
++    flag_bytes: bool = False,
++    packed: bool = False,
+ ):
+     """``flag_bytes``: has_initial_state holds one byte per sequence (bool or uint8)
+-    instead of an int32, so callers pass a bool tensor without a conversion launch."""
++    instead of an int32, so callers pass a bool tensor without a conversion launch.
++
++    ``packed``: the grid rows are groups of ``_NT // 16`` entries of the batch's
++    ``_TG``-token chunk grid instead of one 128-token chunk each. Every 16-lane token
++    group takes its own (sequence, 8-token chunk) entry, so short sequences share a
++    workgroup instead of leaving 15 of its 16 token groups idle."""
+     H, HV, D = num_k_heads, num_v_heads, _D
+     QK_DIM = 2 * H * D
+     NG = 2 * H + HV
+     name = f"gdn_prefill_front_h{H}x{HV}_d{D}" + ("_b8" if flag_bytes else "")
++    name += "_pk" if packed else ""
+ 
+     @flyc.kernel(name=name, known_block_size=[_NT, 1, 1])
+     def kernel(
+@@ -98,6 +112,7 @@ def create_gdn_prefill_front_kernel(
+         v_mem: fx.Tensor,  # bf16 [T, HV, D]
+         x_row_units: fx.Int32,  # qkvz row stride in 16-byte units
+         conv_slot_bytes: fx.Int64,  # conv state slot stride in bytes
++        num_entries: fx.Int32,  # entries of the chunk grid (packed: 8-token chunks)
+     ):
+         # 16-byte views: one unit = 8 bf16 = 4 i32
+         x = ptr_buf_tensor(x_mem, fx.BFloat16, unit_elems=_OCT)
+@@ -108,21 +123,41 @@ def create_gdn_prefill_front_kernel(
+ 
+         tid = fx.thread_idx.x
+         grp = fx.block_idx.x
+-        seq = _sload_i32(seq_ids_mem, fx.block_idx.y)
+-        chunk = _sload_i32(chunk_ids_mem, fx.block_idx.y)
+-        start = _sload_i32(cu_mem, seq)
+-        seqlen = _sload_i32(cu_mem, seq + fx.Int32(1)) - start
+-        slot_out = _sload_i32(cache_idx_mem, seq)
+-        slot_in = _sload_i32(cache_idx_in_mem, seq)
+-        if fx.const_expr(flag_bytes):
+-            flags = ptr_buf_tensor(has_init_mem, fx.Uint8)
+-            has_init = fx.Uint8(flags[seq]).to(fx.Int32) != fx.Int32(0)
+-        else:
+-            has_init = _sload_i32(has_init_mem, seq) != fx.Int32(0)
+-
+         oct_ = tid % fx.Int32(_LANES_PER_TOK)
+         tgi = tid // fx.Int32(_LANES_PER_TOK)
+-        tok0 = chunk * fx.Int32(CHUNK_TOKENS) + tgi * fx.Int32(_TG)
++        if fx.const_expr(packed):
++            # per token group (non-uniform): its own sequence and 8-token chunk
++            entry = fx.block_idx.y * fx.Int32(_NT // _LANES_PER_TOK) + tgi
++            has_entry = entry < num_entries
++            e = has_entry.select(entry, fx.Int32(0))
++            seq = fx.Int32(ptr_buf_tensor(seq_ids_mem, fx.Int32)[e])
++            chunk = fx.Int32(ptr_buf_tensor(chunk_ids_mem, fx.Int32)[e])
++            cu = ptr_buf_tensor(cu_mem, fx.Int32)
++            start = fx.Int32(cu[seq])
++            seqlen = fx.Int32(cu[seq + fx.Int32(1)]) - start
++            slot_out = fx.Int32(ptr_buf_tensor(cache_idx_mem, fx.Int32)[seq])
++            slot_in = fx.Int32(ptr_buf_tensor(cache_idx_in_mem, fx.Int32)[seq])
++            if fx.const_expr(flag_bytes):
++                flags = ptr_buf_tensor(has_init_mem, fx.Uint8)
++                has_init = fx.Uint8(flags[seq]).to(fx.Int32) != fx.Int32(0)
++            else:
++                has_init = fx.Int32(ptr_buf_tensor(has_init_mem, fx.Int32)[seq]) != fx.Int32(0)
++            tok0 = chunk * fx.Int32(_TG)
++            first_group = chunk == fx.Int32(0)
++        else:
++            seq = _sload_i32(seq_ids_mem, fx.block_idx.y)
++            chunk = _sload_i32(chunk_ids_mem, fx.block_idx.y)
++            start = _sload_i32(cu_mem, seq)
++            seqlen = _sload_i32(cu_mem, seq + fx.Int32(1)) - start
++            slot_out = _sload_i32(cache_idx_mem, seq)
++            slot_in = _sload_i32(cache_idx_in_mem, seq)
++            if fx.const_expr(flag_bytes):
++                flags = ptr_buf_tensor(has_init_mem, fx.Uint8)
++                has_init = fx.Uint8(flags[seq]).to(fx.Int32) != fx.Int32(0)
++            else:
++                has_init = _sload_i32(has_init_mem, seq) != fx.Int32(0)
++            tok0 = chunk * fx.Int32(CHUNK_TOKENS) + tgi * fx.Int32(_TG)
++            first_group = (chunk == fx.Int32(0)) & (tgi == fx.Int32(0))
+ 
+         is_q = grp < fx.Int32(H)
+         is_k = (grp >= fx.Int32(H)) & (grp < fx.Int32(2 * H))
+@@ -133,7 +168,10 @@ def create_gdn_prefill_front_kernel(
+         )
+         ch_u = ch0 // fx.Int32(_OCT) + oct_  # my 8 channels, in 16-byte units
+ 
+-        active = (chunk * fx.Int32(CHUNK_TOKENS) < seqlen) & (slot_in >= fx.Int32(0))
++        if fx.const_expr(packed):
++            active = has_entry & (slot_in >= fx.Int32(0))
++        else:
++            active = (chunk * fx.Int32(CHUNK_TOKENS) < seqlen) & (slot_in >= fx.Int32(0))
+         if active:
+             # conv taps of my 8 channels: w[c*4 + j], 32 values in 4 units
+             wv = []
+@@ -180,18 +218,22 @@ def create_gdn_prefill_front_kernel(
+                 for t in range_constexpr(_TG):
+                     ys = []
+                     for c in range_constexpr(_OCT):
+-                        acc = fx.Float32(0.0)
+-                        for j in range_constexpr(4):
+-                            acc = acc + rows[t + j][c] * wv[c * 4 + j]
++                        # fused multiply-add over the taps (v_pk_fma_f32 after SLP); the
++                        # products stay unrounded as in the separate mul + add
++                        acc = rows[t][c] * wv[c * 4]
++                        for j in range_constexpr(1, 4):
++                            acc = fx.math.fma(rows[t + j][c], wv[c * 4 + j], acc)
+                         ys.append(_bf16_round(acc * sigmoid_f32(acc)))
+                     ovec = _pack8(ys)
+                     # q/k heads only (uniform per workgroup): v heads skip the norm
+                     if is_qk:
+-                        ss = fx.Float32(0.0)
+-                        for c in range_constexpr(_OCT):
+-                            ss = ss + ys[c] * ys[c]
++                        ss = ys[0] * ys[0]
++                        for c in range_constexpr(1, _OCT):
++                            ss = fx.math.fma(ys[c], ys[c], ss)
+                         ss = row16_sum_f32(ss)
+-                        inv = fx.Float32(1.0) / fx.math.sqrt(ss + fx.Float32(l2_eps))
++                        # hardware rsqrt (v_rsq_f32, 1 ulp): the exact sqrt + divide is
++                        # ~20 VALU per token
++                        inv = fx.Float32(_rocdl_rsq(T.f32, _raw(ss + fx.Float32(l2_eps))))
+                         ovec = _pack8([_bf16_round(ys[c] * inv) for c in range(_OCT)])
+                     tok = tok0 + fx.Int32(t)
+                     gtok = start + tok
+@@ -213,13 +255,10 @@ def create_gdn_prefill_front_kernel(
+                     if in_seq & is_v:
+                         buf_copy_store(out_v, v_u, ovec, fx.Int32, 4)
+ 
+-            # Final conv state, by the chunk-0 / token-group-0 threads. They read the
+-            # initial state above, so the in-place update needs no barrier.
+-            if (
+-                (chunk == fx.Int32(0))
+-                & (tgi == fx.Int32(0))
+-                & (slot_out >= fx.Int32(0))
+-            ):
++            # Final conv state, by the threads of the sequence's first token group.
++            # Only they read the initial state above, so the in-place update needs no
++            # barrier.
++            if first_group & (slot_out >= fx.Int32(0)):
+                 news = []
+                 tail = []
+                 for k3 in range_constexpr(3):
+@@ -263,6 +302,7 @@ def create_gdn_prefill_front_kernel(
+         x_row_units: fx.Int32,
+         conv_slot_bytes: fx.Int64,
+         total_chunks: fx.Int32,
++        grid_rows: fx.Int32,
+         stream: fx.Stream,
+     ):
+         kernel(
+@@ -280,7 +320,8 @@ def create_gdn_prefill_front_kernel(
+             v_mem,
+             x_row_units,
+             conv_slot_bytes,
+-        ).launch(grid=(NG, total_chunks, 1), block=(_NT, 1, 1), stream=stream)
++            total_chunks,
++        ).launch(grid=(NG, grid_rows, 1), block=(_NT, 1, 1), stream=stream)
+ 
+     launch.compile_hints = {
+         "llvm_options": {
+@@ -291,4 +332,7 @@ def create_gdn_prefill_front_kernel(
+     return launch
+ 
+ 
+-__all__ = ["CHUNK_TOKENS", "create_gdn_prefill_front_kernel"]
++GROUP_TOKENS = _TG  # packed grid: entries of this many tokens
++GROUPS_PER_ROW = _NT // _LANES_PER_TOK  # packed grid: entries per workgroup
++
++__all__ = ["CHUNK_TOKENS", "GROUP_TOKENS", "GROUPS_PER_ROW", "create_gdn_prefill_front_kernel"]
+diff --git a/op_tests/test_causal_conv1d_prefill_split_qkv.py b/op_tests/test_causal_conv1d_prefill_split_qkv.py
+index 97f0089..b0abb6b 100644
+--- a/op_tests/test_causal_conv1d_prefill_split_qkv.py
++++ b/op_tests/test_causal_conv1d_prefill_split_qkv.py
+@@ -909,6 +909,71 @@ def test_gdn_prefill_front_accumulates_products_in_fp32():
+     assert q[0, 1].abs().min() > 0, "cancelled products: q is zero"
+ 
+ 
++_PACK_LAYOUTS = {
++    "long+40x1": [300] + [1] * 40,
++    "mixed_short": [1, 2, 3, 5, 8, 9, 15, 16, 17, 1, 2, 31, 7, 1, 64, 4],
++    "64x1": [1] * 64,
++    "short+long+short": [2] * 20 + [500] + [1, 3] * 10,
++}
++
++
++@_gdn_front_only
++@pytest.mark.parametrize("layout", sorted(_PACK_LAYOUTS))
++@pytest.mark.parametrize("flags", ["none", "all", "mixed"])
++@pytest.mark.parametrize("num_k_heads,num_v_heads", [(8, 24), (16, 48)])
++def test_gdn_prefill_front_packed_matches_unpacked(
++    monkeypatch, layout, flags, num_k_heads, num_v_heads
++):
++    """The packed grid (8-token chunks of short sequences share a workgroup) computes
++    every token exactly as the 128-token grid does: q/k/v and the conv state are
++    bit-identical, with padding and separate source / destination slots."""
++    import aiter.ops.flydsl.gdn_prefill as gp
++    from aiter.ops.prefill_batch_metadata import build_causal_conv_prefill_metadata
++
++    lens = _PACK_LAYOUTS[layout]
++    cu = [0] + list(itertools.accumulate(lens))
++    qkvz, w, cs, _, _, qsl = make_gdn_front_inputs(cu, num_k_heads, num_v_heads, True)
++    n = len(lens)
++    hi = {
++        "none": torch.zeros(n, dtype=torch.bool, device="cuda"),
++        "all": torch.ones(n, dtype=torch.bool, device="cuda"),
++        "mixed": torch.arange(n, device="cuda") % 3 == 1,
++    }[flags]
++    # slot 0 of the pool stays untouched: sequence 1 is padding (source -1), sequence 2
++    # writes no state (destination -1), sequence 3 reads a shared read-only slot
++    dst = torch.arange(1, n + 1, dtype=torch.int32, device="cuda")
++    src = dst.clone()
++    src[1] = -1
++    dst[2] = -1
++    src[3] = n + 1
++    md = build_causal_conv_prefill_metadata(
++        lens, query_start_loc=qsl, block_sizes=(8, 128)
++    )
++    used = []
++    orig = gp._launcher
++
++    def spy(*args):
++        used.append(args[-1])
++        return orig(*args)
++
++    monkeypatch.setattr(gp, "_launcher", spy)
++    outs = {}
++    for mode, saving in (("packed", -1.0), ("grid128", 2.0)):
++        monkeypatch.setattr(gp, "_PACK_MIN_SAVING", saving)
++        cs_work = cs.clone()
++        q, k, v = gp.flydsl_gdn_prefill_front(
++            qkvz, w, cs_work, dst, hi, qsl, num_k_heads, num_v_heads, md,
++            qkvz_layout="flat", cache_indices_in=src,
++        )
++        outs[mode] = (q, k, v, cs_work)
++    assert used == [True, False], used
++    live = torch.ones(cu[-1], dtype=torch.bool, device="cuda")
++    live[cu[1] : cu[2]] = False  # padding: no output
++    for name, a, b in zip(("q", "k", "v"), outs["packed"][:3], outs["grid128"][:3]):
++        assert torch.equal(a[0, live], b[0, live]), f"packed {name} differs"
++    assert torch.equal(outs["packed"][3], outs["grid128"][3]), "packed conv state differs"
++
++
+ @_gdn_front_only
+ def test_gdn_prefill_front_metadata_and_placement():
+     """A ragged batch (one long sequence, many short ones) matches the reference.

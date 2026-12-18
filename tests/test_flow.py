@@ -168,3 +168,64 @@ class FlowTest(DoomTestCase):
         self.doom("ms", "revoke", "-t", "r1")
         self.assertEqual(self.doom("status", "-t", "r1")["milestones"], [])
         self.doom("audit", "-t", "r1")
+
+
+class ExternalBenchFileTest(DoomTestCase):
+    def test_editing_an_external_bench_script_needs_refreeze(self):
+        import shutil
+
+        repo = self.toy_repo()
+        ext = os.path.join(self.tmp, "harness")
+        os.makedirs(ext)
+        bench = os.path.join(ext, "bench_ext.py")
+        shutil.copy(os.path.join(repo, "bench.py"), bench)
+        self.toy_task("x1", repo=repo, extra={"commands": {"bench": "PYTHONPATH={wt} python3 %s" % bench,
+                                                          "correctness": "python3 tests/test_kernel.py"}})
+        self.doom("freeze", "-t", "x1")
+        self.doom("lane", "new", "a", "-t", "x1")
+        self.doom("try", "-t", "x1", "--lane", "a", "--idea", "same", "--expect", "0.1", "--no-bench")
+        with open(bench, "a") as f:
+            f.write("# measurement method changed\n")
+        self.doom("try", "-t", "x1", "--lane", "a", "--idea", "same", "--expect", "0.1", "--no-bench", expect=3)
+        self.doom("freeze", "-t", "x1", "--refreeze")
+        self.doom("try", "-t", "x1", "--lane", "a", "--idea", "same", "--expect", "0.1", "--no-bench")
+
+
+class EngagementEvidenceFlowTest(DoomTestCase):
+    def test_missing_pattern_refused_early_then_regate_from_logs(self):
+        self.toy_task("e1", extra={"gates": {"spec": "notify", "plan": "notify",
+                                             "engage": {"level": "observed", "log_patterns": []}}})
+        self.doom("freeze", "-t", "e1")
+        self.doom("lane", "new", "fast", "-t", "e1")
+        sh(self.wt("e1", "fast"), "sed", "-i", 's/DEFAULT_IMPL = "naive"/DEFAULT_IMPL = "fast"/', "kernel.py")
+        r = self.doom("try", "-t", "e1", "--lane", "fast", "--idea", "fast", "--expect", "1.2")
+        self.assertIn("no engagement evidence pattern", r["engage_warning"])
+        self.doom("ms", "plan", "fast", "--expect", "1.2", "--lanes", "fast", "-t", "e1")
+        self.doom("ms", "prep", "--lane", "fast", "-t", "e1", expect=3)      # refused before any A/B
+        info = self.doom("lane", "set", "fast", "-t", "e1", "--engage", "no such line")
+        self.assertEqual(info["engage"], ["no such line"])                   # lane set keeps --engage
+        r = self.doom("try", "-t", "e1", "--lane", "fast", "--idea", "fast", "--expect", "1.2")
+        self.assertIn("matched", r["engage_warning"])
+        p = self.doom("ms", "prep", "--lane", "fast", "-t", "e1", expect=1)
+        self.assertEqual(p["inc"]["verdict"], "accepted")
+        self.doom("ms", "close", "-t", "e1", "--what", "a", "--why", "b", "--next", "c", expect=3)
+        self.doom("lane", "set", "fast", "-t", "e1", "--engage", r"\[toy\] impl=fast")
+        runs = os.path.join(os.environ["DOOM_HOME"], "tasks", "e1", "runs")
+        log = os.path.join(runs, sorted(d for d in os.listdir(runs) if d.startswith("u"))[-1], "stdout.log")
+        orig = open(log).read()
+        with open(log, "a") as f:
+            f.write("[toy] impl=fast\n")
+        self.doom("ms", "regate", "--lane", "fast", "-t", "e1", expect=1)   # tampered log: refused
+        with open(log, "w") as f:
+            f.write(orig)
+        g = self.doom("ms", "regate", "--lane", "fast", "-t", "e1")
+        self.assertEqual([x["result"] for x in g["gates"] if x["gate"] == "engage"], ["pass"])
+        self.assertEqual(g["blocking"], [])
+        self.doom("ms", "close", "-t", "e1", "--what", "a", "--why", "b", "--next", "c")
+
+    def test_reworded_promise_is_not_a_deviation(self):
+        from doom.ms import _same_step
+
+        self.assertTrue(_same_step("conv 和平方和改用 FMA（v_pk_fma_f32），rsqrt 直接用 v_rsq_f32",
+                                   "conv 与平方和用 FMA（v_pk_fma_f32），rsqrt 用 v_rsq_f32"))
+        self.assertFalse(_same_step("把多个短序列打包进一个 WG", "L2 norm 用 rsqrt"))

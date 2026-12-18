@@ -121,3 +121,14 @@ class OneSentenceContractTest(DoomTestCase):
         import os
         rep = open(os.path.join(os.environ["DOOM_HOME"], "tasks", "k3", "reports", "REPORT.md"), encoding="utf-8").read()
         self.assertIn("dropped（预期低于门槛）", rep)
+
+    def test_spec_lists_scoped_knowledge_cards(self):
+        it = intent.parse("优化 /x/aiter 里的 prefill front kernel（gfx942，MI308X），kernel 延迟降 10%")
+        cfg, qs = intent.draft_config(it)
+        names = [h["name"] for h in intent.related_cards(it, cfg)]
+        self.assertIn("memset-evictor-downclocks-gfx", names)
+        self.assertNotIn("sdma-ar-overlap-chunked-prefill", names)      # comm-overlap card, sglang only
+        self.assertIn("6. 相关经验", intent.spec_text(it, cfg, qs, intent.related_cards(it, cfg)))
+        it = intent.parse("优化 sglang 的 all-reduce overlap，TP2 prefill 吞吐提升 10%")
+        cfg, _ = intent.draft_config(it)
+        self.assertIn("sdma-ar-overlap-chunked-prefill", [h["name"] for h in intent.related_cards(it, cfg)])

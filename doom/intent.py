@@ -301,7 +301,8 @@ def draft_config(intent: Dict[str, Any], repos: Optional[List[str]] = None) -> T
     return cfg, qs
 
 
-def spec_text(intent: Dict[str, Any], cfg: Dict[str, Any], qs: List[Dict[str, Any]]) -> str:
+def spec_text(intent: Dict[str, Any], cfg: Dict[str, Any], qs: List[Dict[str, Any]],
+              related: Optional[List[Dict[str, Any]]] = None) -> str:
     """The single spec gate, in five parts: understanding & assumptions, open questions,
     performance target & reference, accuracy reference, push target."""
     m = cfg["metric"]
@@ -335,6 +336,12 @@ def spec_text(intent: Dict[str, Any], cfg: Dict[str, Any], qs: List[Dict[str, An
             git["url"], " 分支 %s" % git["branch"] if git.get("branch") else "（分支默认 doom/<task>/milestones）"))
     else:
         lines.append("5. 推送目标：（未给出）推荐：%s" % (gitq["recommend"] if gitq else "只在本地 tag"))
+    if related is not None:
+        if related:
+            lines.append("6. 相关经验（开工前读；是否采纳写进第一份 brief）：")
+            lines += ["   - [%s] %s：%s" % (h.get("kind"), h["name"], h.get("summary", "")) for h in related]
+        else:
+            lines.append("6. 相关经验：经验库里没有适用的卡")
     return "\n".join(lines)
 
 
@@ -351,3 +358,56 @@ def orchestrator_prompt(task_id_: str, text: str, skills_dir: str, follow_up: bo
         "4. 退出码 3 表示被守卫拒绝：按提示处理，不要绕过。\n"
         "5. 每完成一个里程碑，用 `doom brief` 做一次 ≤10 行的汇报。"
     ) % {"tid": task_id_, "head": head, "skills": skills_dir}
+
+
+def _card_applies(meta: Dict[str, Any], intent: Dict[str, Any], cfg: Dict[str, Any], gfx: Optional[str]) -> bool:
+    """Scope filter: a card is offered only where its ``applies`` says it holds."""
+    ap = meta.get("applies") or {}
+    gl = ap.get("gfx") or []
+    gl = [gl] if isinstance(gl, str) else gl
+    if gfx and gl and gfx not in gl:
+        return False
+    kind = cfg.get("kind")
+    text = (intent.get("text") or "").lower()
+    cat = str(ap.get("category") or "")
+    if cat == "kernel" and kind not in ("kernel", "layer"):
+        return False
+    if cat not in ("", "measurement", "kernel", "any"):
+        hints = intent.get("category_hints") or []
+        if cat not in hints and not (kind == "pipeline" and not hints):
+            return False
+    fw = str(ap.get("framework") or "").lower()
+    if fw not in ("", "any"):
+        task_fw = str((cfg.get("serving") or {}).get("framework") or "").lower()
+        if fw != task_fw and fw not in text and not (fw == "aiter" and kind in ("kernel", "layer")):
+            return False
+    return True
+
+
+def related_cards(intent: Dict[str, Any], cfg: Dict[str, Any], limit: int = 4,
+                  min_score: float = 3.0) -> List[Dict[str, Any]]:
+    """Knowledge cards to read before starting (spec part 6): kb.search on the request, then
+    the card's own scope (gfx, category, framework); pitfalls first."""
+    from . import kb
+    from .hw import table
+
+    gfx = None
+    if intent.get("gpu_type"):
+        e = table.lookup(intent["gpu_type"])
+        gfx = (e or {}).get("gfx")
+    m = re.search(r"\bgfx\d{3,4}\b", (intent.get("text") or "").lower())
+    gfx = gfx or (m.group(0) if m else None)
+    q = " ".join([intent.get("text") or "", cfg.get("kind") or "", cfg["metric"].get("level") or "",
+                  " ".join(intent.get("category_hints") or []), gfx or ""])
+    out = []
+    for h in kb.search(q, limit=20):
+        if h["score"] < min_score:
+            continue
+        try:
+            meta = kb.load_card(h["path"])["meta"]
+        except Exception:
+            continue
+        if _card_applies(meta, intent, cfg, gfx):
+            out.append(h)
+    out.sort(key=lambda h: (h.get("kind") != "pitfall", -h["score"]))
+    return out[:limit]

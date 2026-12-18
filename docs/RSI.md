@@ -104,7 +104,14 @@ gdn8792（继续优化 PR #8792）和 gdn8804（验证 PR #8804）两次实验�
 
 每一阶段都可以单独交付；P1、P2 不涉及判定逻辑，风险最低、收益最直接，建议先做。
 
-## 6. 本次已经落地的部分
+## 6. 已经落地的部分
+
+**第二轮（front8804，在 PR #8804 之上继续优化）**：一边优化一边修 doom，共 12 个问题，详见 [examples/aiter-gdn-8804-opt](../examples/aiter-gdn-8804-opt/README.md) 第 4 节。其中属于闭环的部分：
+- P1 检索已落地：spec 第 6 部分按作用域列出相关经验卡，并记 `kb.suggested` 事件（之后可以统计采纳率）。
+- 证据层补齐：`doom hw isa`（ISA 指纹）让 kernel 内部改动也有 engagement 证据；`doom ms regate` 从已记录的日志补评 gate，不重测。
+- 新增 3 张经验卡；降频那张卡被新任务采纳并再次验证（confirms 3）。
+
+**第一轮**：
 
 - 3 张新经验卡：`memset-evictor-downclocks-gfx`、`bench-quick-must-be-case-subset`、`split-workgroup-when-fixed-cost-dominates`。
 - doom-measure skill 新增短 kernel 预热、`bench_quick` 只取 case 子集、清缓存导致降频等规则。

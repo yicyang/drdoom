@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="340" viewBox="0 0 520 340" font-family="sans-serif" font-size="12">
+<rect x="0" y="0" width="520" height="340" fill="#ffffff"/>
+<text x="260" y="20" text-anchor="middle" font-size="14" font-weight="bold">M2 增量验收（v20261218-024622-bbb6）</text>
+<line x1="70.0" y1="294.0" x2="500.0" y2="294.0" stroke="#e0e0e0"/>
+<text x="66.0" y="298.0" text-anchor="end" fill="#424242">0.92</text>
+<line x1="70.0" y1="252.3" x2="500.0" y2="252.3" stroke="#e0e0e0"/>
+<text x="66.0" y="256.3" text-anchor="end" fill="#424242">0.94</text>
+<line x1="70.0" y1="210.7" x2="500.0" y2="210.7" stroke="#e0e0e0"/>
+<text x="66.0" y="214.7" text-anchor="end" fill="#424242">0.96</text>
+<line x1="70.0" y1="169.0" x2="500.0" y2="169.0" stroke="#e0e0e0"/>
+<text x="66.0" y="173.0" text-anchor="end" fill="#424242">0.98</text>
+<line x1="70.0" y1="127.3" x2="500.0" y2="127.3" stroke="#e0e0e0"/>
+<text x="66.0" y="131.3" text-anchor="end" fill="#424242">1.00</text>
+<line x1="70.0" y1="85.7" x2="500.0" y2="85.7" stroke="#e0e0e0"/>
+<text x="66.0" y="89.7" text-anchor="end" fill="#424242">1.02</text>
+<line x1="70.0" y1="44.0" x2="500.0" y2="44.0" stroke="#e0e0e0"/>
+<text x="66.0" y="48.0" text-anchor="end" fill="#424242">1.04</text>
+<text x="14" y="169.0" text-anchor="middle" transform="rotate(-90 14 169.0)" fill="#424242">相对参考臂（越大越好）</text>
+<line x1="116.7" y1="127.4" x2="260.0" y2="72.4" stroke="#43a047" stroke-opacity="0.6"/>
+<line x1="260.0" y1="72.4" x2="403.3" y2="276.6" stroke="#e53935" stroke-opacity="0.6"/>
+<line x1="126.7" y1="127.9" x2="270.0" y2="71.9" stroke="#43a047" stroke-opacity="0.6"/>
+<line x1="270.0" y1="71.9" x2="413.3" y2="276.5" stroke="#e53935" stroke-opacity="0.6"/>
+<line x1="136.7" y1="126.5" x2="280.0" y2="71.8" stroke="#43a047" stroke-opacity="0.6"/>
+<line x1="280.0" y1="71.8" x2="423.3" y2="276.3" stroke="#e53935" stroke-opacity="0.6"/>
+<line x1="146.7" y1="127.8" x2="290.0" y2="72.1" stroke="#43a047" stroke-opacity="0.6"/>
+<line x1="290.0" y1="72.1" x2="433.3" y2="276.0" stroke="#e53935" stroke-opacity="0.6"/>
+<line x1="156.7" y1="127.6" x2="300.0" y2="72.3" stroke="#43a047" stroke-opacity="0.6"/>
+<line x1="300.0" y1="72.3" x2="443.3" y2="277.1" stroke="#e53935" stroke-opacity="0.6"/>
+<line x1="166.7" y1="127.4" x2="310.0" y2="72.0" stroke="#43a047" stroke-opacity="0.6"/>
+<line x1="310.0" y1="72.0" x2="453.3" y2="276.7" stroke="#e53935" stroke-opacity="0.6"/>
+<circle cx="403.3" cy="276.6" r="4.5" fill="#4e79a7"><title>F 块1 0.928 ok</title></circle>
+<circle cx="116.7" cy="127.4" r="4.5" fill="#4e79a7"><title>P 块1 1 ok</title></circle>
+<circle cx="260.0" cy="72.4" r="4.5" fill="#4e79a7"><title>C 块1 1.03 ok</title></circle>
+<circle cx="126.7" cy="127.9" r="4.5" fill="#4e79a7"><title>P 块2 1 ok</title></circle>
+<circle cx="270.0" cy="71.9" r="4.5" fill="#4e79a7"><title>C 块2 1.03 ok</title></circle>
+<circle cx="413.3" cy="276.5" r="4.5" fill="#4e79a7"><title>F 块2 0.928 ok</title></circle>
+<circle cx="280.0" cy="71.8" r="4.5" fill="#4e79a7"><title>C 块3 1.03 ok</title></circle>
+<circle cx="423.3" cy="276.3" r="4.5" fill="#4e79a7"><title>F 块3 0.929 ok</title></circle>
+<circle cx="136.7" cy="126.5" r="4.5" fill="#4e79a7"><title>P 块3 1.00 ok</title></circle>
+<circle cx="290.0" cy="72.1" r="4.5" fill="#4e79a7"><title>C 块4 1.03 ok</title></circle>
+<circle cx="146.7" cy="127.8" r="4.5" fill="#4e79a7"><title>P 块4 1 ok</title></circle>
+<circle cx="433.3" cy="276.0" r="4.5" fill="#4e79a7"><title>F 块4 0.929 ok</title></circle>
+<circle cx="156.7" cy="127.6" r="4.5" fill="#4e79a7"><title>P 块5 1 ok</title></circle>
+<circle cx="443.3" cy="277.1" r="4.5" fill="#4e79a7"><title>F 块5 0.928 ok</title></circle>
+<circle cx="300.0" cy="72.3" r="4.5" fill="#4e79a7"><title>C 块5 1.03 ok</title></circle>
+<circle cx="453.3" cy="276.7" r="4.5" fill="#4e79a7"><title>F 块6 0.928 ok</title></circle>
+<circle cx="310.0" cy="72.0" r="4.5" fill="#4e79a7"><title>C 块6 1.03 ok</title></circle>
+<circle cx="166.7" cy="127.4" r="4.5" fill="#4e79a7"><title>P 块6 1 ok</title></circle>
+<text x="141.7" y="312.0" text-anchor="middle" font-weight="bold">P</text>
+<text x="285.0" y="312.0" text-anchor="middle" font-weight="bold">C</text>
+<text x="428.3" y="312.0" text-anchor="middle" font-weight="bold">F</text>
+<rect x="370" y="28" width="130" height="16" rx="3" fill="#2e7d32"/>
+<text x="435" y="40" text-anchor="middle" fill="#ffffff">accepted</text>
+<text x="70" y="332" fill="#616161" font-size="10">块配对：6 升 / 6 降（空心 = void）</text>
+</svg>

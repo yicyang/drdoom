@@ -240,3 +240,16 @@ def run_design(task, verify_id: str, arms: Dict[str, str], blocks: int, unit_fn:
             if wait_s:
                 sleep(wait_s)
     return units
+
+
+def real_but_small(d: Dict[str, Any]) -> bool:
+    """A flat verdict whose gain is consistent (sign test passes) and well above the noise:
+    real, only below metric.min_improve."""
+    r, noise = d.get("r"), d.get("noise") or 0.0
+    return (d.get("verdict") == "flat" and r is not None and r > 1.0 and (r - 1.0) > 2 * noise
+            and (d.get("n_pos") or 0) >= (d.get("k_min") or 1 << 30))
+
+
+SMALL_GAIN_HINT = ("真实但低于 metric.min_improve：不要重测，也不要事后降门槛。两条正路：1）撤回本计划"
+                   "（ms drop --why），保留 lane，和下一项改动合并成一个里程碑再验收；2）如果这个量级本来就是目标，"
+                   "下一个计划之前用 doom set metric.min_improve=<值> --why 记一次球门变动（报告会列出）")

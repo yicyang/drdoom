@@ -187,7 +187,8 @@ def cmd_lane(a, out: Out) -> None:
         out.emit(info, "lane %s：worktree %s" % (a.name, info["repos"]))
     elif a.action == "set":
         out.emit(ms.lane_set(t, a.name, env=_kv(a.env) if a.env else None,
-                             overlays=a.overlay if a.overlay else None, allowed_env=a.allow_env))
+                             overlays=a.overlay if a.overlay else None, allowed_env=a.allow_env,
+                             engage=a.engage))
     else:
         out.emit({"lanes": ms.lanes(t)})
 
@@ -201,7 +202,8 @@ def cmd_try(a, out: Out) -> None:
     out.emit(d, "try [%s] %s：%s；自测（未配对，非官方，%s，GPU %s）%s%s" % (
         a.lane, a.idea, d["status"], d.get("bench", "-"), d.get("gpus"),
         util.fmt_pct(sr) if sr else d.get("void_reason") or "",
-        "\n警告：%s" % d["warning"] if d.get("warning") else ""))
+        "\n警告：%s" % d["warning"] if d.get("warning") else "")
+        + ("\n证据：%s" % d["engage_warning"] if d.get("engage_warning") else ""))
     if d["status"] != "ok":
         raise CheckFailed("try failed: %s" % (d.get("void_reason") or d.get("correctness")))
 
@@ -333,11 +335,20 @@ def cmd_ms(a, out: Out) -> None:
         if inc.get("regress_cases"):
             print("逐 case 回退（close 前需要人决定，gate regress-M%d）：%s" % (d["n"], "，".join(
                 "%s %s" % (c["key"].split("/")[0], util.fmt_pct(c["r"])) for c in inc["regress_cases"])))
+        from . import verify as verify_mod
+
+        if verify_mod.real_but_small(inc) and not a.json:
+            print("提示：" + verify_mod.SMALL_GAIN_HINT)
         if inc.get("verdict") != "accepted":
             raise CheckFailed("milestone not acceptable: verdict %s" % inc.get("verdict"))
         if d["blocking"]:
             raise CheckFailed("verdict accepted but gates block: %s" % ", ".join(
                 "%s=%s" % (g["gate"], g["result"]) for g in d["blocking"]))
+    elif act == "regate":
+        d = ms.regate(t, a.lane, a.n)
+        out.emit(d, "M%d gate 重评（基于已记录的单元日志，不重测）：%s\n阻断：%s" % (
+            d["n"], ", ".join("%s=%s" % (g["gate"], g["result"]) for g in d["gates"]),
+            ", ".join("%s=%s" % (g["gate"], g["result"]) for g in d["blocking"]) or "无"))
     elif act == "review":
         out.emit(ms.review(t, a.n, a.reviewer, a.findings or "", a.outcome))
     elif act == "close":
@@ -483,6 +494,11 @@ def next_action(t: Task) -> Dict[str, Any]:
         return act("try_or_prep", "doom try --lane <L> --idea ... ; then doom ms prep --lane <L>",
                    "M%d planned, not verified" % pl["n"])
     if prep["inc"].get("verdict") != "accepted":
+        from . import verify as verify_mod
+
+        if verify_mod.real_but_small(prep["inc"]):
+            return act("combine_or_drop", 'doom ms drop --why "..."  # keep the lane, stack it with the next change',
+                       verify_mod.SMALL_GAIN_HINT)
         return act("iterate", "doom try --lane <L> ...", "last verdict %s" % prep["inc"].get("verdict"))
     if any(g["gate"] == "review" for g in prep["gates"]):
         return act("review", "doom ms review --n %d --outcome ..." % pl["n"], "gain far above prediction")
@@ -709,7 +725,9 @@ def cmd_prompt(a, out: Out) -> None:
         it = intent_mod.parse(text)
         cfg, qs = intent_mod.draft_config(it, a.repo)
         tid = a.id or intent_mod.task_id(it)
-        spec = intent_mod.spec_text(it, cfg, qs)
+        related = intent_mod.related_cards(it, cfg)
+        spec = intent_mod.spec_text(it, cfg, qs, related)
+        result.update(related=[h["name"] for h in related])
         result.update(task=tid, intent={k: v for k, v in it.items() if k != "evidence"},
                       evidence=it.get("evidence"), questions=qs, config=cfg)
         if a.dry_run and not a.run:
@@ -722,6 +740,8 @@ def cmd_prompt(a, out: Out) -> None:
             util.write_json(t.path("notes", "intent.json"), result)
             util.write_text(t.path("SPEC.md"), _spec_md(t) + "\n## doom prompt 解析\n\n" + spec + "\n")
             t.events.append("intent", {"text": text, "parsed": result["intent"], "questions": qs})
+            if related:
+                t.events.append("kb.suggested", {"step": "spec", "cards": result["related"]})
             t.events.append("brief", {"text": spec, "ask": True, "gate": "spec"})
             if a.yes:
                 t.events.append("decide", {"text": "用户用 --yes 接受全部推荐答案", "gate": "spec",
@@ -772,6 +792,18 @@ def cmd_hw(a, out: Out) -> None:
             res["saved_to"] = hwt.save_calibration(name, res)
             res["saved_as"] = name
         out.emit(res)
+    elif a.action == "isa":
+        from .hw import isa
+
+        if not a.paths:
+            raise DoomError("doom hw isa <code object | FlyDSL cache dir | ...> [--kernel <substr>]")
+        seen = isa.fingerprint(a.paths, a.kernel or "")
+        text = "\n".join(isa.lines(seen)) or "（没有找到 AMDGPU code object）"
+        if a.hist:
+            for name, st in sorted(seen.items()):
+                top = sorted(st.get("hist", {}).items(), key=lambda kv: -kv[1])[:24]
+                text += "\n%s: %s" % (name, " ".join("%s:%d" % kv for kv in top))
+        out.emit({"kernels": seen}, text)
     else:
         out.emit(hwt.lookup(a.gpu) if a.gpu else hwt.GPUS)
 
@@ -981,6 +1013,10 @@ def build_parser() -> argparse.ArgumentParser:
     m = msub.add_parser("prep", parents=[common])
     m.add_argument("--lane", required=True)
     m.add_argument("--force", action="store_true")
+    m = msub.add_parser("regate", parents=[common],
+                        help="re-evaluate the engagement gate from the recorded unit logs (no new samples)")
+    m.add_argument("--lane", required=True)
+    m.add_argument("--n", type=int)
     m = msub.add_parser("review", parents=[common])
     m.add_argument("--n", type=int, required=True)
     m.add_argument("--reviewer", default="reviewer")
@@ -1061,7 +1097,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dry-run", action="store_true", help="only show the parse / agent command")
 
     s = add("hw", cmd_hw, "hardware table / calibration")
-    s.add_argument("action", choices=("show", "calibrate"))
+    s.add_argument("action", choices=("show", "calibrate", "isa"))
+    s.add_argument("paths", nargs="*", help="isa: code objects, FlyDSL cache pickles / dirs, MLIR text")
+    s.add_argument("--kernel", help="isa: kernel-name substring")
+    s.add_argument("--hist", action="store_true", help="isa: opcode histogram")
     s.add_argument("--gpu")
     s.add_argument("--device", type=int, default=0)
     s.add_argument("--full", action="store_true")

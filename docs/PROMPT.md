@@ -93,6 +93,7 @@ doom prompt "优化 /root/workspace/aiter 里的 rmsnorm kernel，延迟降低 3
   - 用几张卡；
   - 量化任务的精度参考和容差（默认 gsm8k 5-shot greedy 200 题、容差 0.01，外加 4 类冒烟）；
   - engagement 证据、推送目标（可选）。
+- **相关经验**（第 6 部分）：从 `knowledge/cards/` 按作用域（架构、优化类别、框架）筛出的经验卡，pitfall 排前。agent 开工前读完，并在第一份 brief 里说明采纳了哪些。
 
 回答方式：
 

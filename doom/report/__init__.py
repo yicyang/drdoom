@@ -289,7 +289,18 @@ class View:
                 "strong": bool(extra.get("strong")), "source": "ms.close", "verify": None}
 
     def cum_verifies(self) -> List[Dict[str, Any]]:
-        return [self.verifies[v] for v in self.verify_order if (self.verifies[v].get("kind") == "cum")]
+        """Cumulative verifications of work that is on the line: a cum A/B run while preparing a
+        plan that was later dropped or revoked (or is still open) measured code that never landed."""
+        out = []
+        for v in self.verify_order:
+            d = self.verifies[v]
+            if d.get("kind") != "cum":
+                continue
+            n = _ms_n(d.get("n"))
+            if n is not None and n in self.milestones and self.milestones[n].get("status") != "closed":
+                continue
+            out.append(d)
+        return out
 
     def latest_cum(self, before_seq: Optional[int] = None) -> Optional[Dict[str, Any]]:
         vs = [v for v in self.cum_verifies() if before_seq is None or (v.get("_seq") or 0) <= before_seq]

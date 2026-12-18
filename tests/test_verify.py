@@ -1,5 +1,6 @@
 import itertools
 import random
+import unittest
 
 from tests.helpers import DoomTestCase
 
@@ -102,3 +103,14 @@ class DecideTest(DoomTestCase):
         for n in (4, 8, 12):
             d = verify.decide(units(ref[:n], cand[:n]), "P", "C", cfg())
             self.assertEqual(d["verdict"], "accepted", n)
+
+
+class RealButSmallTest(unittest.TestCase):
+    def test_consistent_gain_below_min_improve(self):
+        from doom.verify import real_but_small
+
+        base = {"verdict": "flat", "r": 1.018, "noise": 0.001, "n_pos": 6, "k_min": 5}
+        self.assertTrue(real_but_small(base))
+        self.assertFalse(real_but_small(dict(base, n_pos=3)))          # sign test fails
+        self.assertFalse(real_but_small(dict(base, noise=0.01)))       # within noise
+        self.assertFalse(real_but_small(dict(base, verdict="accepted")))
