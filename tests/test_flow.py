@@ -245,6 +245,30 @@ class EngagementEvidenceFlowTest(DrDoomTestCase):
         self.assertEqual(g["blocking"], [])
         self.doom("ms", "close", "-t", "e1", "--what", "a", "--why", "b", "--next", "c")
 
+    def test_regate_accuracy_reruns_only_the_accuracy_command(self):
+        flag = os.path.join(os.environ["DRDOOM_HOME"], "acc_ok")
+        acc = "python3 -c \"import os,sys; sys.exit(0 if os.path.exists('%s') else 1)\"" % flag
+        self.toy_task("e2", extra={"gates": {"spec": "notify", "plan": "notify"},
+                                   "commands": {"bench": "python3 bench.py", "accuracy": acc,
+                                                "correctness": "python3 tests/test_kernel.py"}})
+        self.doom("freeze", "-t", "e2")
+        self.doom("lane", "new", "fast", "-t", "e2", "--engage", r"\[toy\] impl=fast")
+        sh(self.wt("e2", "fast"), "sed", "-i", 's/DEFAULT_IMPL = "naive"/DEFAULT_IMPL = "fast"/', "kernel.py")
+        self.doom("try", "-t", "e2", "--lane", "fast", "--idea", "fast", "--expect", "1.2")
+        self.doom("ms", "plan", "fast", "--expect", "1.2", "--lanes", "fast", "-t", "e2")
+        p = self.doom("ms", "prep", "--lane", "fast", "-t", "e2", expect=1)
+        self.assertEqual(p["inc"]["verdict"], "accepted")
+        self.assertEqual([g["gate"] for g in p["blocking"]], ["smoke"])
+        units_before = len(Task("e2").events.filter("unit"))
+        open(flag, "w").close()                                  # the accuracy checker was fixed
+        g = self.doom("ms", "regate", "--lane", "fast", "-t", "e2", "--accuracy")
+        self.assertEqual([x["result"] for x in g["gates"] if x["gate"] == "smoke"], ["pass"])
+        self.assertEqual(g["blocking"], [])
+        self.assertEqual(len(Task("e2").events.filter("unit")), units_before)   # no new A/B samples
+        vdir = os.path.join(os.environ["DRDOOM_HOME"], "tasks", "e2", "wt", "_v")
+        self.assertEqual([d for d in os.listdir(vdir) if d.startswith("r")] if os.path.isdir(vdir) else [], [])
+        self.doom("ms", "close", "-t", "e2", "--what", "a", "--why", "b", "--next", "c")
+
     def test_reworded_promise_is_not_a_deviation(self):
         from drdoom.campaign import _same_step
 

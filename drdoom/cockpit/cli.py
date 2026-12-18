@@ -366,8 +366,8 @@ def cmd_ms(a, out: Out) -> None:
             raise CheckFailed("verdict accepted but gates block: %s" % ", ".join(
                 "%s=%s" % (g["gate"], g["result"]) for g in d["blocking"]))
     elif act == "regate":
-        d = ms.regate(t, a.lane, a.n)
-        out.emit(d, "M%d gate 重评（基于已记录的单元日志，不重测）：%s\n阻断：%s" % (
+        d = ms.regate(t, a.lane, a.n, accuracy=a.accuracy)
+        out.emit(d, "M%d gate 重评（单元日志不重测；--accuracy 重跑 accuracy 命令）：%s\n阻断：%s" % (
             d["n"], ", ".join("%s=%s" % (g["gate"], g["result"]) for g in d["gates"]),
             ", ".join("%s=%s" % (g["gate"], g["result"]) for g in d["blocking"]) or "无"))
     elif act == "review":
@@ -1087,9 +1087,11 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("--lane", required=True)
     m.add_argument("--force", action="store_true")
     m = msub.add_parser("regate", parents=[common],
-                        help="re-evaluate the engagement gate from the recorded unit logs (no new samples)")
+                        help="re-derive engagement/work gates from the recorded unit logs (no new samples)")
     m.add_argument("--lane", required=True)
     m.add_argument("--n", type=int)
+    m.add_argument("--accuracy", action="store_true",
+                   help="also re-run commands.accuracy on a fresh arm at the verified candidate commits")
     m = msub.add_parser("review", parents=[common], help="record the independent review of a prepared milestone")
     m.add_argument("--n", type=int, required=True)
     m.add_argument("--reviewer", default="reviewer")

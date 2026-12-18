@@ -720,18 +720,8 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
                                              cfg["budget"]["timeout_s"], lane=lane, tag="parity")
                 pr = _with_lease(task, run_par, exclusive=False)
             gates_res.append(g_parity.evaluate(pr, pcmd, "step" if level == "serving" else level))
-        acmd = cfg["commands"].get("accuracy")
-        if acmd:
-            # task-provided accuracy smoke (e.g. external-lifecycle benches): 0 pass, 1 fail, else unvalidated
-            def run_acc(ls):
-                env = cmd_adapter.arm_env(task, arms["C"], 13, ls.env() if ls else {})
-                return runner.record_run(task, cmd_adapter.substitute(acmd, arms["C"]),
-                                         next(iter(arms["C"]["repos"].values()), None), env,
-                                         cfg["budget"]["timeout_s"], lane=lane, tag="accuracy")
-            ar = _with_lease(task, run_acc)
-            res_ = "pass" if ar.ok else ("fail" if ar.rc == 1 else "unvalidated")
-            from drdoom.judge.gates import result as _gres
-            gates_res.append(_gres("smoke", res_, {"rc": ar.rc, "log": ar.log, "tail": ar.output[-600:]}))
+        if cfg["commands"].get("accuracy"):
+            gates_res.append(accuracy_gate(task, arms["C"], lane))
         # official measurement -------------------------------------------------------
         letters = {"F": "F", "P": "P", "C": "C"} if three else {"A": "P", "B": "C"}
         unit_arms = dict(arms)
@@ -894,10 +884,30 @@ def last_prep(task, n: int) -> Optional[Dict[str, Any]]:
     return util.read_json(os.path.join(d, files[-1][1])) if files else None
 
 
-def regate(task, lane: str, n: Optional[int] = None) -> Dict[str, Any]:
-    """Re-evaluate the engagement gate of the last official verification from its recorded
-    unit logs (hash-checked) with the lane's current evidence patterns. No new samples:
-    the verdict and the numbers stay as they are; only the gate result is re-derived."""
+def accuracy_gate(task, cand_arm: Dict[str, Any], lane: Optional[str]) -> Dict[str, Any]:
+    """Task-provided accuracy command (e.g. external-lifecycle benches) on the candidate arm:
+    exit 0 pass, 1 fail, anything else unvalidated."""
+    from drdoom.judge.gates import result as _gres
+
+    acmd = task.cfg["commands"]["accuracy"]
+
+    def run_acc(ls):
+        env = cmd_adapter.arm_env(task, cand_arm, 13, ls.env() if ls else {})
+        return runner.record_run(task, cmd_adapter.substitute(acmd, cand_arm),
+                                 next(iter(cand_arm["repos"].values()), None), env,
+                                 task.cfg["budget"]["timeout_s"], lane=lane, tag="accuracy")
+    ar = _with_lease(task, run_acc)
+    res_ = "pass" if ar.ok else ("fail" if ar.rc == 1 else "unvalidated")
+    return _gres("smoke", res_, {"rc": ar.rc, "log": ar.log, "tail": ar.output[-600:]})
+
+
+def regate(task, lane: str, n: Optional[int] = None, accuracy: bool = False) -> Dict[str, Any]:
+    """Re-evaluate the engagement and work-conservation gates of the last official verification
+    from its recorded unit logs (hash-checked), engagement with the lane's current evidence
+    patterns. No new samples: the verdict and the numbers stay as they are; only the gate results
+    are re-derived. ``accuracy`` re-runs the task's accuracy command on a fresh candidate arm
+    built from the verified commits (it does not depend on the A/B samples) and replaces the
+    smoke gate, e.g. after a harness fix to that command's checker."""
     from drdoom.ledger import evidence as engage_gate
 
     pl = current_plan(task)
@@ -919,15 +929,38 @@ def regate(task, lane: str, n: Optional[int] = None) -> Dict[str, Any]:
         if not os.path.exists(log) or util.sha256_file(log) != (u.get("evidence") or {}).get("log"):
             raise CheckFailed("unit %s: recorded log missing or modified; cannot re-gate" % u.get("run_id"))
         text = util.read_text(log)
-        u["engage"] = engage_gate.unit_evidence(text, protocol.parse(text).engages, patterns)
+        parsed = protocol.parse(text)
+        u["engage"] = engage_gate.unit_evidence(text, parsed.engages, patterns)
+        u["work"] = protocol.unit_work(parsed)
         units.append(u)
     cfg = dict(task.cfg, gates=dict(task.cfg["gates"], engage=dict(task.cfg["gates"]["engage"],
                                                                     log_patterns=patterns)))
+    level = task.cfg["metric"]["level"]
+    new: Dict[str, Dict[str, Any]] = {}
     g = g_engage.evaluate(units, "P", "C", cfg)
     g["detail"] = dict(g.get("detail") or {}, regate=True, patterns=patterns, units=len(units))
-    level = task.cfg["metric"]["level"]
-    task.events.append("gate", dict(g, verify_id=vid, level=level), lane=lane)
-    gates_res = [g if x["gate"] == "engage" else x for x in prep_out["gates"]]
+    new["engage"] = g
+    if any(x["gate"] == "work" for x in prep_out["gates"]):
+        w = g_work.evaluate(units, "P", "C", task.cfg)
+        w["detail"] = dict(w.get("detail") or {}, regate=True)
+        new["work"] = w
+    if accuracy:
+        if not task.cfg["commands"].get("accuracy"):
+            raise Refused("task has no commands.accuracy to re-run")
+        rvid = "r" + runner.new_run_id("r")[1:]
+        prune_stale_arms(task)
+        arm = build_arm(task, "C", prep_out["candidate"], rvid, env=prep_out.get("env") or {},
+                        overlays=prep_out.get("overlays") or [], lane=lane)
+        try:
+            a = accuracy_gate(task, arm, lane)
+        finally:
+            cleanup_arms(task, rvid, [arm])
+        a["detail"] = dict(a.get("detail") or {}, regate=True, commits=prep_out["candidate"])
+        new["smoke"] = a
+    for gname, gv in new.items():
+        task.events.append("gate", dict(gv, verify_id=vid, level=level), lane=lane)
+    gates_res = [new.get(x["gate"], x) for x in prep_out["gates"]]
+    gates_res += [gv for gname, gv in new.items() if not any(x["gate"] == gname for x in prep_out["gates"])]
     cfg_eff = dict(task.cfg, _review_triggered=any(x["gate"] == "review" for x in gates_res))
     prep_out.update(gates=gates_res, blocking=gates_blocking(gates_res, level, cfg_eff))
     util.write_json(task.path("milestones", "M%d" % n, "prep-%s.json" % vid), prep_out)
