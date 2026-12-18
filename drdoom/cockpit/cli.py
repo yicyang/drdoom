@@ -1226,6 +1226,22 @@ NO_REMINDERS = {"new", "config", "lease", "kb", "serve", "notify", "watch", "hw"
                 "selftest", None}
 
 
+def _interrupt_on_term() -> None:
+    """Treat SIGTERM / SIGHUP like Ctrl-C so running units are stopped and cleanup runs."""
+    import signal
+    import threading
+
+    if threading.current_thread() is not threading.main_thread():
+        return
+
+    def _raise(signum, frame):
+        raise KeyboardInterrupt("signal %d" % signum)
+
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(sig) in (signal.SIG_DFL, None):
+            signal.signal(sig, _raise)
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     p = build_parser()
     a = p.parse_args(argv)
@@ -1237,6 +1253,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     out = Out(getattr(a, "json", False))
     code = 0
     err = None
+    _interrupt_on_term()
     try:
         a.fn(a, out)
     except DrDoomError as e:

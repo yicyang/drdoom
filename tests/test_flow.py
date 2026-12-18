@@ -305,3 +305,95 @@ class SurveyTest(DrDoomTestCase):
         self.doom("survey", "--skip", "--why", "new op, no counterpart", "-t", "s2")
         self.doom("lane", "new", "fast", "-t", "s2")
         self.doom("ms", "plan", "fast", "--expect", "1.2", "--lanes", "fast", "-t", "s2")
+
+
+class WorktreeHygieneTest(DrDoomTestCase):
+    def _repo_with_submodule(self):
+        sub = os.path.join(self.tmp, "subsrc")
+        os.makedirs(sub)
+        sh(sub, "git", "init", "-q")
+        with open(os.path.join(sub, "f.txt"), "w") as f:
+            f.write("x\n")
+        sh(sub, "git", "add", "f.txt")
+        sh(sub, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "s")
+        repo = self.toy_repo()
+        sh(repo, "git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "third/sub")
+        sh(repo, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "add sub")
+        # the submodule's recorded URL now points nowhere: only the local checkout can serve it
+        sh(repo, "git", "config", "-f", ".gitmodules", "submodule.third/sub.url", "https://invalid.example/sub.git")
+        sh(repo, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "unreachable url")
+        return repo
+
+    def test_submodules_reuse_the_local_checkout_or_are_skipped(self):
+        from drdoom.lab import gitops
+
+        repo = self._repo_with_submodule()
+        wt = os.path.join(self.tmp, "wt_auto")
+        gitops.worktree_add(repo, wt, None, "HEAD")
+        self.assertTrue(os.path.exists(os.path.join(wt, "third", "sub", "f.txt")))
+        wt2 = os.path.join(self.tmp, "wt_none")
+        gitops.worktree_add(repo, wt2, None, "HEAD", submodules="none")
+        self.assertFalse(os.path.exists(os.path.join(wt2, "third", "sub", "f.txt")))
+
+    def test_stale_arms_of_a_killed_process_are_pruned(self):
+        from drdoom import campaign
+        from drdoom.lab import gitops
+
+        self.toy_task("w1")
+        t = Task("w1")
+        repo = t.cfg["repos"][0]["path"]
+        mine = campaign._vdir(t, "v-live")
+        dead = t.mkdir("wt", "_v", "v-dead")
+        with open(os.path.join(dead, ".owner"), "w") as f:
+            f.write("999999999\n")
+        gitops.worktree_add(repo, os.path.join(dead, "P", t.cfg["repos"][0]["name"]), None, "HEAD")
+        self.assertEqual(campaign.prune_stale_arms(t), ["v-dead"])
+        self.assertFalse(os.path.exists(dead))
+        self.assertTrue(os.path.exists(mine))
+        self.assertNotIn(dead, sh(repo, "git", "worktree", "list"))
+
+
+class UnitLifetimeTest(DrDoomTestCase):
+    """A unit (e.g. a bench that started a GPU server) must not outlive the doom process."""
+
+    def _wait_for(self, path, timeout=20.0):
+        import time
+
+        t0 = time.time()
+        while time.time() - t0 < timeout:
+            if os.path.exists(path):
+                with open(path) as f:
+                    if f.read().strip():
+                        return True
+            time.sleep(0.2)
+        return False
+
+    def _child_cmd(self, started, cleaned):
+        return ("trap 'echo cleaned > %s; exit 0' TERM; echo up > %s; sleep 300 & wait" % (cleaned, started))
+
+    def test_unit_gets_sigterm_when_doom_is_killed(self):
+        import signal
+        import sys
+
+        started, cleaned = os.path.join(self.tmp, "up"), os.path.join(self.tmp, "cleaned")
+        code = ("from drdoom.lab import runner; runner.run(%r, timeout_s=300)" % self._child_cmd(started, cleaned))
+        p = subprocess.Popen([sys.executable, "-c", code], cwd=os.path.dirname(os.path.dirname(__file__)))
+        self.assertTrue(self._wait_for(started))
+        p.send_signal(signal.SIGKILL)  # no handler can run: only PR_SET_PDEATHSIG reaches the unit
+        p.wait()
+        self.assertTrue(self._wait_for(cleaned), "unit survived a SIGKILLed doom")
+
+    def test_sigterm_to_doom_run_stops_the_unit(self):
+        import signal
+        import sys
+
+        self.toy_task("u1")
+        started, cleaned = os.path.join(self.tmp, "up"), os.path.join(self.tmp, "cleaned")
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        p = subprocess.Popen([sys.executable, os.path.join(root, "bin", "doom"), "run", "-t", "u1", "--",
+                              "bash", "-c", self._child_cmd(started, cleaned)],
+                             env=dict(os.environ), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertTrue(self._wait_for(started))
+        p.send_signal(signal.SIGTERM)
+        p.wait(timeout=60)
+        self.assertTrue(self._wait_for(cleaned), "doom exited on SIGTERM but left its unit running")

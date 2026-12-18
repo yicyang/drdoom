@@ -17,7 +17,7 @@ DEFAULTS: Dict[str, Any] = {
     "kind": "kernel",
     "parent": None,
     "category": None,
-    "repos": [],  # [{name, path, base, role: target|dep, scope:{allow,protect}}]
+    "repos": [],  # [{name, path, base, role: target|dep, submodules: auto|none, scope:{allow,protect}}]
     "metric": {
         "name": "latency_us",
         "direction": "min",  # min (latency) | max (throughput)
@@ -162,6 +162,8 @@ def validate(task: Dict[str, Any]) -> Tuple[List[str], List[str]]:
             errors.append("repos[].path is required")
         if r.get("role") not in ("target", "dep"):
             errors.append("repos[%s].role must be target|dep" % r.get("name"))
+        if r.get("submodules", "auto") not in ("auto", "none"):
+            errors.append("repos[%s].submodules must be auto|none" % r.get("name"))
         if r.get("name") in names:
             errors.append("duplicate repo name %r" % r.get("name"))
         names.add(r.get("name"))

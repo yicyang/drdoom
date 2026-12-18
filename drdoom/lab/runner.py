@@ -10,7 +10,18 @@ from typing import Dict, List, Optional
 
 from drdoom import util
 
-KILL_GRACE_S = 15
+KILL_GRACE_S = float(os.environ.get("DRDOOM_KILL_GRACE_S", "15"))
+
+
+def _die_with_parent() -> None:
+    """Child-side (preexec): ask the kernel to SIGTERM this process when doom dies, even by SIGKILL,
+    so a unit (a bench that owns a GPU server) never outlives the doom process holding its lease."""
+    try:
+        import ctypes
+
+        ctypes.CDLL(None, use_errno=True).prctl(1, int(signal.SIGTERM), 0, 0, 0)  # PR_SET_PDEATHSIG
+    except Exception:
+        pass
 
 
 class RunResult:
@@ -87,7 +98,7 @@ def run(cmd: str, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = Non
     logf = open(log_path, "w", encoding="utf-8") if log_path else None
     proc = subprocess.Popen(cmd, shell=True, cwd=cwd, env=env, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, start_new_session=True, text=True,
-                            errors="replace", bufsize=1)
+                            errors="replace", bufsize=1, preexec_fn=_die_with_parent)
     chunks: List[str] = []
     timed_out = False
     import threading
@@ -109,7 +120,9 @@ def run(cmd: str, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = Non
         timed_out = True
         kill_group(proc)
     except KeyboardInterrupt:
-        kill_group(proc, grace_s=3)
+        # also SIGTERM / SIGHUP to doom (cli.main maps them here): give the unit's own cleanup
+        # (e.g. a bench's EXIT trap stopping its server) the normal grace before SIGKILL
+        kill_group(proc)
         raise
     finally:
         th.join(timeout=10)

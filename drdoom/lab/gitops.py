@@ -85,7 +85,10 @@ def snapshot(wt: str, message: str, allow: Optional[List[str]] = None) -> str:
     return rev(wt)
 
 
-def worktree_add(repo: str, path: str, branch: Optional[str], base: str) -> str:
+def worktree_add(repo: str, path: str, branch: Optional[str], base: str, submodules: str = "auto") -> str:
+    """``submodules``: ``auto`` initializes them, borrowing objects from the source repo's own
+    submodule checkout (``--reference``) so a fresh worktree does not re-clone them from the network;
+    ``none`` leaves them uninitialized (e.g. when prebuilt artifacts make them unnecessary)."""
     if os.path.exists(path):
         raise DrDoomError("worktree path exists: %s" % path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -93,9 +96,27 @@ def worktree_add(repo: str, path: str, branch: Optional[str], base: str) -> str:
         git(repo, "worktree", "add", "-q", "-B", branch, path, base)
     else:
         git(repo, "worktree", "add", "-q", "--detach", path, base)
-    if os.path.exists(os.path.join(repo, ".gitmodules")):
-        git(path, "submodule", "update", "--init", "--recursive", "-q", check=False, timeout=3600)
+    if submodules != "none" and os.path.exists(os.path.join(repo, ".gitmodules")):
+        _init_submodules(repo, path)
     return path
+
+
+def _init_submodules(repo: str, path: str) -> None:
+    subs = git(path, "config", "-f", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$", check=False)
+    for line in subs.splitlines():
+        key, _, sub = line.partition(" ")
+        name = key[len("submodule."):-len(".path")]
+        local = os.path.join(repo, sub)
+        pre: List[str] = []
+        args = ["submodule", "update", "--init", "--recursive", "-q"]
+        if is_repo(local) and os.path.realpath(git(local, "rev-parse", "--show-toplevel", check=False) or "") \
+                == os.path.realpath(local):
+            # the source checkout has this submodule: reuse its objects instead of the network
+            git(path, "submodule", "init", "-q", "--", sub, check=False)
+            git(path, "config", "submodule.%s.url" % name, local, check=False)
+            args += ["--reference", local]
+            pre = ["-c", "protocol.file.allow=always"]  # git >= 2.38 blocks local clones of submodules
+        git(path, *(pre + args + ["--", sub]), check=False, timeout=3600)
 
 
 def worktree_remove(repo: str, path: str) -> None:

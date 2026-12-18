@@ -122,7 +122,53 @@ def latest_commits(task) -> Dict[str, str]:
 
 
 def _vdir(task, vid: str) -> str:
-    return task.mkdir("wt", "_v", vid)
+    d = task.mkdir("wt", "_v", vid)
+    owner = os.path.join(d, ".owner")
+    if not os.path.exists(owner):
+        util.write_text(owner, "%d\n" % os.getpid())
+    return d
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+STALE_ARM_GRACE_S = 120
+
+
+def prune_stale_arms(task) -> List[str]:
+    """Remove verification worktrees left behind by a doom process that was killed before its
+    cleanup ran (``wt/_v/<id>`` whose recorded owner is gone). Returns the removed ids."""
+    root = task.path("wt", "_v")
+    removed = []
+    if not os.path.isdir(root):
+        return removed
+    for vid in sorted(os.listdir(root)):
+        d = os.path.join(root, vid)
+        try:
+            pid = int(util.read_text(os.path.join(d, ".owner")).strip() or "0")
+        except (OSError, ValueError):
+            pid = 0
+        if pid and _pid_alive(pid):
+            continue
+        if not pid and time.time() - os.path.getmtime(d) < STALE_ARM_GRACE_S:
+            continue  # being created by another doom process right now
+        for label in os.listdir(d) if os.path.isdir(d) else []:
+            for r in task.cfg["repos"]:
+                p = os.path.join(d, label, r["name"])
+                if r["role"] == "target" and os.path.isdir(p):
+                    gitops.worktree_remove(r["path"], p)
+        shutil.rmtree(d, ignore_errors=True)
+        removed.append(vid)
+    if removed:
+        task.events.append("cleanup", {"stale_arms": removed})
+    return removed
 
 
 def _dep_paths(task) -> Dict[str, str]:
@@ -151,7 +197,7 @@ def build_arm(task, label: str, commits: Dict[str, str], vid: str, env: Optional
     for r in task.cfg["repos"]:
         if r["role"] == "target":
             p = os.path.join(_vdir(task, vid), label, r["name"])
-            gitops.worktree_add(r["path"], p, None, commits[r["name"]])
+            gitops.worktree_add(r["path"], p, None, commits[r["name"]], r.get("submodules", "auto"))
             repos[r["name"]] = p
         else:
             repos[r["name"]] = r["path"]
@@ -253,6 +299,7 @@ def freeze(task, refreeze: bool = False, units: Optional[int] = None) -> Dict[st
         if r["role"] == "dep" and dirty:
             raise Refused("dep repo %s has local changes: %s" % (r["name"], dirty[:5]))
         baseline[r["name"]] = gitops.rev(r["path"], r["base"] or "HEAD")
+    prune_stale_arms(task)
     vid = "freeze-" + runner.new_run_id("f")
     arm = build_arm(task, "F", {k: v for k, v in baseline.items()}, vid)
     n = units or cfg["freeze"]["units"]
@@ -333,7 +380,8 @@ def lane_new(task, lane: str, repos: Optional[List[str]] = None, env: Optional[D
     wts = {}
     for r in targets:
         p = task.path("wt", util.slug(lane), r["name"])
-        gitops.worktree_add(r["path"], p, "drdoom/%s/%s" % (task.id, util.slug(lane)), commits[r["name"]])
+        gitops.worktree_add(r["path"], p, "drdoom/%s/%s" % (task.id, util.slug(lane)), commits[r["name"]],
+                           r.get("submodules", "auto"))
         gitops.ensure_identity(p)
         wts[r["name"]] = p
     run_setup(task, dict(_dep_paths(task), **wts), lane=lane)
@@ -601,6 +649,7 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
     ref_ovl = list(ms[-1].get("overlays", [])) if ms else []
     cand_env = dict(ref_env, **info["env"])
     cand_ovl = sorted(set(ref_ovl) | set(lane_overlays))
+    prune_stale_arms(task)
     vid = "v" + runner.new_run_id("v")[1:]
     level = cfg["metric"]["level"]
     unit_s = fr.get("unit_s") or 0
