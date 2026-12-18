@@ -192,7 +192,9 @@ class _Handler(BaseHTTPRequestHandler):
             b.append("<h3>%s（%s）：%s</h3><p>r = %s，噪声 %s，同向块 %s/%s（k_min %s）%s</p>" % (
                 e(vid), e(str(d.get("kind", "inc"))), e(verdict_text(d.get("verdict"), bool(d.get("strong")))),
                 e(fmt_ratio(d.get("r"))), e(fmt_noise(d.get("noise"))), e(str(d.get("n_pos"))), e(str(d.get("n_blocks"))),
-                e(str(d.get("k_min"))), ("，逐 case 回退：%s" % e(", ".join(d.get("regress_cases") or []))) if d.get("regress_cases") else ""))
+                e(str(d.get("k_min"))), ("，逐 case 回退：%s" % e(", ".join("%s %s" % (c.get("key", c) if isinstance(c, dict) else c,
+                                                    fmt_ratio(c.get("r")) if isinstance(c, dict) else "")
+                                         for c in d.get("regress_cases") or []))) if d.get("regress_cases") else ""))
             pts = v.unit_points(vid)
             if pts:
                 b.append(svg.ab_dots(pts, title="%s 单元分布" % vid, verdict=d.get("verdict"), arm_order=d.get("arms")))

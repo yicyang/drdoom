@@ -71,8 +71,14 @@ def _per_case(v: Dict[str, Any], case: str, metric: str) -> Optional[Dict[str, A
     if not isinstance(x, dict) or x.get("r") is None:
         return None
     out = dict(x)
-    out.setdefault("verdict", v.get("verdict"))
-    out.setdefault("strong", v.get("strong"))
+    keys = {c.get("key") for c in v.get("regress_cases") or [] if isinstance(c, dict)}
+    out["regress"] = bool(keys & {"%s/%s" % (case, metric), case})
+    if len(pc) > 1 or out["regress"]:
+        # one case among several has no verdict of its own: never borrow the aggregate one
+        out["per_case"] = True
+    else:
+        out.setdefault("verdict", v.get("verdict"))
+        out.setdefault("strong", v.get("strong"))
     return out
 
 
@@ -187,9 +193,10 @@ class Resolver:
         if stat.startswith("thr"):
             return ("+%.1f%%（判定阈值）" % (float(thr) * 100)) if thr is not None else "n/a", False
         r = as_ratio(pc.get("r"))
-        tag = verdict_text(verdict, bool(pc.get("strong"))).replace("⚠️ ", "")
-        if pc.get("regress"):
-            tag += ", case 回退"
+        if pc.get("per_case"):
+            tag = "逐 case 回退" if pc.get("regress") else "逐 case"
+        else:
+            tag = verdict_text(verdict, bool(pc.get("strong"))).replace("⚠️ ", "")
         text = "%s（%s）" % (fmt_ratio(r), tag) if tag else fmt_ratio(r)
         if verdict == "stack":
             text = "⚠️%s（stack：未确认的假设，不是收益）" % fmt_ratio(r)

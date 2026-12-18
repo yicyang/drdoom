@@ -316,7 +316,7 @@ def cmd_ms(a, out: Out) -> None:
             txt += "\n计划需要人批准（gate plan）：用 doom brief 转达，答复后 doom decide --gate plan --quote ..."
         out.emit(d, txt)
         if d.get("warnings") and not a.force:
-            raise Refused("expect below noise floor; rerun with --force and a justification in --basis")
+            raise Refused("%s; rerun with --force and a justification in --basis" % "; ".join(d["warnings"]))
     elif act == "prep":
         d = ms.prep(t, a.lane, force=a.force)
         inc = d["inc"]
@@ -326,6 +326,13 @@ def cmd_ms(a, out: Out) -> None:
             " strong" if inc.get("strong") else "",
             ", ".join("%s=%s" % (g["gate"], g["result"]) for g in d["gates"]),
             ", ".join("%s=%s" % (g["gate"], g["result"]) for g in d["blocking"]) or "无"))
+        pc = inc.get("per_case") or {}
+        if len(pc) > 1 and not a.json:
+            print("逐 case：" + "，".join("%s %s" % (k.split("/")[0], util.fmt_pct(v.get("r")))
+                                         for k, v in sorted(pc.items()) if v.get("r") is not None))
+        if inc.get("regress_cases"):
+            print("逐 case 回退（close 前需要人决定，gate regress-M%d）：%s" % (d["n"], "，".join(
+                "%s %s" % (c["key"].split("/")[0], util.fmt_pct(c["r"])) for c in inc["regress_cases"])))
         if inc.get("verdict") != "accepted":
             raise CheckFailed("milestone not acceptable: verdict %s" % inc.get("verdict"))
         if d["blocking"]:

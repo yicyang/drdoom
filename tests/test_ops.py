@@ -33,6 +33,8 @@ class TestServe(HomeCase):
         self.t = make_task()
         util.write_text(self.t.path("reports", "LEARN-R1.md"), "# 学习报告\n\n| a | b |\n|---|---|\n| 1 | 2 |\n")
         self.t.events.append("lease.wait", {"reason": "GPU 2,3 被其他进程占用"})
+        self.t.events.append("verify", {"verify_id": "V9", "kind": "inc", "verdict": "accepted", "r": 1.3, "n": 3,
+                                        "arms": ["A", "B"], "regress_cases": [{"key": "c64/tpot_ms", "r": 0.88}]})
         self.srv = serve.make_server("127.0.0.1", 0, token="s3cret")
         self.th = threading.Thread(target=self.srv.serve_forever, daemon=True)
         self.th.start()
@@ -63,7 +65,7 @@ class TestServe(HomeCase):
         code, html = self.get("/task/pilot-a")
         self.assertEqual(code, 200)
         for s in ("SDMA AR overlap", "是否推送到上游", "GPU 2,3 被其他进程占用", "<svg", "accepted, strong", "stack",
-                  "reports/LEARN-R1.md", 'action="/steer"'):
+                  "reports/LEARN-R1.md", 'action="/steer"', "逐 case 回退：c64/tpot_ms -12.0%"):
             self.assertIn(s, html)
         self.assertNotIn("M2 是否换方向", html.split("待处理的 gate")[1].split("等待与活性")[0])  # answered by decide
         code, html = self.get("/task/pilot-a/r/reports/LEARN-R1.md")

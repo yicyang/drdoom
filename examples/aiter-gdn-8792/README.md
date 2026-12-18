@@ -5,6 +5,7 @@
 结论先说：**没有找到达到门槛的改进**。五个方向里四个是死路，一个（decode 关 SLP）官方验收 flat（+0.4%，噪声 ±0.25%，4/4 同向）。PR 的 kernel 在大 batch 已接近 HBM 带宽。这次实验同时暴露并修正了 doom 自身的 6 个问题（见文末）。
 
 文件：
+
 - [bench_gdn.py](bench_gdn.py)：PR 的 12 个 Qwen3.8 shape（decode / verify T=4，TP2 / TP4，batch 8 / 12 / 32），冷缓存（每次调用前写 512 MB 清 L2 / MALL），profiler 取 kernel 设备时间中位数，打印 `DD_METRIC` / `DD_ENGAGE`，`GDN_REF=1` 时另测 PR 之前的两 kernel 路径（`DD_REF`）
 - [correctness.sh](correctness.sh)：PR 自带的 `gdn_fused` pytest（43 个 case）
 - [REPORT.md](REPORT.md)、[LEARN-R1.md](LEARN-R1.md)：doom 生成的最终报告和学习报告
@@ -35,13 +36,13 @@ roofline（拷贝带宽约 2.24 TB/s，每个 workgroup 读写 64 KB 状态）�
 
 ## 3. 五条 lane
 
-| lane | 改动 | 结果 |
-|---|---|---|
-| policy | 状态 load / store / verify 中间态 store 的 cache policy（nt、默认、sc 组合） | 都不优于 PR 的 nt+nt；load 不用 nt 慢 9%。确认作者的选择 |
-| wtk16 | `warp_threads_k` 8 → 16 | 自测 −5% |
-| splitv | 一个 (request, v-head) 拆给 2 / 4 个 WG（新增 `v_split` 编译参数；v 通道只由所属 WG 写 conv state / window，计数器按 `RATIO*v_split` 计到达） | 正确性 43/43 通过，但所有 shape 都更慢（vs=2 慢 15–27%）。“小 batch 并行度不足”的假设被证伪：瓶颈是每个 WG 的固定串行开销 |
-| occupancy (wpe) | `waves_per_eu=4` | 溢出，慢 20–35% |
-| occupancy (SLP) | decode 也关闭 SLP 向量化 | 见下 |
+| lane            | 改动                                                                                                                                              | 结果                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| policy          | 状态 load / store / verify 中间态 store 的 cache policy（nt、默认、sc 组合）                                                                      | 都不优于 PR 的 nt+nt；load 不用 nt 慢 9%。确认作者的选择                                                                     |
+| wtk16           | `warp_threads_k` 8 → 16                                                                                                                        | 自测 −5%                                                                                                                    |
+| splitv          | 一个 (request, v-head) 拆给 2 / 4 个 WG（新增 `v_split` 编译参数；v 通道只由所属 WG 写 conv state / window，计数器按 `RATIO*v_split` 计到达） | 正确性 43/43 通过，但所有 shape 都更慢（vs=2 慢 15–27%）。“小 batch 并行度不足”的假设被证伪：瓶颈是每个 WG 的固定串行开销 |
+| occupancy (wpe) | `waves_per_eu=4`                                                                                                                                | 溢出，慢 20–35%                                                                                                             |
+| occupancy (SLP) | decode 也关闭 SLP 向量化                                                                                                                          | 见下                                                                                                                         |
 
 ```bash
 doom lane new splitv -t gdn8792

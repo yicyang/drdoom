@@ -239,6 +239,12 @@ class TestPlaceholders(HomeCase):
         self.assertIn("⟦未解析", out)
         self.assertEqual(probs[0]["rule"], "unresolved")
 
+    def test_case_among_several_does_not_borrow_aggregate_verdict(self):
+        vv = {"verdict": "accepted", "strong": True, "regress_cases": [{"key": "c64/tpot_ms", "r": 0.88}],
+              "per_case": {"c16/tpot_ms": {"r": 1.5}, "c64/tpot_ms": {"r": 0.88}}}
+        self.assertEqual(L.Resolver._fmt_r(L._per_case(vv, "c64", "tpot_ms"), "r_inc")[0], "-12.0%（逐 case 回退）")
+        self.assertEqual(L.Resolver._fmt_r(L._per_case(vv, "c16", "tpot_ms"), "r_inc")[0], "+50.0%（逐 case）")
+
     def test_as_ratio(self):
         self.assertAlmostEqual(as_ratio("+10%"), 1.10)
         self.assertAlmostEqual(as_ratio(0.1), 1.10)
