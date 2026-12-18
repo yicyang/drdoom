@@ -94,24 +94,50 @@ def deep_merge(base: Dict[str, Any], over: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+def _step(cur: Any, part: str) -> Any:
+    """One path component: dict key, or integer index into a list."""
+    if isinstance(cur, dict):
+        return cur.get(part, _MISSING)
+    if isinstance(cur, list) and re.fullmatch(r"-?\d+", part):
+        i = int(part)
+        return cur[i] if -len(cur) <= i < len(cur) else _MISSING
+    return _MISSING
+
+
+_MISSING = object()
+
+
 def get_path(obj: Dict[str, Any], dotted: str, default: Any = None) -> Any:
     cur: Any = obj
     for part in dotted.split("."):
-        if isinstance(cur, dict) and part in cur:
-            cur = cur[part]
-        else:
+        cur = _step(cur, part)
+        if cur is _MISSING:
             return default
     return cur
 
 
 def set_path(obj: Dict[str, Any], dotted: str, value: Any) -> None:
+    """Set ``a.b.0.c``: dict keys are created as needed, list items are addressed by index.
+    Never replaces an existing non-container value or list on the way (that would drop data)."""
     parts = dotted.split(".")
-    cur = obj
-    for part in parts[:-1]:
-        if not isinstance(cur.get(part), dict):
-            cur[part] = {}
-        cur = cur[part]
-    cur[parts[-1]] = value
+    cur: Any = obj
+    for n, part in enumerate(parts[:-1]):
+        nxt = _step(cur, part)
+        if nxt is _MISSING:
+            if not isinstance(cur, dict):
+                raise ValueError("%s: no item %r in %s" % (dotted, part, type(cur).__name__))
+            nxt = cur[part] = {}
+        elif not isinstance(nxt, (dict, list)):
+            raise ValueError("%s: %s is a %s, not an object or list" % (
+                dotted, ".".join(parts[:n + 1]), type(nxt).__name__))
+        cur = nxt
+    last = parts[-1]
+    if isinstance(cur, list):
+        if not re.fullmatch(r"-?\d+", last) or not -len(cur) <= int(last) < len(cur):
+            raise ValueError("%s: %r is not an index of a %d-item list" % (dotted, last, len(cur)))
+        cur[int(last)] = value
+    else:
+        cur[last] = value
 
 
 def parse_value(text: str) -> Any:

@@ -80,3 +80,27 @@ class TaskTest(DrDoomTestCase):
         n = schema.normalize({"id": "x", "repo": "/a/b", "base": "main"})
         self.assertEqual(n["repos"][0]["path"], "/a/b")
         self.assertEqual(n["repos"][0]["role"], "target")
+
+    def test_set_path_list_index_and_no_clobber(self):
+        from drdoom import util
+
+        cfg = {"repos": [{"name": "a", "base": "x"}, {"name": "b"}], "env": {}, "n": 3}
+        util.set_path(cfg, "repos.0.base", "y")  # used to replace the whole list with {"0": ...}
+        util.set_path(cfg, "repos.-1.role", "dep")
+        util.set_path(cfg, "env.K", "v")
+        util.set_path(cfg, "new.deep.key", 1)
+        self.assertEqual(cfg["repos"], [{"name": "a", "base": "y"}, {"name": "b", "role": "dep"}])
+        self.assertEqual(util.get_path(cfg, "repos.1.name"), "b")
+        self.assertIsNone(util.get_path(cfg, "repos.5.name"))
+        self.assertEqual((cfg["env"], cfg["new"]), ({"K": "v"}, {"deep": {"key": 1}}))
+        for bad in ("repos.x.base", "repos.7.base", "n.sub", "repos.9"):
+            with self.assertRaises(ValueError):
+                util.set_path(cfg, bad, 0)
+        self.assertEqual(cfg["n"], 3)
+
+    def test_cli_set_repo_field(self):
+        repo = self.toy_repo()
+        self.toy_task("c1", repo=repo)
+        self.doom("set", "repos.0.base=HEAD", "--why", "pin", "-t", "c1")
+        self.assertEqual(Task("c1").cfg["repos"][0]["base"], "HEAD")
+        self.doom("set", "repos.4.base=HEAD", "--why", "bad index", "-t", "c1", expect=2)

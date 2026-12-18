@@ -134,7 +134,10 @@ def cmd_set(a, out: Out) -> None:
                           "(pass --refreeze-ok and then doom freeze --refreeze)" % k)
         if not a.why:
             raise DrDoomError("--why is required")
-        util.set_path(t.cfg, k, new)
+        try:
+            util.set_path(t.cfg, k, new)
+        except ValueError as e:
+            raise DrDoomError("cannot set %s: %s" % (k, e))
         changes.append({"key": k, "old": old, "new": new, "class": cls})
     errs, warns = schema.validate(t.cfg)
     if errs:
