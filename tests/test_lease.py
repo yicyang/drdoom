@@ -2,11 +2,10 @@ import multiprocessing as mp
 import os
 import time
 
+from drdoom.lab import lease, machine
+from drdoom.ledger.core import Refused
 from tests.helpers import DrDoomTestCase
 from tests.test_machine import write_fake_amdsmi
-
-from drdoom import lease, machine
-from drdoom.core import Refused
 
 CFG = {"max_use": 5, "max_vram_gb": 20, "wait_s": 0}
 

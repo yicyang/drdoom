@@ -37,7 +37,7 @@ class DrDoomTestCase(unittest.TestCase):
         return p
 
     def doom(self, *args: str, expect: int = 0) -> dict:
-        from drdoom import cli
+        from drdoom.cockpit import cli
 
         buf = io.StringIO()
         err = io.StringIO()

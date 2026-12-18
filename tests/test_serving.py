@@ -13,11 +13,20 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from drdoom.adapters.serving import base  # noqa: E402
-from drdoom.adapters.serving.base import (CRASHED, HUNG, READY, TIMEOUT, ServingAdapter,  # noqa: E402
-                                        make_request_file, parse_bench_output)
-from drdoom.adapters.serving import sglang  # noqa: E402
-from drdoom.adapters.serving.sglang import SGLangAdapter  # noqa: E402
+from drdoom.lab.adapters.serving import (
+    base,  # noqa: E402
+    sglang,  # noqa: E402
+)
+from drdoom.lab.adapters.serving.base import (  # noqa: E402
+    CRASHED,
+    HUNG,
+    READY,
+    TIMEOUT,
+    ServingAdapter,
+    make_request_file,
+    parse_bench_output,
+)
+from drdoom.lab.adapters.serving.sglang import SGLangAdapter  # noqa: E402
 
 FAKE = os.path.join(ROOT, "tests", "fixtures", "servers", "fake_server.py")
 BENCH = os.path.join(ROOT, "tests", "fixtures", "servers", "fake_bench.py")

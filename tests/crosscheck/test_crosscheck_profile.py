@@ -12,8 +12,8 @@ import subprocess
 import sys
 import unittest
 
-from drdoom.profile import load
-from drdoom.triage import analyzers
+from drdoom.recon.profile import load
+from drdoom.recon.triage import analyzers
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TRACE = os.environ.get("DRDOOM_XC_TRACE",

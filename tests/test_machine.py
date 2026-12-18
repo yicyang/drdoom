@@ -3,9 +3,8 @@ import os
 import stat
 import sys
 
+from drdoom.lab import machine
 from tests.helpers import DrDoomTestCase
-
-from drdoom import machine
 
 METRIC = {"gpu_data": [
     {"gpu": i, "usage": {"gfx_activity": {"value": u, "unit": "%"}},

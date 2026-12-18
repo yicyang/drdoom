@@ -5,7 +5,7 @@ Design references (no code copied unless listed below):
 - myflow (https://github.com/luocheng25/myflow, commit d4ad18f): no LICENSE — design ideas only; no code or text copied.
 - GEAK (https://github.com/AMD-AGI/GEAK, commit e0dbe58, Apache-2.0): formulas, protocol defaults and
   lessons are cited with links (e.g. expected_e2e_gain, gsm8k gate protocol, learned/method-* cards).
-  The pymod overlay in drdoom/overlay.py is an independent minimal implementation of the same idea as
+  The pymod overlay in drdoom/lab/overlay.py is an independent minimal implementation of the same idea as
   e2e_workflow/scripts/overlay_setup.py; no GEAK source file is vendored at this time. Any future
   vendored GEAK file must carry its Apache-2.0 header and be listed here.
 - claude-skills (https://github.com/yicyang/claude-skills, commit fa4daa4): methodology is linked from

@@ -1,6 +1,5 @@
+from drdoom.ledger import protocol
 from tests.helpers import DrDoomTestCase
-
-from drdoom import protocol
 
 
 class ProtocolTest(DrDoomTestCase):

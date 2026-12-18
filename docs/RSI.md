@@ -106,6 +106,12 @@ gdn8792（继续优化 PR #8792）和 gdn8804（验证 PR #8804）两次实验�
 
 ## 6. 已经落地的部分
 
+**第三轮（吸收 GEAK 的经验 + 复用调研）**：
+- 复用调研（L1 检索的外延）：第一个里程碑之前必须先用 `doom survey` 检索 ROCm/aiter、ROCm/mori 等社区仓库里能直接用或改写的实现，并记录结论（`doom note --kind survey`）；不需要时必须写明原因（`--skip --why`）。
+- A/A 对照（L2 校准的测量基础）：`verify.aa_control=true` 时，参考臂在每个块里出现两次（P、P~），两次参考之间的离散度和偏差并入噪声底。
+- 经验卡信任等级：`doom kb attest/retract` 记录验证 / 反驳；`confidence: high` 至少需要 2 次 confirms 且没有 contradicts；索引和 spec 显示 ★ 等级，作废的卡不再被检索。
+- drdoom-measure skill 新增对照实验规则：A/A 对照、保持操作数熵、扫参前先确认实际派发的路径；新增 2 张对应的经验卡。
+
 **第二轮（front8804，在 PR #8804 之上继续优化）**：一边优化一边修 DrDoom，共 12 个问题，详见 [examples/aiter-gdn-8804-opt](../examples/aiter-gdn-8804-opt/README.md) 第 4 节。其中属于闭环的部分：
 - P1 检索已落地：spec 第 6 部分按作用域列出相关经验卡，并记 `kb.suggested` 事件（之后可以统计采纳率）。
 - 证据层补齐：`doom hw isa`（ISA 指纹）让 kernel 内部改动也有 engagement 证据；`doom ms regate` 从已记录的日志补评 gate，不重测。

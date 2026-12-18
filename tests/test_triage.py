@@ -6,9 +6,9 @@ import os
 import random
 import unittest
 
-from drdoom.hw import table as hwtable
-from drdoom.profile import load
-from drdoom.triage import analyzers, ladder, render, rules
+from drdoom.recon.hw import table as hwtable
+from drdoom.recon.profile import load
+from drdoom.recon.triage import analyzers, ladder, render, rules
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIX = os.path.join(HERE, "fixtures", "traces")

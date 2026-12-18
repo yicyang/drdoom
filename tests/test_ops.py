@@ -17,8 +17,9 @@ for p in (ROOT, HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from drdoom import notify, revive, runtime  # noqa: E402
 from test_report import HomeCase, drop_scratch, make_task, scratch_dir  # noqa: E402
+
+from drdoom.cockpit import notify, revive, runtime  # noqa: E402
 
 
 def ev(seq, kind, ts, **data):
@@ -28,7 +29,8 @@ def ev(seq, kind, ts, **data):
 class TestServe(HomeCase):
     def setUp(self):
         super().setUp()
-        from drdoom import serve, util
+        from drdoom import util
+        from drdoom.cockpit import serve
 
         self.t = make_task()
         util.write_text(self.t.path("reports", "LEARN-R1.md"), "# 学习报告\n\n| a | b |\n|---|---|\n| 1 | 2 |\n")

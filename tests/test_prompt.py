@@ -1,7 +1,6 @@
 """doom prompt: natural-language request -> draft task + spec gate (+ agent launch preview)."""
+from drdoom.cockpit import intent
 from tests.helpers import DrDoomTestCase
-
-from drdoom import intent
 
 
 class IntentParseTest(DrDoomTestCase):

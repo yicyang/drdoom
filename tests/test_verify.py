@@ -2,9 +2,9 @@ import itertools
 import random
 import unittest
 
+from drdoom.judge import verify
+from drdoom.ledger import schema
 from tests.helpers import DrDoomTestCase
-
-from drdoom import schema, verify
 
 
 def cfg(**over):
@@ -107,7 +107,7 @@ class DecideTest(DrDoomTestCase):
 
 class RealButSmallTest(unittest.TestCase):
     def test_consistent_gain_below_min_improve(self):
-        from drdoom.verify import real_but_small
+        from drdoom.judge.verify import real_but_small
 
         base = {"verdict": "flat", "r": 1.018, "noise": 0.001, "n_pos": 6, "k_min": 5}
         self.assertTrue(real_but_small(base))

@@ -7,7 +7,7 @@ import sys
 import unittest
 from unittest import mock
 
-from drdoom.hw import calibrate, table
+from drdoom.recon.hw import calibrate, table
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRATCH = os.path.join(HERE, ".hw_scratch")
@@ -115,7 +115,7 @@ class IsaExtractionTest(unittest.TestCase):
         import pickle
         import zlib
 
-        from drdoom.hw import isa
+        from drdoom.recon.hw import isa
 
         elf = b"\x7fELF\x02\x01\x01" + bytes(range(9)) + b'"\\q'
         esc = "".join("\\%02X" % c for c in elf).encode()
@@ -127,7 +127,7 @@ class IsaExtractionTest(unittest.TestCase):
         self.assertEqual(list(isa.code_objects(b"no code object here")), [])
 
     def test_lines_carry_every_opcode(self):
-        from drdoom.hw import isa
+        from drdoom.recon.hw import isa
 
         ln = isa.lines({"k": {"instructions": 3, "valu": 2, "vgpr": 10, "v_rsq_f32": 1,
                               "hist": {"v_perm_b32": 1, "v_rsq_f32": 1, "s_endpgm": 1}}})

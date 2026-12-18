@@ -27,6 +27,8 @@ with contextlib.redirect_stdout(io.StringIO()):
     import aiter  # noqa: F401,E402
     from aiter.ops.flydsl.gdn_decode import (  # noqa: E402
         fused_qkvzba_conv1d_gated_delta_rule_decode_flydsl as fdec,
+    )
+    from aiter.ops.flydsl.gdn_decode import (
         fused_qkvzba_conv1d_gated_delta_rule_verify_flydsl as fver,
     )
 assert aiter.__file__.startswith(wt), aiter.__file__

@@ -6,10 +6,10 @@ Prints one line per kernel:  ISA kernel=<name> vgpr=<n> valu=<n> v_rsq_f32=<n> .
 import glob
 import json
 import os
+import pickletools
 import re
 import subprocess
 import sys
-import pickletools
 import tempfile
 import zlib
 

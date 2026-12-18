@@ -12,6 +12,8 @@ import tempfile
 import time
 from typing import Any, Dict, Iterator, Optional
 
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 
 def now_iso() -> str:
     import datetime

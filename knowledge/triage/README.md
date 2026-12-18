@@ -1,6 +1,6 @@
 # knowledge/triage：分诊规则的经验依据
 
-这里放 `doom triage` 规则（`drdoom/triage/rules.py`）背后的经验依据：每条“信号 → 优化类别”的映射为什么成立、
+这里放 `doom triage` 规则（`drdoom/recon/triage/rules.py`）背后的经验依据：每条“信号 → 优化类别”的映射为什么成立、
 在哪些条件下成立、被哪些任务验证过。规则代码只引用这里的条目 id，不在代码里写长篇理由。
 
 ## 约定

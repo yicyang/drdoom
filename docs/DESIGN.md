@@ -2,26 +2,26 @@
 
 本文件是各模块之间的接口约定；完整的需求与理由见仓库外的 `Doomsday_开发Prompt_v2.md` / `Doomsday_Review.md`（规划仓库 `yicyang/doomsday-plan`）。
 
-## 1. 分层
+## 1. 分层（平面）
+
+总体架构与依赖规则见 [ARCHITECTURE.md](ARCHITECTURE.md)。模块归属：
 
 ```
-cli.py ── 命令分发、--json、退出码、提醒
-  ├─ core.py      Task / 任务目录 / 状态机        events.py  哈希链
-  ├─ schema.py    task.json 默认值 / 校验 / 契约   config.py  $DRDOOM_HOME
-  ├─ guard.py     提醒、活性、预算
-  ├─ gitops.py    多仓库 worktree / 快照 / tag / 分阶段推送
-  ├─ lease.py     GPU 租约（flock，物理身份）       machine.py 遥测 / canary / 污染规则
-  ├─ runner.py    进程组 / 超时 / pyc / 环境        protocol.py DD_* 解析
-  ├─ verify.py    统一验收算法（块设计、符号检验、采样上限）
-  ├─ ms.py        里程碑生命周期                     overlay.py env / file-deploy / worktree / pymod
-  ├─ gates/       correctness engage parity accuracy review
-  ├─ adapters/    cmd.py；serving/{base,sglang}.py
-  ├─ profile/     model torch_trace rocprof load steps
-  ├─ triage/      analyzers rules ladder render
-  ├─ hw/          table calibrate
-  ├─ report/      card learn final entry svg html audit
-  └─ kb.py serve.py notify.py revive.py runtime/
+drdoom/
+  ledger/   core（Task / 目录 / 状态机） events（哈希链） schema（默认值 / 校验 / 契约） config（$DRDOOM_HOME）
+            protocol（DD_* 解析） evidence（engagement 证据采集） guard（提醒、活性、预算、待答 gate）
+  recon/    survey（社区实现复用调研） kb（经验卡、信任等级） preflight（环境指纹）
+            profile/（model torch_trace rocprof load steps） triage/（analyzers rules ladder render） hw/（table calibrate isa）
+  lab/      gitops（多仓库 worktree / 快照 / tag / 推送） lease（GPU 租约） machine（遥测 / canary / 污染规则）
+            runner（进程组 / 超时 / 环境） overlay（env / file-deploy / worktree / pymod） adapters/（cmd；serving/{base,sglang}）
+  judge/    verify（块设计、A/A 对照、符号检验、采样上限） gates/（correctness engage parity accuracy review） audit（重算判定）
+  ship/     card（里程碑卡） learn final entry svg html（报告）
+  campaign.py  指挥：freeze、lane、try、里程碑 plan / prep / regate / close / push
+  cockpit/  cli（命令分发、--json、退出码、提醒） intent（一句话解析） notify revive serve runtime/
+  util.py   标准库小工具（叶子模块）
 ```
+
+依赖只能向下：ledger 不依赖任何平面；lab、judge 只依赖 ledger；recon 可用 lab（拉取社区仓库、跑 calibrate）；ship 可读 judge（审计结果）；campaign 不依赖 cockpit。`tests/test_architecture.py` 检查这条规则。
 
 规则：核心只用标准库（Python ≥ 3.8，`from __future__ import annotations`）；可选依赖只出现在 `tests/crosscheck/` 和 `hw/calibrate.py`（torch），缺失时降级。
 
@@ -57,6 +57,8 @@ cli.py ── 命令分发、--json、退出码、提醒
 | `profile` / `analyze` / `triage` | paths, signals_path, candidates_path, gate_below_target |
 | `learn` / `report` | round, path |
 | `deviation` / `goalpost` | what, why |
+| `survey` | terms, sources[{name, url, subdir, commit, status}], hits[{source, file, url, terms}], report；或 skipped, why |
+| `kb.attest` / `kb.retract` | card, outcome(confirm/refute), confirms, contradicts / retracted |
 
 报告、审计、看板都只从这些事件和 `runs/` 里的原始日志取数。
 

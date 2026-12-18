@@ -1,4 +1,4 @@
-"""Tests for drdoom/kb.py: frontmatter, check rules, INDEX regeneration, search, new."""
+"""Tests for drdoom/recon/kb.py: frontmatter, check rules, INDEX regeneration, search, new."""
 from __future__ import annotations
 
 import os
@@ -11,8 +11,9 @@ for p in (ROOT, HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from drdoom import kb  # noqa: E402
 from test_report import drop_scratch, scratch_dir  # noqa: E402
+
+from drdoom.recon import kb  # noqa: E402
 
 GOOD = """---
 name: {name}

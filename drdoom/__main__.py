@@ -1,5 +1,5 @@
 import sys
 
-from .cli import main
+from drdoom.cockpit.cli import main
 
 sys.exit(main())

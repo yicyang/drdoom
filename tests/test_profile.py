@@ -7,7 +7,7 @@ import resource
 import time
 import unittest
 
-from drdoom.profile import load, model, rocprof, steps, torch_trace
+from drdoom.recon.profile import load, model, rocprof, steps, torch_trace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIX = os.path.join(HERE, "fixtures", "traces")

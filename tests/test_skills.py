@@ -37,7 +37,7 @@ class InstallCommandsTest(unittest.TestCase):
     def test_slash_command_install(self):
         import tempfile
 
-        from drdoom.runtime import install, install_commands
+        from drdoom.cockpit.runtime import install, install_commands
 
         home = tempfile.mkdtemp()
         proj = tempfile.mkdtemp()

@@ -1,4 +1,4 @@
-"""Tests for drdoom/report: svg, placeholders + check, LEARN / REPORT / ENTRY generation, html."""
+"""Tests for drdoom/ship: svg, placeholders + check, LEARN / REPORT / ENTRY generation, html."""
 from __future__ import annotations
 
 import os
@@ -14,11 +14,11 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 SCRATCH = os.path.join(HERE, "_scratch")
 
-from drdoom.report import View, as_ratio, svg  # noqa: E402
-from drdoom.report import entry as E  # noqa: E402
-from drdoom.report import final as F  # noqa: E402
-from drdoom.report import html as H  # noqa: E402
-from drdoom.report import learn as L  # noqa: E402
+from drdoom.ship import View, as_ratio, svg  # noqa: E402
+from drdoom.ship import entry as E  # noqa: E402
+from drdoom.ship import final as F  # noqa: E402
+from drdoom.ship import html as H  # noqa: E402
+from drdoom.ship import learn as L  # noqa: E402
 
 
 def scratch_dir() -> str:
@@ -65,7 +65,7 @@ def _units(t, vid, a_vals, b_vals, key="c16/tpot_ms"):
 
 def make_task(tid: str = "pilot-a"):
     """A synthetic serving task: M1 accepted (strong), M2 stack, a dead end, decisions, one pending gate."""
-    from drdoom.core import Task
+    from drdoom.ledger.core import Task
 
     t = Task.create(tid, {"title": "试点 A", "goal": "复现 SDMA AR overlap", "kind": "pipeline",
                           "repos": [{"name": "sglang", "path": "/nonexistent/sglang", "role": "target"}],

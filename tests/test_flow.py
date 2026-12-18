@@ -224,7 +224,7 @@ class EngagementEvidenceFlowTest(DrDoomTestCase):
         self.doom("ms", "close", "-t", "e1", "--what", "a", "--why", "b", "--next", "c")
 
     def test_reworded_promise_is_not_a_deviation(self):
-        from drdoom.ms import _same_step
+        from drdoom.campaign import _same_step
 
         self.assertTrue(_same_step("conv 和平方和改用 FMA（v_pk_fma_f32），rsqrt 直接用 v_rsq_f32",
                                    "conv 与平方和用 FMA（v_pk_fma_f32），rsqrt 用 v_rsq_f32"))

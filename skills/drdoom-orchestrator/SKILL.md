@@ -22,6 +22,7 @@ description: Orchestrate a long-horizon DrDoom (doom CLI) GPU inference optimiza
 | 建任务 | `doom new <id> --repo <path>[:dep] --kind kernel\|layer\|pipeline --level <lv> --bench "<cmd>" --correctness "<cmd>"` | 多仓库时，要改的仓库设为 target，只读依赖设为 dep |
 | 环境 | `doom preflight` | verdict=block 时先解决阻断项 |
 | 冻结 | `doom freeze` | 噪声底太大（> 3%）时先改 bench（更多重复、固定 workload），再冻结 |
+| 复用调研 | `doom survey [--query <词>]`（默认检索 ROCm/aiter 的 `aiter/` 和 ROCm/mori，`survey.sources` 可加源），读命中的实现，再 `doom note --kind survey "<直接复用 / 参考改写 / 没有可用实现：原因>"` | 社区已有能直接用或改写的实现时，先评估复用，不要从零写。没有这一步的结论，第一个 `doom ms plan` 会被拒绝；确实不需要时用 `doom survey --skip --why "..."`。换优化目标（例如抽出 kernel 子任务）时重新调研 |
 | 选杠杆 | 人工路线：`doom set triage.route=manual --why "<原因>"`，plan 时带 `--category`；自动路线：按 drdoom-triage skill 做 | 从最便宜的杠杆开始：配置 / 环境变量 → 调优表 → launch / 融合 → 通信 overlap → kernel |
 | 计划 | `doom ms plan "<标题>" --expect <预测收益> --lanes <lane> --category <cat> --basis "<依据>"` | `--expect` 低于 2× 噪声底时，CLI 会提示 A/B 无法回答问题；这时改为先在更低层级筛选 |
 | 派 lane | `doom lane new <name> [--env K=V] --engage '<只在候选臂输出里出现的正则>'`，再派子 agent 按 drdoom-lane skill 工作 | 每条 lane 只做一个方向；证据规则在 lane 建好时就设（`doom lane set <name> --engage ...` 可改），`doom try` 会提示规则是否匹配，没有规则时 `ms prep` 会在跑 A/B 之前拒绝 |

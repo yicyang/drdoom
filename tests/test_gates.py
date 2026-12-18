@@ -1,8 +1,8 @@
+from drdoom.judge import gates
+from drdoom.judge.gates import parity
+from drdoom.lab.runner import RunResult
+from drdoom.ledger import schema
 from tests.helpers import DrDoomTestCase
-
-from drdoom import gates, schema
-from drdoom.gates import parity
-from drdoom.runner import RunResult
 
 
 class GateTest(DrDoomTestCase):
@@ -42,7 +42,7 @@ class SmokeCheckerRegressionTest(DrDoomTestCase):
     """False positives found on a real Qwen3.5-35B server (pilot A)."""
 
     def test_unicode_subscript_and_correct_repetitive_math(self):
-        from drdoom.gates import accuracy
+        from drdoom.judge.gates import accuracy
 
         self.assertEqual(accuracy.check_output("水的化学式是 **H₂O**。", "stop", {"expected": "H2O"}), [])
         t = "2^10 = " + " \\times ".join(["2"] * 10) + " = 1024. So the answer is 1024."
@@ -53,8 +53,8 @@ class SmokeCheckerRegressionTest(DrDoomTestCase):
 
 class FinalReportRegressionTest(DrDoomTestCase):
     def test_regress_cases_as_dicts(self):
-        from drdoom.core import Task
-        from drdoom.report import final
+        from drdoom.ledger.core import Task
+        from drdoom.ship import final
 
         repo = self.toy_repo()
         t = Task.create("rr", {"repos": [{"path": repo}], "kind": "kernel"})
