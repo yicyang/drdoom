@@ -8,7 +8,9 @@ Env:
   FAKE_JIT_ON_REQUEST=1  print a JIT build line on the first generation request
   FAKE_NONDET=1 nondeterministic completions;  FAKE_GARBLED=1 garbled completions
   FAKE_ANSWERS  JSON file {prompt_substring: answer}; the substring found last in the
-                prompt wins (so few-shot prompts are answered for the final question)
+                prompt wins (so few-shot prompts are answered for the final question). An answer
+                may be {"text": ..., "tokens": [[token, logprob, [[alt, logprob], ...]], ...]}:
+                chat requests with logprobs then get those per-token top log-probs
 Removed SGLang 1.0 flags (--disable-cuda-graph, --enable-dp-attention) are rejected
 like the real launcher does (in every mode, `old_flag` included); --help omits them.
 """
@@ -80,6 +82,9 @@ def complete(prompt, max_tokens, seed):
         if p > pos:
             best, pos = ans, p
     if best is not None:
+        if isinstance(best, dict):
+            STATE["tokens"] = best.get("tokens")
+            best = best["text"]
         return best, "stop", [ord(c) % 1000 for c in best]
     salt = os.urandom(8).hex() if os.environ.get("FAKE_NONDET") == "1" else ""
     h = hashlib.sha256(("%s|%s|%s" % (prompt, seed, salt)).encode()).digest()
@@ -130,10 +135,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/v1/chat/completions":
             msgs = req.get("messages") or []
             prompt = "\n".join(str(m.get("content", "")) for m in msgs)
+            STATE["tokens"] = None
             text, fr, ids = complete(prompt, int(req.get("max_tokens", 16)), req.get("seed"))
-            return self._send(200, {"object": "chat.completion", "choices": [
-                {"index": 0, "message": {"role": "assistant", "content": text},
-                 "finish_reason": fr}]})
+            choice = {"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": fr}
+            if req.get("logprobs") and STATE.get("tokens"):
+                choice["logprobs"] = {"content": [
+                    {"token": t, "logprob": lp, "top_logprobs": [{"token": a, "logprob": alp} for a, alp in top]}
+                    for t, lp, top in STATE["tokens"]]}
+            return self._send(200, {"object": "chat.completion", "choices": [choice]})
         self._send(404, {"error": "not found"})
 
 

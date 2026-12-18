@@ -132,6 +132,50 @@ class TestSmoke(AccBase):
             g = accuracy.smoke(url)
         self.assertEqual(g["result"], "pass", json.dumps(g["detail"], ensure_ascii=False)[:800])
 
+    def _answers_with_code3(self, name, code3):
+        p = accuracy.load_prompts()
+        answers = {}
+        for lst in p["categories"].values():
+            for it in lst:
+                parts = ["The answer is %s." % it["expected"]] if it.get("expected") is not None else []
+                answers[it["prompt"]] = " ".join(parts + list(it.get("must_contain") or []))
+        item = [it for lst in p["categories"].values() for it in lst if it["id"] == "code-3"][0]
+        answers[item["prompt"]] = code3
+        path = os.path.join(SCRATCH, name + ".json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(answers, f, ensure_ascii=False)
+        return path
+
+    def test_near_tie_wrong_answer_is_borderline(self):
+        # Seen on Qwen3.8 baseline: greedy "20" for "30" with first-token logprobs 2:-0.62, 3:-1.49.
+        tie = {"text": "20", "tokens": [["2", -0.62, [["2", -0.62], ["3", -1.49], ["1", -2.6]]],
+                                        ["0", -0.01, [["0", -0.01]]]]}
+        with FakeServer("tie", FAKE_ANSWERS=self._answers_with_code3("tie", tie)) as url:
+            g = accuracy.smoke(url)
+            capped = accuracy.smoke(url, thresholds={"max_borderline": 0})
+        self.assertEqual(g["result"], "pass", g["detail"])
+        self.assertEqual([b["id"] for b in g["detail"]["borderline"]], ["code-3"])
+        self.assertEqual(g["detail"]["borderline"][0]["why"], "near_tie")
+        self.assertEqual(g["detail"]["borderline"][0]["alt"], "3")
+        self.assertEqual(capped["result"], "fail")
+
+    def test_confident_wrong_answer_still_fails(self):
+        wrong = {"text": "20", "tokens": [["2", -0.05, [["2", -0.05], ["3", -4.0]]], ["0", -0.01, [["0", -0.01]]]]}
+        with FakeServer("wrong", FAKE_ANSWERS=self._answers_with_code3("wrong", wrong)) as url:
+            g = accuracy.smoke(url)
+        self.assertEqual(g["result"], "fail")
+        self.assertEqual(g["detail"]["categories"]["code"]["failures"][0]["id"], "code-3")
+        self.assertEqual(g["detail"]["borderline"], [])
+
+    def test_borderline_flip_rules(self):
+        toks = [{"token": "The", "logprob": -0.1, "top": [("The", -0.1)]},
+                {"token": " 2", "logprob": -0.7, "top": [(" 2", -0.7), (" 3", -1.2), (" 7", -0.9)]}]
+        f = accuracy.borderline_flip(toks, "30")
+        self.assertEqual((f["pos"], f["alt"]), (1, " 3"))
+        self.assertIsNone(accuracy.borderline_flip(toks, "30", max_gap=0.3))
+        self.assertIsNone(accuracy.borderline_flip(toks, "42"))
+        self.assertIsNone(accuracy.borderline_flip(toks, "30", max_pos=1))
+
     def test_output_checks(self):
         p = accuracy.load_prompts()
         outs = {it["id"]: {"text": "The answer is %s." % it.get("expected", "ok"), "finish_reason": "stop"}

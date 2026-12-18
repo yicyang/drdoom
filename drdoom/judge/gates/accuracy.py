@@ -16,7 +16,10 @@ from typing import Any, Dict, List, Optional, Sequence, Union
 from drdoom import util
 
 PROMPTS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prompts_smoke.json")
-THRESHOLDS = {"nonprint_ratio": 0.05, "repeat4_ratio": 0.3, "min_ngrams": 10}
+THRESHOLDS = {"nonprint_ratio": 0.05, "repeat4_ratio": 0.3, "min_ngrams": 10,
+              # A wrong greedy answer is "borderline" (reported, not failed) when the expected answer is
+              # the runner-up token within this log-prob gap; at most max_borderline such items per run.
+              "borderline_logprob_gap": 1.0, "borderline_tokens": 16, "max_borderline": 2}
 GSM8K_ENV = "DRDOOM_GSM8K_PATH"
 
 _NUM = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
@@ -136,9 +139,10 @@ def _post(url: str, body: Dict[str, Any], timeout: float) -> Dict[str, Any]:
 
 
 def query(base_url: str, prompt: str, max_tokens: int = 1024, endpoint: str = "chat", seed: int = 0,
-          timeout: float = 300.0, model: Optional[str] = None, stop: Optional[List[str]] = None
-          ) -> Dict[str, Any]:
-    """Greedy single request -> {"text", "finish_reason"}."""
+          timeout: float = 300.0, model: Optional[str] = None, stop: Optional[List[str]] = None,
+          top_logprobs: int = 0) -> Dict[str, Any]:
+    """Greedy single request -> {"text", "finish_reason"} (+ "tokens" when top_logprobs > 0 on chat:
+    [{"token", "logprob", "top": [(token, logprob), ...]}, ...])."""
     body: Dict[str, Any] = {"max_tokens": max_tokens, "temperature": 0, "top_p": 1.0, "seed": seed}
     if model:
         body["model"] = model
@@ -148,11 +152,19 @@ def query(base_url: str, prompt: str, max_tokens: int = 1024, endpoint: str = "c
         body["messages"] = [{"role": "user", "content": prompt}]
         # Reasoning models (e.g. Qwen3.5) can spend the whole budget thinking; ask for a direct answer.
         body["chat_template_kwargs"] = {"enable_thinking": False}
+        if top_logprobs:
+            body["logprobs"] = True
+            body["top_logprobs"] = int(top_logprobs)
         resp = _post(base_url.rstrip("/") + "/v1/chat/completions", body, timeout)
         ch = (resp.get("choices") or [{}])[0]
         msg = ch.get("message") or {}
         text = msg.get("content") or msg.get("reasoning_content") or ""
-        return {"text": text, "finish_reason": ch.get("finish_reason")}
+        out: Dict[str, Any] = {"text": text, "finish_reason": ch.get("finish_reason")}
+        if top_logprobs:
+            out["tokens"] = [{"token": t.get("token", ""), "logprob": t.get("logprob"),
+                              "top": [(a.get("token", ""), a.get("logprob")) for a in t.get("top_logprobs") or []]}
+                             for t in ((ch.get("logprobs") or {}).get("content") or [])]
+        return out
     body["prompt"] = prompt
     resp = _post(base_url.rstrip("/") + "/v1/completions", body, timeout)
     ch = (resp.get("choices") or [{}])[0]
@@ -161,6 +173,26 @@ def query(base_url: str, prompt: str, max_tokens: int = 1024, endpoint: str = "c
 
 # ---------------------------------------------------------------------- smoke
 Outputs = Union[Dict[str, Any], Sequence[Any]]
+
+
+def borderline_flip(tokens: Sequence[Dict[str, Any]], expected: Any, max_gap: float = 1.0,
+                    max_pos: int = 16) -> Optional[Dict[str, Any]]:
+    """Where a wrong greedy answer was a near-tie with the expected one: the first position (within
+    ``max_pos`` tokens) whose runner-up token starts ``expected`` (after the text generated so far)
+    and is within ``max_gap`` nats of the chosen token.  None = the model was not close."""
+    exps = [normalize_text(str(e).strip()) for e in (expected if isinstance(expected, (list, tuple)) else [expected])]
+    exps = [e for e in exps if e]
+    prefix = ""
+    for i, t in enumerate(list(tokens)[:max_pos]):
+        chosen, lp = t.get("token", ""), t.get("logprob")
+        for alt, alp in t.get("top") or []:
+            if alt == chosen or lp is None or alp is None or not alt.strip() or lp - alp > max_gap:
+                continue
+            a = normalize_text(alt.strip())
+            if any(e.startswith(a) and not e.startswith(normalize_text(chosen.strip()) or "\0") for e in exps):
+                return {"pos": i, "chosen": chosen, "alt": alt, "gap": round(lp - alp, 3), "prefix": prefix[-40:]}
+        prefix += chosen
+    return None
 
 
 def smoke(source: Union[str, Outputs], prompts: Optional[Dict[str, Any]] = None,
@@ -188,6 +220,8 @@ def smoke(source: Union[str, Outputs], prompts: Optional[Dict[str, Any]] = None,
         outs = {it["id"]: o for (_, it), o in zip(items, source)}
     per: Dict[str, Any] = {}
     n_fail = 0
+    th = dict(THRESHOLDS, **(thresholds or {}))
+    borderline: List[Dict[str, Any]] = []
     for cat, lst in cats.items():
         fails = []
         for it in lst:
@@ -195,6 +229,13 @@ def smoke(source: Union[str, Outputs], prompts: Optional[Dict[str, Any]] = None,
             text = o.get("text") if isinstance(o, dict) else o
             fr = o.get("finish_reason") if isinstance(o, dict) else None
             reasons = check_output(text, fr, it, thresholds)
+            if reasons and isinstance(source, str) and endpoint == "chat" and \
+                    all(r.startswith("wrong_answer") for r in reasons):
+                why = _recheck_wrong_answer(source, it, int(it.get("max_tokens") or mt), seed, timeout, model,
+                                            th, fr)
+                if why is not None and len(borderline) < int(th["max_borderline"]):
+                    borderline.append({"id": it["id"], "excerpt": (text or "")[:120], **why})
+                    continue
             if reasons:
                 fails.append({"id": it["id"], "reasons": reasons, "excerpt": (text or "")[:120]})
         n_fail += len(fails)
@@ -202,7 +243,22 @@ def smoke(source: Union[str, Outputs], prompts: Optional[Dict[str, Any]] = None,
                     "result": "fail" if fails else "pass", "failures": fails}
     result = "fail" if n_fail else "pass"
     return gate("accuracy_smoke", result, {"categories": per, "n_fail": n_fail, "n": len(items),
-                                           "prompts_hash": util.hash_obj(cats)})
+                                           "borderline": borderline, "prompts_hash": util.hash_obj(cats)})
+
+
+def _recheck_wrong_answer(url: str, item: Dict[str, Any], max_tokens: int, seed: int, timeout: float,
+                          model: Optional[str], th: Dict[str, Any], fr: Any) -> Optional[Dict[str, Any]]:
+    """Re-ask a prompt answered wrong: a near-tie with the expected answer (or a flip to it on the
+    re-ask) means the prompt is at the model's own decision boundary, not that the build broke it."""
+    try:
+        o = query(url, item["prompt"], max_tokens, "chat", seed, timeout, model, top_logprobs=5)
+    except (urllib.error.URLError, OSError, ValueError):
+        return None
+    if not check_output(o.get("text"), o.get("finish_reason"), item, th):
+        return {"why": "flipped_on_reask", "reask_excerpt": (o.get("text") or "")[:60]}
+    flip = borderline_flip(o.get("tokens") or [], item.get("expected"), float(th["borderline_logprob_gap"]),
+                           int(th["borderline_tokens"]))
+    return dict(flip, why="near_tie") if flip else None
 
 
 # ---------------------------------------------------------------------- gsm8k
