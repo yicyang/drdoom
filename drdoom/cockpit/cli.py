@@ -1073,8 +1073,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = add("ms", cmd_ms, "milestones")
     msub = s.add_subparsers(dest="ms_action", metavar="<action>")
-    for name in ("plan", "bootstrap"):
-        m = msub.add_parser(name, parents=[common])
+    for name, hlp in (("plan", "pre-register a milestone: title, expected gain, category, lanes"),
+                      ("bootstrap", "plan a milestone that is closed without an A/B (verdict bootstrap)")):
+        m = msub.add_parser(name, parents=[common], help=hlp)
         m.add_argument("title")
         m.add_argument("--expect")
         m.add_argument("--category", choices=schema.CATEGORIES)
@@ -1082,19 +1083,19 @@ def build_parser() -> argparse.ArgumentParser:
         m.add_argument("--basis")
         m.add_argument("--ceiling")
         m.add_argument("--force", action="store_true")
-    m = msub.add_parser("prep", parents=[common])
+    m = msub.add_parser("prep", parents=[common], help="run the paired A/B and gates for a planned lane")
     m.add_argument("--lane", required=True)
     m.add_argument("--force", action="store_true")
     m = msub.add_parser("regate", parents=[common],
                         help="re-evaluate the engagement gate from the recorded unit logs (no new samples)")
     m.add_argument("--lane", required=True)
     m.add_argument("--n", type=int)
-    m = msub.add_parser("review", parents=[common])
+    m = msub.add_parser("review", parents=[common], help="record the independent review of a prepared milestone")
     m.add_argument("--n", type=int, required=True)
     m.add_argument("--reviewer", default="reviewer")
     m.add_argument("--findings")
     m.add_argument("--outcome", choices=("second-order", "confirmed", "corrupt", "measurement"))
-    m = msub.add_parser("close", parents=[common])
+    m = msub.add_parser("close", parents=[common], help="accept a reviewed milestone (local tag)")
     m.add_argument("--n", type=int)
     m.add_argument("--what", required=True)
     m.add_argument("--why", required=True)
@@ -1102,12 +1103,12 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("--terminal", action="store_true")
     m.add_argument("--tests")
     m.add_argument("--diff-file")
-    for name in ("push", "drop"):
-        m = msub.add_parser(name, parents=[common])
+    for name, hlp in (("push", "push a closed milestone to its remote"), ("drop", "abandon the open milestone plan")):
+        m = msub.add_parser(name, parents=[common], help=hlp)
         m.add_argument("--n", type=int)
         if name == "drop":
             m.add_argument("--why", default="", help="reason (shown in the report)")
-    m = msub.add_parser("revoke", parents=[common])
+    m = msub.add_parser("revoke", parents=[common], help="undo the last closed milestone (delete its tag, reset the milestone branch)")
     m.add_argument("--remote-ok", action="store_true")
 
     s = add("overlay", cmd_overlay, "revertible overlays")

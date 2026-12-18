@@ -1,4 +1,6 @@
+import io
 import os
+from unittest import mock
 
 from drdoom import util
 from drdoom.ledger import schema
@@ -104,6 +106,13 @@ class TaskTest(DrDoomTestCase):
         self.doom("set", "repos.0.base=HEAD", "--why", "pin", "-t", "c1")
         self.assertEqual(Task("c1").cfg["repos"][0]["base"], "HEAD")
         self.doom("set", "repos.4.base=HEAD", "--why", "bad index", "-t", "c1", expect=2)
+
+    def test_cli_ms_help_lists_every_action(self):
+        from drdoom.cockpit import cli
+        with self.assertRaises(SystemExit), mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            cli.main(["ms", "--help"])
+        for act in ("plan", "bootstrap", "prep", "regate", "review", "close", "push", "drop", "revoke"):
+            self.assertRegex(out.getvalue(), r"\n\s+%s\s" % act)
 
 
 class LostRunTest(DrDoomTestCase):
