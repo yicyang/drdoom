@@ -1,8 +1,13 @@
 """Knowledge cards: ``knowledge/cards/*.md`` with YAML-ish frontmatter (spec §7 知识回流).
 
 Frontmatter fields: name, kind (technique|dead-end|measurement|pitfall), summary (≤140 chars),
-applies {gfx, framework, category, regime}, confidence, confirms, last_seen, evidence, source.
+applies {gfx, framework, category, regime}, confidence, confirms, last_seen, evidence, source;
+optional contradicts (refuting attestations) and lifecycle (active|retracted).
 Body ≤40 lines and relative numbers only (%, ×); ``check`` regenerates ``knowledge/INDEX.md``.
+
+Trust is derived, not declared: ``stars`` is ★★★ for ≥2 confirmations and no open contradiction,
+★★ for one, ★ when contradicted or never confirmed, and 0 once retracted. ``attest`` records the
+outcome of reusing a card on a new task; ``retract`` takes a card out of search without deleting it.
 """
 from __future__ import annotations
 
@@ -22,6 +27,7 @@ KIND_TITLES = {"technique": "technique（做法）", "dead-end": "dead-end（死
 REQUIRED = ("name", "kind", "summary", "applies", "confidence", "confirms", "last_seen", "evidence", "source")
 APPLIES_KEYS = ("gfx", "framework", "category", "regime")
 CONFIDENCE = ("low", "medium", "high")
+LIFECYCLE = ("active", "retracted")
 MAX_SUMMARY = 140
 MAX_BODY = 40
 DUP_JACCARD = 0.8
@@ -255,6 +261,12 @@ def check_card(card: Dict[str, Any]) -> List[Dict[str, Any]]:
         bad("confidence", "confidence 应为 %s" % "/".join(CONFIDENCE))
     if "confirms" in m and not (isinstance(m["confirms"], int) and not isinstance(m["confirms"], bool) and m["confirms"] >= 0):
         bad("confirms", "confirms 必须是非负整数")
+    if m.get("confidence") == "high" and (not isinstance(m.get("confirms"), int) or m.get("confirms", 0) < 2
+                                          or m.get("contradicts")):
+        bad("confidence", "confidence high 需要至少 2 次确认且没有未处理的反例（现在 confirms=%s）"
+            % m.get("confirms"))
+    if m.get("lifecycle") and m.get("lifecycle") not in LIFECYCLE:
+        bad("lifecycle", "lifecycle 应为 %s" % "/".join(LIFECYCLE))
     if m.get("last_seen") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(m.get("last_seen"))):
         bad("last_seen", "last_seen 应为 YYYY-MM-DD")
     n = len(_body_lines(card["body"]))
@@ -302,9 +314,27 @@ def _applies_text(ap: Any) -> str:
     return " · ".join(parts)
 
 
+def stars(meta: Dict[str, Any]) -> int:
+    if meta.get("lifecycle") == "retracted":
+        return 0
+    if meta.get("contradicts"):
+        return 1
+    n = meta.get("confirms") if isinstance(meta.get("confirms"), int) else 0
+    return 3 if n >= 2 else (2 if n == 1 else 1)
+
+
+def star_text(meta: Dict[str, Any]) -> str:
+    s = stars(meta)
+    return "已作废" if s == 0 else "★" * s + ("（有反例）" if meta.get("contradicts") else "")
+
+
 def index_text(cards: List[Dict[str, Any]]) -> str:
-    lines = ["# 经验卡索引", "", "> 由 `doom kb check` 自动生成，不要手改。共 %d 张。" % len(cards), ""]
+    live = [c for c in cards if c["meta"].get("lifecycle") != "retracted"]
+    gone = [c for c in cards if c["meta"].get("lifecycle") == "retracted"]
+    lines = ["# 经验卡索引", "", "> 由 `doom kb check` 自动生成，不要手改。共 %d 张（另有 %d 张已作废）。" % (
+        len(live), len(gone)), ""]
     groups: Dict[str, List[Dict[str, Any]]] = {}
+    cards = live
     for c in cards:
         groups.setdefault(str(c["meta"].get("kind") or "未分类"), []).append(c)
     for kind in list(KINDS) + sorted(k for k in groups if k not in KINDS):
@@ -313,9 +343,14 @@ def index_text(cards: List[Dict[str, Any]]) -> str:
         lines += ["## " + KIND_TITLES.get(kind, kind), ""]
         for c in sorted(groups[kind], key=lambda c: c["file"]):
             m = c["meta"]
-            lines.append("- [%s](cards/%s.md) — %s（%s；confidence %s，confirms %s）" % (
-                m.get("name") or c["file"], c["file"], m.get("summary", ""), _applies_text(m.get("applies")) or "适用范围未写",
-                m.get("confidence", "?"), m.get("confirms", 0)))
+            lines.append("- %s [%s](cards/%s.md) — %s（%s；confirms %s）" % (
+                star_text(m), m.get("name") or c["file"], c["file"], m.get("summary", ""),
+                _applies_text(m.get("applies")) or "适用范围未写", m.get("confirms", 0)))
+        lines.append("")
+    if gone:
+        lines += ["## 已作废", ""]
+        lines += ["- [%s](cards/%s.md) — %s" % (c["meta"].get("name") or c["file"], c["file"],
+                                              c["meta"].get("retracted", "")) for c in gone]
         lines.append("")
     return "\n".join(lines)
 
@@ -344,6 +379,8 @@ def search(query: str, root: Optional[str] = None, limit: int = 10) -> List[Dict
     res = []
     for c in load_cards(root):
         m = c["meta"]
+        if m.get("lifecycle") == "retracted":
+            continue
         score = 3.0 * len(q & tokens(m.get("name", "").replace("-", " ")))
         score += 2.0 * len(q & tokens(m.get("summary", "")))
         score += 2.0 * len(q & tokens(_applies_text(m.get("applies")) + " " + str(m.get("kind", ""))))
@@ -351,7 +388,8 @@ def search(query: str, root: Optional[str] = None, limit: int = 10) -> List[Dict
         if score > 0:
             score *= 1.0 + 0.1 * min(int(m.get("confirms") or 0) if isinstance(m.get("confirms"), int) else 0, 5)
             res.append({"name": m.get("name") or c["file"], "kind": m.get("kind"), "summary": m.get("summary", ""),
-                        "score": round(score, 2), "path": c["path"]})
+                        "score": round(score, 2), "path": c["path"], "stars": stars(m),
+                        "contradicted": bool(m.get("contradicts"))})
     res.sort(key=lambda r: (-r["score"], r["name"]))
     return res[:limit]
 
@@ -389,3 +427,57 @@ def new(name: str, *args: Any, kind: Optional[str] = None, summary: str = "", ap
     text = dump_frontmatter(meta) + "\n" + body.lstrip("\n")
     util.write_text(path, text if text.endswith("\n") else text + "\n")
     return path
+
+
+# ---------------------------------------------------------------- attest / retract
+def _card_path(root: Optional[str], name: str) -> str:
+    path = os.path.join(root or kb_root(), "cards", name + ".md")
+    if not os.path.exists(path):
+        raise FileNotFoundError("no card %r under %s" % (name, os.path.dirname(path)))
+    return path
+
+
+def _rewrite(path: str, meta: Dict[str, Any], body: str) -> None:
+    text = dump_frontmatter(meta) + "\n" + body.lstrip("\n")
+    util.write_text(path, text if text.endswith("\n") else text + "\n")
+
+
+def attest(root: Optional[str], name: str, outcome: str, note: str, task: str = "") -> Dict[str, Any]:
+    """Record what happened when a card was reused: ``confirm`` adds a confirmation and evidence,
+    ``refute`` adds a contradiction (the card drops to ★ until its scope is fixed by hand)."""
+    if outcome not in ("confirm", "refute"):
+        raise ValueError("outcome must be confirm or refute")
+    if not note.strip():
+        raise ValueError("an attestation needs a note (what was tried, what was measured)")
+    path = _card_path(root, name)
+    card = load_card(path)
+    meta = dict(card["meta"])
+    if meta.get("lifecycle") == "retracted":
+        raise ValueError("card %s is retracted" % name)
+    entry = "%s%s: %s" % (datetime.date.today().isoformat(), " " + task if task else "", note.strip())
+    if outcome == "confirm":
+        meta["confirms"] = int(meta.get("confirms") or 0) + 1
+        ev = meta.get("evidence") or []
+        meta["evidence"] = (ev if isinstance(ev, list) else [ev]) + [entry]
+    else:
+        cs = meta.get("contradicts") or []
+        meta["contradicts"] = (cs if isinstance(cs, list) else [cs]) + [entry]
+        if meta.get("confidence") == "high":
+            meta["confidence"] = "medium"
+    meta["last_seen"] = datetime.date.today().isoformat()
+    _rewrite(path, meta, card["body"])
+    return {"card": name, "outcome": outcome, "confirms": meta.get("confirms"),
+            "contradicts": len(meta.get("contradicts") or []), "stars": stars(meta)}
+
+
+def retract(root: Optional[str], name: str, why: str) -> Dict[str, Any]:
+    """Take a card out of search and spec suggestions; the file stays as history."""
+    if not why.strip():
+        raise ValueError("retracting a card needs a reason")
+    path = _card_path(root, name)
+    card = load_card(path)
+    meta = dict(card["meta"])
+    meta["lifecycle"] = "retracted"
+    meta["retracted"] = "%s: %s" % (datetime.date.today().isoformat(), why.strip())
+    _rewrite(path, meta, card["body"])
+    return {"card": name, "retracted": meta["retracted"]}

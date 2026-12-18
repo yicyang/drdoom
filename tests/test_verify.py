@@ -114,3 +114,28 @@ class RealButSmallTest(unittest.TestCase):
         self.assertFalse(real_but_small(dict(base, n_pos=3)))          # sign test fails
         self.assertFalse(real_but_small(dict(base, noise=0.01)))       # within noise
         self.assertFalse(real_but_small(dict(base, verdict="accepted")))
+
+
+class AAControlTest(unittest.TestCase):
+    def test_sandwich_order(self):
+        seq = "".join(a for _, a in verify.order(["A", "B", "R"], 4, aa=True))
+        self.assertEqual(seq, "ABRRBAABRRBA")
+
+    def test_aa_difference_bounds_what_the_comparison_resolves(self):
+        ref, cand = [100.0, 100.1, 99.9, 100.0], [97.0, 97.1, 96.9, 97.0]  # 3% better, quiet arms
+        base = units(ref, cand)
+        self.assertEqual(verify.decide(base, "P", "C", cfg()).get("verdict"), "accepted")
+        # the duplicate reference unit of each block differs from its twin by ~3%: the machine cannot
+        # resolve 3%, so the same comparison is no longer accepted
+        dup = [{"arm": verify.dup_label("P"), "block": b, "status": "ok", "values": {"a/lat": v}, "t": 100 + b}
+               for b, v in enumerate([103.0, 97.0, 103.2, 96.9], 1)]
+        d = verify.decide(base + dup, "P", "C", cfg())
+        self.assertEqual(d["aa"]["n"], 4)
+        self.assertGreater(d["aa"]["spread"], 0.025)
+        self.assertGreaterEqual(d["noise"], d["aa"]["spread"])
+        self.assertNotEqual(d["verdict"], "accepted")
+        # a quiet duplicate keeps the verdict and reports a small A/A difference
+        quiet = [dict(u, values={"a/lat": u2}) for u, u2 in zip(dup, [100.05, 100.0, 99.95, 100.0])]
+        d = verify.decide(base + quiet, "P", "C", cfg())
+        self.assertEqual(d["verdict"], "accepted")
+        self.assertLess(d["aa"]["spread"], 0.001)

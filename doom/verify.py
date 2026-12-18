@@ -14,11 +14,29 @@ from . import util
 from .core import Refused
 
 WILLIAMS3 = ("FPC", "PCF", "CFP", "CPF", "PFC", "FCP")
+# A/A control: a duplicate reference unit per block, recorded under ref + DUP
+DUP = "~"
 
 
-def order(arms: Sequence[str], blocks: int) -> List[Tuple[int, str]]:
-    """Pre-registered unit order. Two arms: AB BA AB BA...; three arms: Williams design."""
+def dup_label(ref: str) -> str:
+    return ref + DUP
+
+
+def order(arms: Sequence[str], blocks: int, aa: bool = False) -> List[Tuple[int, str]]:
+    """Pre-registered unit order. Two arms: AB BA AB BA...; three arms: Williams design.
+
+    ``aa`` (arms = reference, candidate, reference duplicate): the candidate sits between the
+    reference and its duplicate, A B A' / A' B A alternating, so a linear drift inside a block
+    cancels in the candidate's ratio to the geometric mean of the two reference units, and
+    A'/A measures the A/A difference at the same time as the comparison."""
     out: List[Tuple[int, str]] = []
+    if aa:
+        a, b, r = arms
+        if blocks < 2 or blocks % 2:
+            raise ValueError("A/A designs need an even number of blocks >= 2")
+        for k in range(1, blocks + 1):
+            out.extend((k, x) for x in ((a, b, r) if k % 2 else (r, b, a)))
+        return out
     if len(arms) == 2:
         a, b = arms
         if blocks < 2 or blocks % 2:
@@ -95,8 +113,20 @@ def decide(units: List[Dict[str, Any]], ref: str, cand: str, cfg: Dict[str, Any]
     slot: Dict[Tuple[Any, str], Dict[str, Any]] = {}
     for u in sorted(ok, key=lambda u: u.get("t", 0)):
         slot[(u["block"], u["arm"])] = u
+    dup = dup_label(ref)
+    for u in units:
+        if u.get("status") == "ok" and u["arm"] == dup:
+            slot[(u["block"], dup)] = u
     blocks = sorted({b for (b, _a) in slot}, key=lambda b: str(b))
     paired = [b for b in blocks if (b, ref) in slot and (b, cand) in slot]
+
+    def ref_norm(b: Any, k: str, dk: str) -> float:
+        """The block's reference: the geometric mean of the reference and its duplicate."""
+        va = norm(slot[(b, ref)]["values"][k], dk)
+        d = slot.get((b, dup))
+        if d is not None and k in d["values"]:
+            return math.sqrt(va * norm(d["values"][k], dk))
+        return va
     res: Dict[str, Any] = {"ref": ref, "cand": cand, "units_ok": len(ok), "units_void": len(void),
                            "n_blocks": len(paired)}
     if expected_blocks and len(paired) < expected_blocks:
@@ -120,7 +150,7 @@ def decide(units: List[Dict[str, Any]], ref: str, cand: str, cfg: Dict[str, Any]
     for b in paired:
         rs = []
         for k in primary:
-            va = norm(slot[(b, ref)]["values"][k], direction)
+            va = ref_norm(b, k, direction)
             vb = norm(slot[(b, cand)]["values"][k], direction)
             rs.append(vb / va if va else None)
         block_r.append(_agg(rs, "geomean" if metric["aggregate"] == "geomean" else "mean", w))
@@ -128,7 +158,7 @@ def decide(units: List[Dict[str, Any]], ref: str, cand: str, cfg: Dict[str, Any]
         dk = direction if k in primary else _dir_for(k, metric)
         rk = []
         for b in paired:
-            va = norm(slot[(b, ref)]["values"][k], dk)
+            va = ref_norm(b, k, dk)
             vb = norm(slot[(b, cand)]["values"][k], dk)
             rk.append(vb / va if va else None)
         noise_k = max(filter(None, [half_range([slot[(b, a)]["values"][k] for b in paired])
@@ -137,6 +167,17 @@ def decide(units: List[Dict[str, Any]], ref: str, cand: str, cfg: Dict[str, Any]
                        "primary": k in primary}
     noise = max([util.median([half_range([slot[(b, a)]["values"][k] for b in paired]) or 0.0
                               for k in primary]) or 0.0 for a in (ref, cand)])
+    aa_blocks = [b for b in paired if (b, dup) in slot]
+    if aa_blocks:
+        aa_r = [_agg([norm(slot[(b, dup)]["values"][k], direction) / norm(slot[(b, ref)]["values"][k], direction)
+                      for k in primary if k in slot[(b, dup)]["values"]], "geomean") for b in aa_blocks]
+        aa_r = [x for x in aa_r if x is not None]
+        if aa_r:
+            dev = [abs(x - 1.0) for x in aa_r]
+            res["aa"] = {"n": len(aa_r), "bias": util.median(aa_r) - 1.0, "spread": util.median(dev),
+                         "max_abs": max(dev), "ratios": aa_r}
+            # the A/A difference measured alongside the comparison bounds what the comparison can resolve
+            noise = max(noise, res["aa"]["spread"], abs(res["aa"]["bias"]))
     r = util.median(block_r)
     thr = max(metric["min_improve"], 2 * noise)
     n_pos = sum(1 for x in block_r if x > 1.0)
@@ -219,7 +260,7 @@ def run_design(task, verify_id: str, arms: Dict[str, str], blocks: int, unit_fn:
     letters = list(arms.keys())
     units: List[Dict[str, Any]] = []
     retries = 0
-    for block, letter in order(letters, blocks):
+    for block, letter in order(letters, blocks, aa="R" in arms):
         arm = arms[letter]
         while True:
             seed = base_seed + block

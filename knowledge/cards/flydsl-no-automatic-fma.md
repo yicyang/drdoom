@@ -7,7 +7,7 @@ applies:
   framework: aiter
   category: kernel
   regime: FlyDSL 写的 VALU 密集 kernel（conv、norm、逐元素激活）
-confidence: high
+confidence: medium
 confirms: 1
 last_seen: 2026-12-18
 evidence:

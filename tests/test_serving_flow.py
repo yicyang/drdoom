@@ -31,6 +31,7 @@ class ServingFlowTest(DoomTestCase):
                            "launch": "%s %s --port %d" % (sys.executable, FAKE, port),
                            "startup_s": 30, "stall_s": 10, "stop_s": 5, "warmup_per_life": 1, "timed_per_life": 1},
                "freeze": {"units": 2},
+               "survey": {"required": False},
                "gates": {"spec": "notify", "plan": "notify",
                          "engage": {"level": "observed", "log_patterns": ["FAKE_SPEED=2"]}},
                "git": {"push": "auto"}}

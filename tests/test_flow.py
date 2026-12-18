@@ -229,3 +229,57 @@ class EngagementEvidenceFlowTest(DoomTestCase):
         self.assertTrue(_same_step("conv 和平方和改用 FMA（v_pk_fma_f32），rsqrt 直接用 v_rsq_f32",
                                    "conv 与平方和用 FMA（v_pk_fma_f32），rsqrt 用 v_rsq_f32"))
         self.assertFalse(_same_step("把多个短序列打包进一个 WG", "L2 norm 用 rsqrt"))
+
+
+class AAControlFlowTest(DoomTestCase):
+    def test_prep_runs_a_duplicate_reference_unit_per_block(self):
+        import json
+
+        self.toy_task("aa1", extra={"verify": {"aa_control": True}})
+        self.doom("freeze", "-t", "aa1")
+        self.doom("lane", "new", "fast", "-t", "aa1")
+        sh(self.wt("aa1", "fast"), "sed", "-i", 's/DEFAULT_IMPL = "naive"/DEFAULT_IMPL = "fast"/', "kernel.py")
+        self.doom("try", "-t", "aa1", "--lane", "fast", "--idea", "fast", "--expect", "1.2")
+        self.doom("ms", "plan", "fast", "--expect", "1.2", "--lanes", "fast", "-t", "aa1")
+        p = self.doom("ms", "prep", "--lane", "fast", "-t", "aa1")
+        self.assertEqual(p["inc"]["verdict"], "accepted")
+        self.assertEqual(p["inc"]["aa"]["n"], 4)
+        ev = os.path.join(os.environ["DOOM_HOME"], "tasks", "aa1", "events.jsonl")
+        arms = [json.loads(l)["data"]["arm"] for l in open(ev) if '"kind": "unit"' in l or '"kind":"unit"' in l]
+        arms = [a for a in arms if a]
+        self.assertEqual(arms[-12:], ["P", "C", "P~", "P~", "C", "P", "P", "C", "P~", "P~", "C", "P"])
+
+
+class SurveyTest(DoomTestCase):
+    def _community_repo(self):
+        repo = os.path.join(self.tmp, "community")
+        os.makedirs(os.path.join(repo, "ops", "norm"))
+        with open(os.path.join(repo, "ops", "norm", "rmsnorm_fused.py"), "w") as f:
+            f.write("def rmsnorm_quant(x):\n    # fused rmsnorm + fp8 quant\n    return x\n")
+        with open(os.path.join(repo, "ops", "unrelated.py"), "w") as f:
+            f.write("def gemm():\n    pass\n")
+        for args in (("init", "-q"), ("add", "-A"), ("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")):
+            sh(repo, "git", *args)
+        return repo
+
+    def test_plan_requires_a_survey_conclusion(self):
+        self.toy_task("s1", extra={"survey": {"required": True, "sources": [
+            {"name": "community", "url": self._community_repo(), "subdir": "ops"}]}})
+        self.doom("freeze", "-t", "s1")
+        self.doom("lane", "new", "fast", "-t", "s1")
+        self.assertEqual(self.doom("next", "-t", "s1")["action"], "survey")
+        self.doom("ms", "plan", "fast", "--expect", "1.2", "--lanes", "fast", "-t", "s1", expect=3)
+        r = self.doom("survey", "--query", "rmsnorm", "quant", "-t", "s1")
+        self.assertEqual(r["hits"][0]["file"], "ops/norm/rmsnorm_fused.py")
+        self.assertTrue(os.path.exists(r["report"]))
+        self.doom("ms", "plan", "fast", "--expect", "1.2", "--lanes", "fast", "-t", "s1", expect=3)  # no conclusion
+        self.doom("note", "--kind", "survey", "参考 ops/norm/rmsnorm_fused.py 的融合方式，改写到本任务", "-t", "s1")
+        self.doom("ms", "plan", "fast", "--expect", "1.2", "--lanes", "fast", "-t", "s1")
+
+    def test_skip_needs_a_reason(self):
+        self.toy_task("s2", extra={"survey": {"required": True}})
+        self.doom("freeze", "-t", "s2")
+        self.doom("survey", "--skip", "-t", "s2", expect=3)
+        self.doom("survey", "--skip", "--why", "new op, no counterpart", "-t", "s2")
+        self.doom("lane", "new", "fast", "-t", "s2")
+        self.doom("ms", "plan", "fast", "--expect", "1.2", "--lanes", "fast", "-t", "s2")

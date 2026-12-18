@@ -129,6 +129,31 @@ class TestKb(unittest.TestCase):
         with self.assertRaises(ValueError):
             kb.new("Bad Name", "pitfall", root=self.root)
 
+    def test_attest_retract_and_stars(self):
+        self.put("sdma", card("sdma"))
+        self.assertEqual(kb.stars(kb.load_card(os.path.join(self.root, "cards", "sdma.md"))["meta"]), 3)
+        r = kb.attest(self.root, "sdma", "confirm", "TP4 prefill, +9%", task="t9")
+        self.assertEqual((r["confirms"], r["stars"]), (3, 3))
+        r = kb.attest(self.root, "sdma", "refute", "decode-heavy mix: flat", task="t10")
+        self.assertEqual((r["contradicts"], r["stars"]), (1, 1))
+        meta = kb.load_card(os.path.join(self.root, "cards", "sdma.md"))["meta"]
+        self.assertEqual(len(meta["contradicts"]), 1)
+        self.assertEqual(self.rules("sdma"), [])               # rewritten card still passes the rules
+        self.assertTrue(kb.search(self.root, "SDMA all-reduce")[0]["contradicted"])
+        with self.assertRaises(ValueError):
+            kb.attest(self.root, "sdma", "confirm", "")         # an attestation needs a note
+        kb.retract(self.root, "sdma", "superseded by the fused path")
+        self.assertEqual(kb.search(self.root, "SDMA all-reduce"), [])
+        with self.assertRaises(ValueError):
+            kb.attest(self.root, "sdma", "confirm", "late")
+        kb.check(self.root)
+        idx = open(os.path.join(self.root, "INDEX.md"), encoding="utf-8").read()
+        self.assertIn("已作废", idx)
+
+    def test_high_confidence_needs_two_confirmations(self):
+        self.put("one", card("one").replace("confidence: medium", "confidence: high").replace("confirms: 2", "confirms: 1"))
+        self.assertIn("confidence", self.rules("one"))
+
     def test_repo_knowledge_is_clean(self):
         repo_kb = os.path.join(ROOT, "knowledge")
         self.assertEqual(kb.check(repo_kb, write_index=False), [])

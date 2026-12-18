@@ -7,7 +7,7 @@ applies:
   framework: aiter
   category: kernel
   regime: GDN / conv 类 prefill kernel，batch 里有大量很短的序列（例如 MTP、续写的 1-token 请求）
-confidence: high
+confidence: medium
 confirms: 1
 last_seen: 2026-12-18
 evidence:

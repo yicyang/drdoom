@@ -482,6 +482,14 @@ def plan(task, title: str, expect: Optional[float], category: Optional[str] = No
     if current_plan(task):
         raise Refused("milestone M%d is already planned (prep/close it or `doom ms drop`)" % _next_n(task))
     ms = milestones(task)
+    if not ms and not bootstrap and (task.cfg.get("survey") or {}).get("required", True):
+        from . import survey
+
+        sv = survey.status(task)
+        if not sv["done"]:
+            raise Refused("look for a usable community implementation first (%s): doom survey "
+                          "[--query <terms>], then doom note --kind survey \"<reuse / adapt / nothing usable: "
+                          "why>\"; or doom survey --skip --why \"...\"" % sv["reason"])
     n = (ms[-1]["n"] + 1) if ms else (0 if bootstrap else 1)
     # dropped plans keep their number so every plan stays addressable in reports
     dropped = [e["data"]["n"] for e in task.events.filter("ms.drop")]
@@ -583,14 +591,15 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
                           "(verify.max_verdicts=%d); results are pooled, do not re-roll" % (
                               len(prior), cfg["verify"]["max_verdicts"]))
         blocks = cfg["verify"]["blocks3"] if three else cfg["verify"]["blocks"]
-        n_units = blocks * (3 if three else 2)
+        aa = bool(cfg["verify"].get("aa_control")) and not three
+        n_units = blocks * (3 if (three or aa) else 2)
         est = verify.estimate_seconds(n_units, unit_s)
         bud_h = cfg["budget"]["max_hours"] - guard.budget(task)["hours"]
         if est and est / 3600.0 > bud_h and not force:
             raise Refused("estimated verification time %.1f h exceeds remaining budget %.1f h" % (est / 3600, bud_h))
         task.events.append("ms.prep", {"n": pl["n"], "lane": lane, "candidate": C, "verify_id": vid,
                                        "verify_ids": [vid, vid + "#cum"] if three else [vid],
-                                       "key": key, "three_arm": three, "blocks": blocks,
+                                       "key": key, "three_arm": three, "blocks": blocks, "aa_control": aa,
                                        "estimate_s": est, "differs_in": differ["differs_in"]}, lane=lane)
         gates_res: List[Dict[str, Any]] = []
         # correctness on candidate (shared lease) ------------------------------------
@@ -633,7 +642,12 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
             gates_res.append(_gres("smoke", res_, {"rc": ar.rc, "log": ar.log, "tail": ar.output[-600:]}))
         # official measurement -------------------------------------------------------
         letters = {"F": "F", "P": "P", "C": "C"} if three else {"A": "P", "B": "C"}
-        ufn = _unit_fn(task, arms, fr.get("required_keys"), ref_clock=fr.get("ref_clock") or None, lane=lane,
+        unit_arms = dict(arms)
+        if aa:
+            # A/A control: a second unit of the same reference arm in every block
+            letters["R"] = verify.dup_label("P")
+            unit_arms[verify.dup_label("P")] = arms["P"]
+        ufn = _unit_fn(task, unit_arms, fr.get("required_keys"), ref_clock=fr.get("ref_clock") or None, lane=lane,
                        snap_fn=snap_fn)
         units = verify.run_design(task, vid, letters, blocks, ufn, cfg["verify"]["max_void_retries"],
                                   wait_s=cfg["verify"]["regime_wait_s"] if _telemetry_enabled(task) else 0,

@@ -66,6 +66,7 @@ DEFAULTS: Dict[str, Any] = {
         "cheap_unit_s": 60,
         "cum_every": 3,
         "sign_p": 0.11,
+        "aa_control": False,
     },
     "serving": {
         "framework": "sglang",
@@ -97,6 +98,8 @@ DEFAULTS: Dict[str, Any] = {
     "tests": {"paths": []},
     "perf": {},
     "triage": {"route": "auto"},  # auto | manual
+    # prior-art survey before the first milestone: community implementations to use or adapt
+    "survey": {"required": True, "sources": [], "refresh_hours": 24, "limit": 8},
     "hw": {"gpu": ""},
     "workload": {},
 }

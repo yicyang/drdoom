@@ -82,6 +82,7 @@ class OneSentenceContractTest(DoomTestCase):
         self.doom("set", "commands.bench=python3 bench.py", "commands.correctness=python3 tests/test_kernel.py",
                   'gates.engage.log_patterns=["\\\\[toy\\\\] impl=fast"]', "--why", "spec 答复", "-t", "k2")
         self.doom("freeze", "-t", "k2")
+        self.doom("survey", "--skip", "--why", "toy kernel", "-t", "k2")
         self.doom("lane", "new", "f", "-t", "k2", "--env", "TOY_IMPL=fast")
         self.doom("ms", "plan", "fast", "--expect", "1.4", "--lanes", "f", "-t", "k2")
         self.doom("decide", "批准", "--gate", "plan", "--quote", "可以", "-t", "k2")   # first plan is asked once
@@ -108,6 +109,7 @@ class OneSentenceContractTest(DoomTestCase):
         self.doom("set", "commands.bench=python3 bench.py", "commands.correctness=python3 tests/test_kernel.py",
                   'gates.engage.log_patterns=["\\\\[toy\\\\] impl=fast"]', "--why", "spec 答复", "-t", "k3")
         self.doom("freeze", "-t", "k3")
+        self.doom("survey", "--skip", "--why", "toy kernel", "-t", "k3")
         self.doom("lane", "new", "f", "-t", "k3", "--env", "TOY_IMPL=fast")
         p = self.doom("ms", "plan", "tiny", "--expect", "0.01", "--lanes", "f", "--force", "--basis", "实验", "-t", "k3")
         self.assertTrue(any("min_improve" in w for w in p["warnings"]))

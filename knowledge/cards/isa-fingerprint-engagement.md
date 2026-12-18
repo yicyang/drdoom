@@ -7,7 +7,7 @@ applies:
   framework: any
   category: measurement
   regime: kernel 级 doom 任务，改动在同一个 kernel 内（指令选择、舍入、打包、寄存器预算）
-confidence: high
+confidence: medium
 confirms: 1
 last_seen: 2026-12-18
 evidence:

@@ -30,6 +30,7 @@ $DOOM brief "需求确认：toy decode step，目标 1.6x，精度=parity 逐位
 $DOOM decide "按推荐" --gate spec --quote "按推荐" >/dev/null
 $DOOM preflight >/dev/null || true
 $DOOM freeze
+$DOOM survey --skip --why "toy repo, no community counterpart" >/dev/null
 
 step "1. profile -> analyze -> triage"
 (cd "$REPO" && python3 profile.py "$WORK/trace0.json" >/dev/null)
@@ -56,6 +57,7 @@ $DOOM extract pipe-rms --bench "python3 kbench.py rmsnorm" --correctness "python
       --engage 'impl=fast' --gpus 0 >/dev/null
 export DOOM_TASK=pipe-rms
 $DOOM freeze >/dev/null
+$DOOM survey --skip --why "toy kernel" >/dev/null
 $DOOM lane new fast >/dev/null
 sed -i 's/^DEFAULT_IMPL = "naive"/DEFAULT_IMPL = "fast"/' "$DOOM_HOME/tasks/pipe-rms/wt/fast/toypipe/kernel.py"
 $DOOM try --lane fast --idea "single-pass rmsnorm" --expect 1.0 | tail -1
@@ -76,6 +78,7 @@ $DOOM extract pipe-kb --bench "python3 kbench.py kb" --correctness "python3 test
       --engage 'impl=fast' --gpus 0 >/dev/null
 export DOOM_TASK=pipe-kb
 $DOOM freeze >/dev/null
+$DOOM survey --skip --why "toy kernel" >/dev/null
 $DOOM lane new fast >/dev/null
 sed -i 's/^DEFAULT_IMPL = "naive"/DEFAULT_IMPL = "fast"/' "$DOOM_HOME/tasks/pipe-kb/wt/fast/toypipe/kernel_b.py"
 $DOOM try --lane fast --idea "kernel_b fast path" --expect 0.8 | tail -1

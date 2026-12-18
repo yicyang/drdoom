@@ -332,6 +332,10 @@ def cmd_ms(a, out: Out) -> None:
         if len(pc) > 1 and not a.json:
             print("逐 case：" + "，".join("%s %s" % (k.split("/")[0], util.fmt_pct(v.get("r")))
                                          for k, v in sorted(pc.items()) if v.get("r") is not None))
+        aa = inc.get("aa")
+        if aa and not a.json:
+            print("A/A 对照（%d 块）：参考臂与其副本相差中位 %+.2f%%，离散 %.2f%%，最大 %.2f%%（已计入噪声）" % (
+                aa["n"], aa["bias"] * 100, aa["spread"] * 100, aa["max_abs"] * 100))
         if inc.get("regress_cases"):
             print("逐 case 回退（close 前需要人决定，gate regress-M%d）：%s" % (d["n"], "，".join(
                 "%s %s" % (c["key"].split("/")[0], util.fmt_pct(c["r"])) for c in inc["regress_cases"])))
@@ -478,6 +482,12 @@ def next_action(t: Task) -> Dict[str, Any]:
                    "doom preflight" if t.kind != "kernel" else "doom freeze", "start")
     if st == "preflight":
         return act("freeze", "doom freeze", "baseline not frozen")
+    if t.events.last("freeze") and not ms.milestones(t) and (t.cfg.get("survey") or {}).get("required", True):
+        from . import survey as survey_mod
+
+        sv = survey_mod.status(t)
+        if not sv["done"]:
+            return act("survey", 'doom survey [--query <terms>]; then doom note --kind survey "..."', sv["reason"])
     if st in ("freeze", "reprofile") and t.route == "auto" and t.kind != "kernel":
         return act("profile", "doom profile --trace <files> && doom analyze && doom triage", "auto route: profile next")
     if st == "profile":
@@ -817,6 +827,34 @@ def cmd_lease(a, out: Out) -> None:
         out.emit(lease.status())
 
 
+def cmd_survey(a, out: Out) -> None:
+    from . import survey
+
+    t = _task(a)
+    if a.skip:
+        if not a.why:
+            raise Refused("--skip needs --why (e.g. the target is new code with no community counterpart)")
+        t.events.append("survey", {"skipped": True, "why": a.why})
+        out.emit({"skipped": True, "why": a.why}, "复用调研已跳过：%s" % a.why)
+        return
+    try:
+        sources = [survey.parse_source(s) for s in a.source] if a.source else None
+    except ValueError as e:
+        raise Refused(str(e))
+    try:
+        t.advance("survey", "doom survey")
+    except Refused:
+        pass
+    d = survey.run(t, query=a.query or None, sources=sources, refresh=a.refresh, limit=a.limit)
+    lines = ["复用调研（检索词：%s）：%s" % (", ".join(d["terms"]) or "无", d["report"])]
+    for r in d["rows"]:
+        lines.append("- %s %s：%s" % (r["name"], (r["commit"] or "")[:10] or r["status"],
+                                      "；".join("%s（%s）" % (h["file"], ",".join(h["terms"])) for h in r["hits"][:5])
+                                      or "没有命中"))
+    lines.append('下一步：读命中的实现，用 doom note --kind survey "<直接复用 / 参考改写 / 没有可用实现：原因>" 记录结论')
+    out.emit({k: v for k, v in d.items() if k != "rows"}, "\n".join(lines))
+
+
 def cmd_kb(a, out: Out) -> None:
     from . import kb
 
@@ -830,6 +868,24 @@ def cmd_kb(a, out: Out) -> None:
         out.emit({"hits": kb.search(root, " ".join(a.query))})
     elif a.action == "new":
         out.emit({"path": kb.new(root, a.query[0] if a.query else "new-card", kind=a.kind or "technique")})
+    elif a.action in ("attest", "retract"):
+        if not a.query:
+            raise DoomError("doom kb %s <card> ..." % a.action)
+        try:
+            if a.action == "attest":
+                if not a.outcome:
+                    raise ValueError("--outcome confirm|refute is required")
+                res = kb.attest(root, a.query[0], a.outcome, a.note, task=a.task or os.environ.get("DOOM_TASK", ""))
+            else:
+                res = kb.retract(root, a.query[0], a.why)
+        except (ValueError, FileNotFoundError) as e:
+            raise Refused(str(e))
+        tid = a.task or os.environ.get("DOOM_TASK")
+        if tid:
+            Task(tid).events.append("kb." + a.action, res)
+        kb.write_index_file(root)
+        out.emit(res, "%s %s：%s" % (a.action, res["card"], res.get("retracted") or
+                                      "%s，现在 %s" % (res["outcome"], "★" * res["stars"] or "已作废")))
     else:
         raise DoomError("kb promote is in the second batch (not implemented)")
 
@@ -1106,11 +1162,21 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--full", action="store_true")
     s = add("lease", cmd_lease, "GPU lease status")
     s.add_argument("action", choices=("status", "release"))
+    s = add("survey", cmd_survey, "look for community implementations to use or adapt (aiter, mori, ...)")
+    s.add_argument("--query", nargs="*", help="search terms (default: identifiers in the task goal)")
+    s.add_argument("--source", action="append", help="extra or replacement source: name=URL[@subdir]")
+    s.add_argument("--refresh", action="store_true", help="refresh the clones now")
+    s.add_argument("--limit", type=int)
+    s.add_argument("--skip", action="store_true", help="record that no survey is needed (needs --why)")
+    s.add_argument("--why", default="")
     s = add("kb", cmd_kb, "knowledge cards")
-    s.add_argument("action", choices=("search", "new", "check", "promote"))
+    s.add_argument("action", choices=("search", "new", "check", "attest", "retract", "promote"))
     s.add_argument("query", nargs="*")
     s.add_argument("--kind")
     s.add_argument("--dir")
+    s.add_argument("--outcome", choices=("confirm", "refute"), help="attest: did the card hold on this task")
+    s.add_argument("--note", default="", help="attest: what was tried and measured")
+    s.add_argument("--why", default="", help="retract: reason")
     s = add("serve", cmd_serve, "web dashboard")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8765)

@@ -7,7 +7,7 @@ applies:
   framework: any
   category: measurement
   regime: 几十 µs 量级的短 kernel，任何 doom kernel / layer 任务
-confidence: high
+confidence: medium
 confirms: 1
 last_seen: 2026-12-17
 evidence:
