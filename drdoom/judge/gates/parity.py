@@ -11,9 +11,14 @@ from typing import Any, Dict
 from drdoom.judge.gates import result
 
 
-def evaluate(run_result: Any, cmd: str, level: str) -> Dict[str, Any]:
+def evaluate(run_result: Any, cmd: str, level: str, numerics_change: str = "forbid",
+             has_accuracy: bool = False) -> Dict[str, Any]:
     if level == "kernel":
         return result("parity", "n/a", {"na_ok": True, "reason": "kernel level uses correctness"})
+    if not cmd and numerics_change == "allowed" and has_accuracy:
+        return result("parity", "n/a", {"na_ok": True, "reason": "numerics_change_allowed",
+                                        "note": "outputs may differ by design (gates.parity.numerics_change); "
+                                                "acceptance rests on commands.accuracy"})
     if not cmd:
         return result("parity", "unvalidated", {"reason": "no parity command configured"})
     if run_result is None:

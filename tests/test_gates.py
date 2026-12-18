@@ -15,6 +15,20 @@ class GateTest(DrDoomTestCase):
         self.assertEqual(parity.evaluate(mk(2), "x", "step")["result"], "unvalidated")
         self.assertEqual(parity.evaluate(None, "", "step")["result"], "unvalidated")
 
+    def test_parity_numerics_change_allowed(self):
+        # A recorded decision that levers may change rounding: with no parity command, parity is n/a and
+        # acceptance rests on the accuracy command (smoke stays required at serving level).
+        na = parity.evaluate(None, "", "step", "allowed", True)
+        self.assertEqual((na["result"], na["detail"]["reason"]), ("n/a", "numerics_change_allowed"))
+        self.assertEqual(parity.evaluate(None, "", "step", "allowed", False)["result"], "unvalidated")
+        self.assertEqual(parity.evaluate(None, "", "step", "forbid", True)["result"], "unvalidated")
+        cfg = schema.normalize({"id": "x"})
+        self.assertEqual(cfg["gates"]["parity"]["numerics_change"], "forbid")
+        eng = gates.result("engage", "pass")
+        self.assertEqual(gates.blocking([eng, na, gates.result("smoke", "pass")], "serving", cfg), [])
+        self.assertEqual([g["gate"] for g in gates.blocking([eng, na, gates.result("smoke", "fail")],
+                                                            "serving", cfg)], ["smoke"])
+
     def test_serving_blocking_matrix(self):
         cfg = schema.normalize({"id": "x"})
         eng = gates.result("engage", "pass")

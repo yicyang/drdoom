@@ -94,6 +94,10 @@ DEFAULTS: Dict[str, Any] = {
         "accuracy": {"smoke": "auto", "gsm8k": "auto", "gsm8k_tol": 0.01, "gsm8k_n": 200},
         "required": {},  # overrides of the level matrix: {gate: true|false}
         "work": {"rtol": 0.0},  # DD_WORK counters must match between arms (workload conservation)
+        # numerics_change=allowed (a recorded user decision): levers may change rounding (kernel / tuning
+        # swaps), so serving outputs need not be token-identical; with no parity command, parity is n/a and
+        # acceptance rests on commands.accuracy (GSM8K tolerance + smoke). Default: forbid.
+        "parity": {"numerics_change": "forbid"},
         # findings make the review gate required: speed-of-light violations (> margin x spec peak) and
         # suspicious added lines in the candidate diff (patterns: {name: regex}; empty = built-in set)
         "suspicion": {"sol_margin": 1.10, "diff_patterns": {}, "scan_diff": True},

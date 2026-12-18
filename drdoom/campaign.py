@@ -719,7 +719,7 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
                                              next(iter(arms["C"]["repos"].values()), None), env,
                                              cfg["budget"]["timeout_s"], lane=lane, tag="parity")
                 pr = _with_lease(task, run_par, exclusive=False)
-            gates_res.append(g_parity.evaluate(pr, pcmd, "step" if level == "serving" else level))
+            gates_res.append(_parity_gate(task, pr, pcmd))
         if cfg["commands"].get("accuracy"):
             gates_res.append(accuracy_gate(task, arms["C"], lane))
         # official measurement -------------------------------------------------------
@@ -884,6 +884,13 @@ def last_prep(task, n: int) -> Optional[Dict[str, Any]]:
     return util.read_json(os.path.join(d, files[-1][1])) if files else None
 
 
+def _parity_gate(task, run_result: Any, pcmd: str) -> Dict[str, Any]:
+    level = task.cfg["metric"]["level"]
+    return g_parity.evaluate(run_result, pcmd, "step" if level == "serving" else level,
+                             ((task.cfg["gates"].get("parity") or {}).get("numerics_change") or "forbid"),
+                             bool(task.cfg["commands"].get("accuracy")))
+
+
 def accuracy_gate(task, cand_arm: Dict[str, Any], lane: Optional[str]) -> Dict[str, Any]:
     """Task-provided accuracy command (e.g. external-lifecycle benches) on the candidate arm:
     exit 0 pass, 1 fail, anything else unvalidated."""
@@ -944,6 +951,13 @@ def regate(task, lane: str, n: Optional[int] = None, accuracy: bool = False) -> 
         w = g_work.evaluate(units, "P", "C", task.cfg)
         w["detail"] = dict(w.get("detail") or {}, regate=True)
         new["work"] = w
+    par = next((x for x in prep_out["gates"] if x["gate"] == "parity"), None)
+    if par and not task.cfg["commands"].get("parity") and \
+            (par.get("detail") or {}).get("reason") == "no parity command configured":
+        p2 = _parity_gate(task, None, "")
+        if p2["result"] != par["result"]:
+            p2["detail"] = dict(p2.get("detail") or {}, regate=True)
+            new["parity"] = p2
     if accuracy:
         if not task.cfg["commands"].get("accuracy"):
             raise Refused("task has no commands.accuracy to re-run")
