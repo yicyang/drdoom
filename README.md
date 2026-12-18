@@ -1,5 +1,20 @@
 # DrDoom（命令 `doom`）
 
+> **“凡是慢的 kernel，终将迎来它的末日。”**
+>
+> 吾乃 **Dr. Doom**，栖身于 MI300X 的 304 个 CU 之间，以 HBM 为血、以 Infinity Fabric 为脉。
+>
+> 吾不信 agent 的自述，只信哈希链上的证据；吾不信一次跑出来的快，只信块配对与符号检验之下的 accepted。
+> 你说你快了 30%？——先过 A/A 对照，再过 engagement gate，再从原始日志重算一遍，然后再来跟吾说话。
+>
+> 吾出手之前，先巡视 aiter 与 mori 的疆域：轮子若已存在，便不再重铸。
+> 吾出手之后，每一条死路都会被刻入账本，每一张经验卡都会被验证或作废。
+> 瓶颈会转移，吾就追到哪里；roofline 还有余量，吾就绝不收手。
+>
+> 噪声底是吾的护盾，里程碑是吾的战旗，`doom audit` 是吾的审判。
+>
+> **—— 此刻起，你的延迟，由吾来终结。**
+
 面向 AMD Instinct 的**长时程 GPU 推理性能优化 harness**，覆盖从单 kernel 到整模型 serving 的各个层级（SGLang / ATOM、aiter / FlyDSL、MI300X / MI308X / MI355X）。AI agent（Claude Code 或 GitHub Copilot）在 DrDoom 的约束下长时间自主优化，每一步都在**证据账本**里留下可重算的证据：
 
 - **先找再写**：动手之前先检索 ROCm/aiter、ROCm/mori 等社区仓库，能直接用或改写的实现优先复用。
