@@ -95,7 +95,7 @@ flowchart TD
 ## 1. 安装（一次）
 
 ```bash
-git clone https://github.com/yicyang/doomsday.git /root/workspace/drdoom
+git clone https://github.com/yicyang/drdoom.git /root/workspace/drdoom
 cat >> ~/.bashrc <<'EOF'
 export PATH=/root/workspace/drdoom/bin:$PATH
 export DRDOOM_HOME=/root/workspace/.drdoom      # 任务数据；放在持久卷上，不要用 /tmp
