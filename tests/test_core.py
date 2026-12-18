@@ -104,3 +104,35 @@ class TaskTest(DrDoomTestCase):
         self.doom("set", "repos.0.base=HEAD", "--why", "pin", "-t", "c1")
         self.assertEqual(Task("c1").cfg["repos"][0]["base"], "HEAD")
         self.doom("set", "repos.4.base=HEAD", "--why", "bad index", "-t", "c1", expect=2)
+
+
+class LostRunTest(DrDoomTestCase):
+    def _run_dir(self, t, rid, owner=None, age_s=0):
+        import time
+
+        os.makedirs(t.path("runs", rid))
+        with open(t.path("runs", rid, "cmd.txt"), "w") as f:
+            f.write("sleep 1000\n")
+        if owner is not None:
+            with open(t.path("runs", rid, "owner.pid"), "w") as f:
+                f.write("%d\n" % owner)
+        old = time.time() - age_s
+        os.utime(t.path("runs", rid, "cmd.txt"), (old, old))
+
+    def test_lost_run_is_reported_once_then_closed(self):
+        from drdoom.ledger import guard
+
+        repo = self.toy_repo()
+        self.toy_task("lr", repo=repo)
+        t = Task("lr")
+        self._run_dir(t, "r_dead", owner=999999999)            # doom killed by SIGKILL
+        self._run_dir(t, "r_live", owner=os.getpid(), age_s=10 ** 6)  # long doom run --timeout, still running
+        self._run_dir(t, "r_legacy", age_s=10 ** 6)             # no owner record, far past the timeout
+        first = guard.liveness(t)
+        self.assertEqual(first["status"], "run_lost")
+        self.assertEqual(sorted(r["run_id"] for r in first["runs"]), ["r_dead", "r_legacy"])
+        self.assertEqual(len(t.events.filter("run.lost")), 2)
+        second = guard.liveness(t)
+        self.assertNotEqual(second["status"], "run_lost")
+        self.assertEqual([r["run_id"] for r in second.get("running", [])], ["r_live"])
+        self.assertEqual(len(t.events.filter("run.lost")), 2)

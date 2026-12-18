@@ -154,8 +154,15 @@ def record_run(task, cmd: str, cwd: Optional[str], env: Dict[str, str], timeout_
         purge_pycache(purge)
     rid = new_run_id(tag[0])
     rdir = task.mkdir("runs", rid)
+    util.write_text(os.path.join(rdir, "owner.pid"), "%d\n" % os.getpid())
     util.write_text(os.path.join(rdir, "cmd.txt"), cmd + "\n")
-    res = run(cmd, cwd=cwd, env=env, timeout_s=timeout_s, log_path=os.path.join(rdir, "stdout.log"))
+    try:
+        res = run(cmd, cwd=cwd, env=env, timeout_s=timeout_s, log_path=os.path.join(rdir, "stdout.log"))
+    except BaseException:
+        # interrupted (Ctrl-C / SIGTERM): close the run so liveness does not report it forever
+        util.write_json(os.path.join(rdir, "meta.json"), {"rc": None, "timed_out": False, "interrupted": True,
+                                                          "run_id": rid, "cmd": cmd, "cwd": cwd, "tag": tag})
+        raise
     meta = dict(res.to_dict(), run_id=rid, cmd=cmd, cwd=cwd, tag=tag,
                 log_hash=util.sha256_file(res.log))
     util.write_json(os.path.join(rdir, "meta.json"), meta)

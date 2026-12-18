@@ -5,6 +5,7 @@ import os
 import time
 from typing import Any, Dict, List, Optional
 
+from drdoom import util
 from drdoom.ledger.core import Refused
 
 PROGRESS = ("try", "verify", "ms.plan", "ms.prep", "ms.close", "note", "freeze", "lane.new",
@@ -132,17 +133,45 @@ def liveness(task, now: Optional[float] = None) -> Dict[str, Any]:
     return {"status": "ok"}
 
 
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except (PermissionError, OSError):
+        return True
+    return True
+
+
 def _open_runs(task, now: float) -> List[Dict[str, Any]]:
+    """Runs with a command but no recorded end. A run whose doom process is gone (or, for runs
+    without an owner record, one far past its timeout) can never end: it is reported as lost once,
+    closed with a meta.json and a ``run.lost`` event, and not reported again."""
     out = []
     root = task.path("runs")
     if not os.path.isdir(root):
         return out
     timeout = task.cfg["budget"]["timeout_s"]
-    for rid in os.listdir(root):
+    for rid in sorted(os.listdir(root)):
         p = os.path.join(root, rid)
-        if os.path.exists(os.path.join(p, "cmd.txt")) and not os.path.exists(os.path.join(p, "meta.json")):
-            started = os.path.getmtime(os.path.join(p, "cmd.txt"))
-            out.append({"run_id": rid, "age_s": round(now - started), "lost": now - started > timeout + 300})
+        if not os.path.exists(os.path.join(p, "cmd.txt")) or os.path.exists(os.path.join(p, "meta.json")):
+            continue
+        started = os.path.getmtime(os.path.join(p, "cmd.txt"))
+        try:
+            owner = int(util.read_text(os.path.join(p, "owner.pid")).strip() or "0")
+        except (OSError, ValueError):
+            owner = 0
+        owner_gone = bool(owner) and not _pid_alive(owner)
+        # a live owner may run longer than budget.timeout_s (doom run --timeout); only runs without an
+        # owner record fall back to the age rule
+        lost = owner_gone or (not owner and now - started > timeout + 300)
+        r = {"run_id": rid, "age_s": round(now - started), "lost": lost}
+        if lost:
+            r["why"] = "owner_gone" if owner_gone else "past_timeout"
+            util.write_json(os.path.join(p, "meta.json"), {"rc": None, "timed_out": False, "lost": r["why"],
+                                                           "run_id": rid})
+            task.events.append("run.lost", r)
+        out.append(r)
     return out
 
 
