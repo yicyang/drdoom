@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/logo.jpg" alt="DrDoom" width="720">
+</p>
+
 # DrDoom（命令 `doom`）
 
 > **“拉特维尼亚的君主不需要 profiler 的同意。Doom 只需要证据。”**
