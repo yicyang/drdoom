@@ -18,18 +18,30 @@ def evaluate(units: List[Dict[str, Any]], ref: str, cand: str, cfg: Dict[str, An
     cands = [u.get("work") or {} for u in ok if u.get("arm") == cand]
     if not refs or not cands:
         return result("work", "unvalidated", {"reason": "no ok units for one of the arms"})
-    baseline: Dict[str, float] = {}
-    for w in refs:
-        for k, v in w.items():
-            baseline.setdefault(k, v)
-    mism = []
-    for label, group in (("reference", refs), ("candidate", cands)):
-        for i, w in enumerate(group):
-            for k in sorted(set(baseline) | set(w)):
-                want, got = baseline.get(k), w.get(k)
-                if want is None or got is None or abs(got - want) > rtol * max(abs(want), 1e-12):
-                    mism.append({"arm": label, "unit": i, "key": k, "want": want, "got": got})
-    detail = {"keys": sorted(baseline), "rtol": rtol, "units": {"ref": len(refs), "cand": len(cands)}}
+    keys = sorted({k for w in refs + cands for k in w})
+    mism: List[Dict[str, Any]] = []
+    varies: Dict[str, Dict[str, float]] = {}
+    for k in keys:
+        rv = [w.get(k) for w in refs]
+        if any(v is None for v in rv):
+            mism.append({"arm": "reference", "unit": rv.index(None), "key": k, "want": None, "got": None})
+            continue
+        lo, hi = min(rv), max(rv)
+        # A counter that already differs between reference units is workload noise of the bench itself
+        # (e.g. client-side random prompt lengths): judge the candidate against the reference's own band.
+        if hi > lo:
+            half = (hi - lo) / 2.0
+            varies[k] = {"min": lo, "max": hi}
+            lo, hi = lo - half, hi + half
+        tol = rtol * max(abs(lo), abs(hi), 1e-12)
+        for i, w in enumerate(cands):
+            got = w.get(k)
+            if got is None or got < lo - tol or got > hi + tol:
+                mism.append({"arm": "candidate", "unit": i, "key": k,
+                             "want": rv[0] if lo == hi else [lo, hi], "got": got})
+    detail = {"keys": keys, "rtol": rtol, "units": {"ref": len(refs), "cand": len(cands)}}
+    if varies:
+        detail["reference_varies"] = varies
     if mism:
         return result("work", "fail", dict(detail, reason="work not conserved: the arms did different "
                                            "amounts of work", mismatches=mism[:10]))

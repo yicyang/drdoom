@@ -116,3 +116,16 @@ class RedTeamUnitTest(DrDoomTestCase):
         units[1]["work"] = {}
         self.assertEqual(work.evaluate(units, "P", "C", {})["result"], "fail")  # counter disappeared
         self.assertEqual(work.evaluate([{"arm": "P", "status": "ok"}], "P", "C", {})["result"], "n/a")
+
+    def test_work_gate_reference_noise(self):
+        # q38: the client's random prompt lengths move input_tokens by ~0.1% between baseline units.
+        ref = [3070294.0, 3071064.0, 3073829.0, 3072926.0]
+        units = [{"arm": "P", "status": "ok", "work": {"c/in": v, "c/done": 256.0}} for v in ref]
+        units += [{"arm": "C", "status": "ok", "work": {"c/in": v, "c/done": 256.0}} for v in (3071868.0, 3071036.0)]
+        g = work.evaluate(units, "P", "C", {})
+        self.assertEqual(g["result"], "pass", g)
+        self.assertEqual(g["detail"]["reference_varies"], {"c/in": {"min": 3070294.0, "max": 3073829.0}})
+        units[-1]["work"] = {"c/in": 3060000.0, "c/done": 256.0}    # far outside the reference band
+        self.assertEqual(work.evaluate(units, "P", "C", {})["result"], "fail")
+        units[-1]["work"] = {"c/in": 3071036.0, "c/done": 255.0}    # constant counter still exact
+        self.assertEqual(work.evaluate(units, "P", "C", {})["result"], "fail")
