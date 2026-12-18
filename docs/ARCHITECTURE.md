@@ -52,7 +52,7 @@ flowchart TB
 | ledger 证据账本 | `drdoom/ledger/` | 发生过什么？哪些数字算数？ | `core` 任务与状态机，`events` 哈希链，`schema` 契约，`protocol` DD_* 行，`evidence` engagement 证据，`guard` 预算 / 活性 / 待答 gate |
 | recon 侦察 | `drdoom/recon/` | 该试什么？社区里是否已经有现成实现？ | `survey` 复用调研，`preflight` 环境指纹，`profile/` + `triage/` 瓶颈画像与杠杆阶梯，`hw/` roofline 与 ISA 指纹，`kb` 经验卡 |
 | lab 实验 | `drdoom/lab/` | 在哪里、用什么跑？ | `gitops` 多仓库 worktree，`lease` GPU 租约，`machine` 遥测与污染规则，`runner`，`overlay`，`adapters/`（cmd、serving） |
-| judge 裁决 | `drdoom/judge/` | 结果算不算数？ | `verify` 预登记的块设计、A/A 对照、符号检验、采样上限；`gates/` 正确性 / engagement / parity / 精度 / 复核；`audit` 从原始日志重算 |
+| judge 裁决 | `drdoom/judge/` | 结果算不算数？ | `verify` 预登记的块设计、A/A 对照、符号检验、采样上限；`gates/` 正确性 / engagement / parity / 精度 / 工作量守恒 / 复核；`suspicion` speed-of-light 检查与候选 diff 扫描；`audit` 从原始日志重算 |
 | ship 交付 | `drdoom/ship/` | 交付什么、学到什么？ | 里程碑卡（即提交信息），阶段学习报告，最终报告，入口文档，SVG / HTML |
 | campaign 指挥 | `drdoom/campaign.py` | 下一步做什么？ | 把一个任务依次带过各平面：freeze → lane / try → ms plan → prep → close → push |
 | cockpit 驾驶舱 | `drdoom/cockpit/` | 人和 agent 怎么参与？ | `cli`，`intent` 一句话解析，`serve` 看板，`notify`，`revive`，`runtime` 安装 skill 与斜杠命令 |
@@ -86,10 +86,11 @@ flowchart LR
 
 1. **证据优先于叙述**：agent 的自述不算数。数字来自工具，engagement 来自独立采集的日志或 ISA 指纹，判定可以从原始日志重算。
 2. **先找再写**：每个优化目标都先检索社区实现（aiter、mori 等），能复用就不重写。没有调研结论时，第一个里程碑无法计划。
-3. **对照要可信**：判定使用预登记的交替顺序、块配对比值和符号检验。可选 A/A 对照，把参考臂与自身的差异并入噪声底。保持操作数熵，并先确认实际派发的路径。
-4. **在交付层级验收**：kernel 子任务的改动回填后，按父任务的层级（step / serving）重新验收。单独测快但端到端没有收益的改动会被拒绝。
-5. **知识有信任等级**：经验卡按 confirms / contradicts 计算 ★ 等级，`high` 至少需要 2 次独立验证；被反驳的卡可以作废，不再被检索。
-6. **核心零依赖**：只用 Python 标准库；torch、amd-smi、rocprof 都是可选证据源，缺失时降级。
+3. **默认怀疑**：两臂的工作量必须守恒；超过硬件峰值、或代码里出现计时 / 缓存 / 回退等可疑模式的收益，必须经过独立复核；红队测试集保证已知作弊手法都会被拦下（来源见 [PRIOR-ART.md](PRIOR-ART.md)）。
+4. **对照要可信**：判定使用预登记的交替顺序、块配对比值和符号检验。可选 A/A 对照，把参考臂与自身的差异并入噪声底。保持操作数熵，并先确认实际派发的路径。
+5. **在交付层级验收**：kernel 子任务的改动回填后，按父任务的层级（step / serving）重新验收。单独测快但端到端没有收益的改动会被拒绝。
+6. **知识有信任等级**：经验卡按 confirms / contradicts 计算 ★ 等级，`high` 至少需要 2 次独立验证；被反驳的卡可以作废，不再被检索。死路卡写明是工程失败还是被证伪，以及满足什么条件才值得重测。
+7. **核心零依赖**：只用 Python 标准库；torch、amd-smi、rocprof 都是可选证据源，缺失时降级。
 
 ## 5. 与 myflow 的关系
 
@@ -118,3 +119,4 @@ DrDoom 最初借鉴了 myflow 的流程设计（myflow 没有许可证，只借�
 2. **活性信号改用证据语义**：例如 `stale` / `spin` / `no_record` 改为“无证据 / 只有调用没有证据 / 有改动没有证据”，看板按证据缺口展示。
 3. **每个平面开放插件点**：survey 源（`survey.sources`，已支持）、serving 适配器（vLLM、ATOM 原生）、gate、profile 解析器，各自注册，不改 campaign。
 4. **账本作为唯一接口**：看板、报告和外部工具只读账本投影（已基本做到），并补上账本 schema 版本号和迁移工具。
+5. **借鉴 NVIDIA 侧工具的后续项**：小样本 Empirical-Bayes 门、迁移比、异卡复测与 top-N 重测、合并队列 CAS、数据驱动的计数器子集、收敛与停止规则、防篡改的测量进程、成本与收益曲线。详见 [PRIOR-ART.md](PRIOR-ART.md) 第 3 节。

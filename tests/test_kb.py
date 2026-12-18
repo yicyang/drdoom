@@ -40,8 +40,14 @@ source: 试点 A，2026-11-27
 """
 
 
+DEAD_END_FIELDS = "failure: falsified\nretest_when:\n  - ROCm 或 aiter 版本变化\n"
+
+
 def card(name, summary="分块 SDMA 推送把 all-reduce 藏到计算后面", kind="technique", extra=""):
-    return GOOD.format(name=name, summary=summary, kind=kind, extra=extra)
+    text = GOOD.format(name=name, summary=summary, kind=kind, extra=extra)
+    if kind == "dead-end":
+        text = text.replace("source: ", DEAD_END_FIELDS + "source: ", 1)
+    return text
 
 
 class TestKb(unittest.TestCase):
@@ -69,6 +75,15 @@ class TestKb(unittest.TestCase):
         self.assertEqual(first, 19)
         again, _, _ = kb.parse_frontmatter(kb.dump_frontmatter(meta) + "\nbody")
         self.assertEqual(again, meta)
+
+    def test_dead_end_needs_failure_kind_and_retest_triggers(self):
+        bare = GOOD.format(name="d1", summary="x 没有收益", kind="dead-end", extra="")
+        self.put("d1", bare)
+        self.assertEqual({p["rule"] for p in kb.check(self.root)}, {"failure", "retest_when"})
+        self.put("d1", card("d1", "x 没有收益", kind="dead-end"))
+        self.assertEqual(kb.check(self.root), [])
+        hit = kb.search("x 没有收益", self.root)[0]
+        self.assertEqual((hit["failure"], hit["retest_when"]), ("falsified", ["ROCm 或 aiter 版本变化"]))
 
     def test_good_card_passes_and_index(self):
         self.put("sdma-overlap", card("sdma-overlap"))

@@ -13,6 +13,7 @@ MATRIX: Dict[str, Dict[str, str]] = {
     "smoke": {"kernel": "-", "layer": "-", "step": "O", "serving": "R"},
     "gsm8k": {"kernel": "-", "layer": "-", "step": "-", "serving": "O"},
     "review": {"kernel": "O", "layer": "O", "step": "O", "serving": "O"},
+    "work": {"kernel": "O", "layer": "O", "step": "O", "serving": "O"},
 }
 
 

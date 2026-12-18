@@ -265,8 +265,14 @@ The candidate must also pass these gates:
 - **Engagement:** the new code path really ran. The evidence comes from independently collected logs, kernel names, or ISA fingerprints (`doom hw isa`). If an evidence rule was wrong, `doom ms regate` re-judges from the recorded logs without re-measuring.
 - **Output parity or accuracy smoke.**
 - **Correctness.**
+- **Work conservation:** if the bench prints `DD_WORK` counters (requests served, tokens emitted, output elements), both arms must do exactly the same work. A "speed-up" from dropped requests or truncated outputs fails.
 
-A gain of more than 2× the prediction also requires an independent review agent.
+**Default suspicion.** An independent review agent becomes mandatory when any of these hold:
+- the gain is more than 2× the prediction;
+- a metric's declared `bytes=` / `flops=` imply more than 1.1× the spec peak (speed of light);
+- the candidate diff adds known reward-hack patterns: new streams, patched timers, result caches, swallowed exceptions, silent fallback to the reference, or code that reads which arm it is in.
+
+The red-team corpus in `tests/test_redteam.py` keeps these defences honest. The ideas come from KernelBench, CUDA-L1, StackEvolve and others; see [docs/PRIOR-ART.md](docs/PRIOR-ART.md).
 
 **Every performance milestone must beat the previous one.** Changes that are only faster in self-tests (for example, because they depend on uncommitted files or a local cache) are caught in the clean worktree.
 
@@ -383,6 +389,7 @@ The bench command prints protocol lines to stdout; doom reads only these lines:
 DD_METRIC case=<c> metric=<m> value=<v> [unit=us] [rank=<r>] [sample=<i>]
 DD_REF case=<c> impl=<reference impl> value=<v>    # numbers of the comparison target, shown in tables only; impl=canary checks machine state
 DD_ENGAGE case=<c> path=<declared code path>       # a claim only; the gate checks it against independent evidence
+DD_WORK case=<c> key=<k> value=<v>                 # work actually done (requests, tokens, elements); must match across arms
 ```
 - The random seed comes from `DRDOOM_SEED`.
 - An arm's code directory is referenced with `{wt:<repo>}` or `$DRDOOM_WT_<REPO>`.
@@ -423,7 +430,7 @@ Copilot's skill paths and command flags have not been tested yet. If the skills 
 | `templates/` | task.kernel / layer / pipeline.json; SPEC, LEARN, ENTRY, card, lane_brief |
 | `knowledge/` | Knowledge cards (with ★ trust grades) and their index |
 | `examples/` | `toy-kernel` and `toy-pipeline` (CPU demos); `moe-layer-tp` (templates from real pilots A / B); `aiter-gdn-8792` (a full kernel task on aiter PR #8792); `aiter-gdn-8804` (verifying the speed-up of aiter PR #8804); `aiter-gdn-8804-opt` (+18.2% on top of PR #8804, plus 12 harness defects fixed) |
-| `docs/` | [ARCHITECTURE.md](docs/ARCHITECTURE.md) (architecture and roadmap), [PROMPT.md](docs/PROMPT.md) (how to phrase a task), [DESIGN.md](docs/DESIGN.md) (interface contracts and implementation corrections), [PILOT-A.md](docs/PILOT-A.md) / [PILOT-B.md](docs/PILOT-B.md) (real GPU pilots), [RSI.md](docs/RSI.md) (self-improvement plan), `planning/` (planning documents). All in Chinese |
+| `docs/` | [ARCHITECTURE.md](docs/ARCHITECTURE.md) (architecture and roadmap), [PRIOR-ART.md](docs/PRIOR-ART.md) (survey of NVIDIA-side optimization agents and what DrDoom borrowed), [PROMPT.md](docs/PROMPT.md) (how to phrase a task), [DESIGN.md](docs/DESIGN.md) (interface contracts and implementation corrections), [PILOT-A.md](docs/PILOT-A.md) / [PILOT-B.md](docs/PILOT-B.md) (real GPU pilots), [RSI.md](docs/RSI.md) (self-improvement plan), `planning/` (planning documents). All in Chinese |
 | `tests/` | Unit tests, end-to-end tests, architecture dependency tests |
 
 ## 7. Known limitations (v0.1)

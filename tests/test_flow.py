@@ -2,6 +2,7 @@
 import os
 import subprocess
 
+from drdoom.ledger.core import Task
 from tests.helpers import DrDoomTestCase
 
 
@@ -43,10 +44,10 @@ class FlowTest(DrDoomTestCase):
         self.assertEqual(r["repos"]["toyrepo"]["status"], "ok")
         self.assertIn("t1-M1", sh(bare, "git", "tag", "-l"))
         self.doom("audit", "-t", "t1")
-        # tamper with a raw run log -> audit fails
-        runs = os.path.join(os.environ["DRDOOM_HOME"], "tasks", "t1", "runs")
-        u = sorted(d for d in os.listdir(runs) if d.startswith("u"))[0]
-        lp = os.path.join(runs, u, "stdout.log")
+        # tamper with the raw log of an official unit (self-test runs from `try` are not audited) -> audit fails
+        rid = next(e["data"]["run_id"] for e in Task("t1").events.read()
+                   if e["kind"] == "unit" and e["data"].get("run_id"))
+        lp = os.path.join(os.environ["DRDOOM_HOME"], "tasks", "t1", "runs", rid, "stdout.log")
         txt = open(lp).read().replace("value=", "value=9", 1)
         open(lp, "w").write(txt)
         self.doom("audit", "-t", "t1", expect=1)

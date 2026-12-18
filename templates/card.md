@@ -24,4 +24,6 @@ source: <来源任务与日期>
 **怎么验证**：一条命令或一个判据（engagement 证据 / A/B 设计）。
 
 <!-- 规则：正文 ≤40 行；只用相对数字，带 µs / ms / GB/s / TFLOPS 的绝对数字会被 doom kb check 拒绝；
-     同主题先 doom kb search，更新旧卡（confirms +1、last_seen）而不是新建。 -->
+     同主题先 doom kb search，更新旧卡（confirms +1、last_seen）而不是新建。
+     kind: dead-end 的卡另需 failure: repairable|falsified（工程失败可修 / 配对 A/B 证伪）和
+     retest_when: [什么变化后值得重测，如 ROCm / aiter / FlyDSL 版本、gfx]。 -->

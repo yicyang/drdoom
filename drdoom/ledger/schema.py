@@ -92,6 +92,10 @@ DEFAULTS: Dict[str, Any] = {
         "engage": {"level": "observed", "log_patterns": [], "absent_in_ref": True, "kernel_regex": ""},
         "accuracy": {"smoke": "auto", "gsm8k": "auto", "gsm8k_tol": 0.01, "gsm8k_n": 200},
         "required": {},  # overrides of the level matrix: {gate: true|false}
+        "work": {"rtol": 0.0},  # DD_WORK counters must match between arms (workload conservation)
+        # findings make the review gate required: speed-of-light violations (> margin x spec peak) and
+        # suspicious added lines in the candidate diff (patterns: {name: regex}; empty = built-in set)
+        "suspicion": {"sol_margin": 1.10, "diff_patterns": {}, "scan_diff": True},
     },
     "git": {"url": "", "branch": "", "push": "ask", "remote": "origin"},
     "doc": {"entry": "", "lang": "zh", "max_lines": 150},

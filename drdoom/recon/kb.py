@@ -22,6 +22,9 @@ from drdoom import util
 REPO_ROOT = util.REPO_ROOT
 TEMPLATE = os.path.join(REPO_ROOT, "templates", "card.md")
 KINDS = ("technique", "dead-end", "measurement", "pitfall")
+# dead-end cards: repairable (engineering failure: OOM, crash, wiring bug) vs falsified (paired A/B refuted
+# the mechanism); retest_when lists the changes that reopen it (StackEvolve / EvoServe failure records)
+FAILURES = ("repairable", "falsified")
 KIND_TITLES = {"technique": "technique（做法）", "dead-end": "dead-end（死路）", "measurement": "measurement（测量）",
                "pitfall": "pitfall（陷阱）"}
 REQUIRED = ("name", "kind", "summary", "applies", "confidence", "confirms", "last_seen", "evidence", "source")
@@ -265,6 +268,14 @@ def check_card(card: Dict[str, Any]) -> List[Dict[str, Any]]:
                                           or m.get("contradicts")):
         bad("confidence", "confidence high 需要至少 2 次确认且没有未处理的反例（现在 confirms=%s）"
             % m.get("confirms"))
+    if m.get("kind") == "dead-end":
+        if m.get("failure") not in FAILURES:
+            bad("failure", "dead-end 卡需要 failure: %s（工程失败可修 / 配对 A/B 证伪）" % "/".join(FAILURES))
+        rw = m.get("retest_when")
+        if not (isinstance(rw, list) and rw and all(isinstance(x, str) and x.strip() for x in rw)):
+            bad("retest_when", "dead-end 卡需要 retest_when：什么变化后值得重测（列表，例如 ROCm 版本、aiter 版本、gfx）")
+    elif m.get("failure") or m.get("retest_when"):
+        bad("failure", "failure / retest_when 只用于 dead-end 卡")
     if m.get("lifecycle") and m.get("lifecycle") not in LIFECYCLE:
         bad("lifecycle", "lifecycle 应为 %s" % "/".join(LIFECYCLE))
     if m.get("last_seen") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(m.get("last_seen"))):
@@ -389,7 +400,8 @@ def search(query: str, root: Optional[str] = None, limit: int = 10) -> List[Dict
             score *= 1.0 + 0.1 * min(int(m.get("confirms") or 0) if isinstance(m.get("confirms"), int) else 0, 5)
             res.append({"name": m.get("name") or c["file"], "kind": m.get("kind"), "summary": m.get("summary", ""),
                         "score": round(score, 2), "path": c["path"], "stars": stars(m),
-                        "contradicted": bool(m.get("contradicts"))})
+                        "contradicted": bool(m.get("contradicts")), "failure": m.get("failure"),
+                        "retest_when": m.get("retest_when") or []})
     res.sort(key=lambda r: (-r["score"], r["name"]))
     return res[:limit]
 

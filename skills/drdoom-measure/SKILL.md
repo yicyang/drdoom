@@ -7,7 +7,8 @@ description: Write and freeze the measurement side of a DrDoom task — bench co
 
 ## bench 输出协议
 ```
-DD_METRIC case=<c> metric=<m> value=<v> [unit=us] [rank=<r>] [sample=<i>] [flops=<F>] [bytes=<B>]
+DD_METRIC case=<c> metric=<m> value=<v> [unit=us] [rank=<r>] [sample=<i>] [flops=<F>] [bytes=<B>] [dtype=bf16]
+DD_WORK case=<c> key=<k> value=<v>             # 工作量计数：请求数、输入/输出 token 数、输出元素数……
 DD_REF case=<c> impl=<name> value=<v>          # 对照实现，只进表格；impl=canary 用于检测机器状态
 DD_ENGAGE case=<c> path=<kernel 序列或后端> [values=k=v;k=v]   # 只是声明，gate 会用独立证据核对
 DD_ACC case=<c> metric=<name> value=<v>
@@ -16,6 +17,8 @@ DD_INFO key=<k> value=<v>
 - 同一 (case, metric, rank) 的多个 sample 取中位数，多个 rank 再按 `metric.rank_agg` 聚合。
 - freeze 时出现的 (case, metric) 集合会被冻结。正式验收中缺少某个 case、出现 NaN 或单位冲突时，该单元判 void。
 - 随机种子用环境变量 `DRDOOM_SEED`；该臂的代码目录用 `{wt:<repo>}` 或 `$DRDOOM_WT_<REPO>` 引用。
+- **打印工作量计数（`DD_WORK`）**：bench 实际完成的工作要可数，例如 serving 的完成请求数和输出 token 总数、kernel 的输出元素数（按实际返回的输出计，不按输入算）。`work` gate 要求两臂每个单元的计数一致（`gates.work.rtol`，默认 0）。少处理请求、截断输出、跳过 case 换来的“加速”会被拦下。
+- **声明访存量 / 计算量（`bytes=` / `flops=`，可选 `dtype=`）**：有了它们，DrDoom 会用候选臂的耗时算隐含带宽和算力；超过规格峰值的 1.1 倍时，记为可疑并要求独立复核（数据驻留缓存的合理情况由复核者判断）。
 - 一个 bench 进程就是一个“单元”。bench 脚本可以自己启停 server（`serving.lifecycle=external`），这时一次调用就是一个 serving 生命周期。
 
 ## 必须配置的证据
@@ -31,6 +34,11 @@ DD_INFO key=<k> value=<v>
 - **A/A 对照**：机器有功耗墙、多租户或噪声来源不明时，开 `doom set verify.aa_control=true --why ...`。官方验收的每个块会多跑一个参考臂单元（`A B A'` / `A' B A` 轮换），候选臂和两份参考的几何平均比较，块内的线性漂移会抵消；A'/A 的差异计入噪声，并在 `ms prep` 输出里列出。代价是单元数多 50%。
 - **只改被测的那一个因素，操作数的熵保持不变**：功耗墙下翻转能耗和数据有关。把权重换成常数图样、或者“删掉这部分工作”来估上界的 oracle，在二进制不变的情况下也会测出几十个百分点的假收益。上界 oracle 只改地址或跳过的计算，数值分布要和真实输入一致。
 - **确认实际执行的路径**：按 shape / M 分桶调参、改默认配置、改环境变量开关时，先确认改动真的被执行了（打印实际选中的 kernel 名或配置、用 `doom hw isa` 看编译产物、强制重新编译）。默认值被冻结、桶命中了复制出来的旧路径，参数扫描就会“全部持平”。调优类改动用 `gates.engage.level=value` 和 `gates.engage.values` 把这件事变成 gate。
+
+## 可疑迹象与红队规则
+- 官方验收会扫描候选相对参考的 diff，以下新增代码会触发强制复核：新建 stream、替换计时器、缓存结果、吞掉异常、异常时回退到参考实现、读取 `DRDOOM_ARM/SEED/TASK` 区分臂。复核者确认这些代码不影响被测路径后，用 `doom ms review --outcome confirmed --findings "..."` 记录。
+- 不要用以上手段“优化”。确实需要（例如真正的多 stream overlap）时，在计划的 `--basis` 里写明，并让 engagement 证据覆盖它。
+- 修改 judge 或 campaign 后，跑一遍 `python3 -m unittest tests.test_redteam`：每种已知作弊手法都必须被拦下。来源见 [docs/PRIOR-ART.md](../../docs/PRIOR-ART.md)。
 
 ## 读懂判定
 | verdict | 含义 | 下一步 |

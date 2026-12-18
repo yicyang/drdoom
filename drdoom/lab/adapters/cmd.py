@@ -96,6 +96,8 @@ def unit(task, arm: Dict[str, Any], seed: int, cmd: str, *, timeout_s: float,
     patterns = cfg["gates"]["engage"].get("log_patterns") or []
     u["engage"] = engage_gate.unit_evidence(res.output, parsed.engages, patterns)
     u["refs"] = {r["impl"]: r["value"] for r in parsed.refs if "impl" in r}
+    u["work"] = protocol.unit_work(parsed)
+    u["intensity"] = protocol.unit_intensity(parsed, cfg["metric"]["name"])
     reasons: List[str] = []
     if res.timed_out:
         return dict(u, status="error", void_reason="timeout after %ss" % timeout_s)

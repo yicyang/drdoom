@@ -67,9 +67,10 @@ print("[toy] impl=%%s" %% impl)
 for n in (256, 1024, 4096):
     kernel.OPS[0] = 0
     x = [((i * 37) %% 101) / 50.0 - 1.0 for i in range(n)]
-    kernel.rmsnorm(x, impl)
+    out = kernel.rmsnorm(x, impl)
     us = kernel.OPS[0] * 0.01 * LOCAL_BONUS * slow * (1.0 + rng.uniform(-jitter, jitter))
     print("DD_METRIC case=n%%d metric=latency_us value=%%.6f unit=us" %% (n, us))
+    print("DD_WORK case=n%%d key=elements value=%%d" %% (n, len(out)))
 print("DD_ENGAGE case=all path=%%s" %% impl)
 '''
 

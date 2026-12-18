@@ -223,8 +223,14 @@ agent 把 DrDoom 解析出的理解和问题一次性交给你，分六部分：
 - engagement：新路径真的执行了。证据是独立采集的日志、kernel 名或 ISA 指纹（`doom hw isa`）；证据规则写错时，用 `doom ms regate` 从已记录的日志重评，不用重测。
 - 输出一致或精度冒烟；
 - 正确性。
+- 工作量守恒：bench 打印了 `DD_WORK` 计数（完成的请求数、输出 token 数、输出元素数）时，两臂的工作量必须完全一致；靠少处理请求、截断输出换来的“加速”判为 fail。
 
-收益超过预测 2 倍时，还要派一个独立的复核 agent。
+**默认怀疑。** 出现以下任一情况时，必须派一个独立的复核 agent：
+- 收益超过预测 2 倍；
+- 指标声明的 `bytes=` / `flops=` 隐含的带宽或算力超过规格峰值的 1.1 倍（speed-of-light 检查）；
+- 候选 diff 里出现已知的作弊模式：新建 stream、替换计时器、缓存结果、吞掉异常、异常时悄悄回退到参考实现、读取当前是哪个臂。
+
+`tests/test_redteam.py` 里的红队测试集保证这些防线有效。思路来自 KernelBench、CUDA-L1、StackEvolve 等工具，见 [docs/PRIOR-ART.md](docs/PRIOR-ART.md)。
 
 **每个性能里程碑都必须比上一个快。** 只在自测里变快的改动（例如依赖未提交的文件或本地缓存）会在干净 worktree 里被识破。
 
@@ -331,6 +337,7 @@ bench 命令向 stdout 打印协议行，doom 只认这些行：
 DD_METRIC case=<c> metric=<m> value=<v> [unit=us] [rank=<r>] [sample=<i>]
 DD_REF case=<c> impl=<对照实现> value=<v>          # 对标对象的数字，只进表格；impl=canary 用于检测机器状态
 DD_ENGAGE case=<c> path=<声明执行的路径>           # 只是声明，gate 还会用独立证据核对
+DD_WORK case=<c> key=<k> value=<v>                 # 实际完成的工作量（请求、token、元素），两臂必须一致
 ```
 随机种子用环境变量 `DRDOOM_SEED`，臂的代码目录用 `{wt:<repo>}` 或 `$DRDOOM_WT_<REPO>` 引用。serving 级任务可以由 doom 管理 server 生命周期（`serving.launch` 加 bench 命令），也可以由 bench 脚本自己启停 server（`serving.lifecycle=external`）。详见 `skills/drdoom-measure/SKILL.md` 和 `examples/moe-layer-tp/`。
 
@@ -365,7 +372,7 @@ DD_ENGAGE case=<c> path=<声明执行的路径>           # 只是声明，gate 
 | `templates/` | task.kernel / layer / pipeline.json，SPEC、LEARN、ENTRY、card、lane_brief |
 | `knowledge/` | 经验卡（带 ★ 信任等级）与索引 |
 | `examples/` | `toy-kernel`、`toy-pipeline`（CPU 演示）、`moe-layer-tp`（真实试点 A / B 模板）、`aiter-gdn-8792`（kernel 任务完整实例：继续优化 aiter PR #8792）、`aiter-gdn-8804`（验证 aiter PR #8804 的加速）、`aiter-gdn-8804-opt`（在 PR #8804 之上继续优化 +18.2%，并修掉工具自身 12 个问题） |
-| `docs/` | [ARCHITECTURE.md](docs/ARCHITECTURE.md)（架构与路线）、[PROMPT.md](docs/PROMPT.md)（一句话任务的写法）、[DESIGN.md](docs/DESIGN.md)（接口契约与实现修正）、[PILOT-A.md](docs/PILOT-A.md) / [PILOT-B.md](docs/PILOT-B.md)（真实 GPU 试点）、[RSI.md](docs/RSI.md)（自进化规划）、`planning/`（规划文档） |
+| `docs/` | [ARCHITECTURE.md](docs/ARCHITECTURE.md)（架构与路线）、[PRIOR-ART.md](docs/PRIOR-ART.md)（NVIDIA 侧同类工具调研与借鉴）、[PROMPT.md](docs/PROMPT.md)（一句话任务的写法）、[DESIGN.md](docs/DESIGN.md)（接口契约与实现修正）、[PILOT-A.md](docs/PILOT-A.md) / [PILOT-B.md](docs/PILOT-B.md)（真实 GPU 试点）、[RSI.md](docs/RSI.md)（自进化规划）、`planning/`（规划文档） |
 | `tests/` | 单元测试、端到端测试、架构依赖测试 |
 
 ## 7. 已知限制（v0.1）

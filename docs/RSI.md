@@ -106,6 +106,10 @@ gdn8792（继续优化 PR #8792）和 gdn8804（验证 PR #8804）两次实验�
 
 ## 6. 已经落地的部分
 
+**第四轮（借鉴 NVIDIA 侧的同类工具，见 [PRIOR-ART.md](PRIOR-ART.md)）**：
+- 评测加固：新增工作量守恒 gate（`DD_WORK`）；speed-of-light 检查和候选 diff 扫描发现可疑迹象时，强制独立复核；新增红队测试集 `tests/test_redteam.py`。
+- 失败记忆：死路卡必须写明是工程失败（repairable）还是被证伪（falsified），以及满足什么条件才值得重测（`retest_when`）；spec 中的相关经验会显示重测条件。
+
 **第三轮（吸收 GEAK 的经验 + 复用调研）**：
 - 复用调研（L1 检索的外延）：第一个里程碑之前必须先用 `doom survey` 检索 ROCm/aiter、ROCm/mori 等社区仓库里能直接用或改写的实现，并记录结论（`doom note --kind survey`）；不需要时必须写明原因（`--skip --why`）。
 - A/A 对照（L2 校准的测量基础）：`verify.aa_control=true` 时，参考臂在每个块里出现两次（P、P~），两次参考之间的离散度和偏差并入噪声底。

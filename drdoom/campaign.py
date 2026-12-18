@@ -9,12 +9,14 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 
 from drdoom import util
-from drdoom.judge import verify
+from drdoom.judge import suspicion, verify
 from drdoom.judge.gates import blocking as gates_blocking
 from drdoom.judge.gates import correctness as g_correct
 from drdoom.judge.gates import engage as g_engage
 from drdoom.judge.gates import parity as g_parity
+from drdoom.judge.gates import result as g_result
 from drdoom.judge.gates import review as g_review
+from drdoom.judge.gates import work as g_work
 from drdoom.lab import gitops, lease, machine, overlay, runner
 from drdoom.lab.adapters import cmd as cmd_adapter
 from drdoom.ledger import guard, protocol, schema
@@ -672,10 +674,18 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
                         kind="cum", arms=["F", "C"], design=letters, measured=True)
             task.events.append("verify", cumd, lane=lane)
         gates_res.append(g_engage.evaluate(units, "P", "C", cfg))
+        gates_res.append(g_work.evaluate(units, "P", "C", cfg))
+        findings = suspicions(task, units, info["repos"], P, C)
+        gates_res.append(g_result("suspicion", "unvalidated" if findings else "pass", {"findings": findings}))
+        why_review = []
         if g_review.needed(pl.get("expect"), inc.get("r"), cfg["verify"]["review_ratio"]):
+            why_review.append("measured gain > %.1fx expected" % cfg["verify"]["review_ratio"])
+        if findings:
+            why_review.append("suspicious: " + ", ".join(sorted({f["kind"] for f in findings})))
+        if why_review:
             gates_res.append({"gate": "review", "result": "unvalidated",
-                              "detail": {"reason": "measured gain > %.1fx expected; independent review "
-                                         "required (doom ms review --outcome ...)" % cfg["verify"]["review_ratio"]}})
+                              "detail": {"reason": "; ".join(why_review) + "; independent review required "
+                                         "(doom ms review --outcome ...)", "findings": findings}})
         for g in gates_res:
             task.events.append("gate", dict(g, verify_id=vid, level=level), lane=lane)
         cfg_eff = dict(cfg, _review_triggered=any(g["gate"] == "review" for g in gates_res))
@@ -686,6 +696,34 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
         return out
     finally:
         cleanup_arms(task, vid, list(arms.values()))
+
+
+def _hw_entry(task) -> Optional[Dict[str, Any]]:
+    from drdoom.recon.hw import table
+
+    rep = util.read_json(task.path("env_report.json"), {}) or {}
+    name = (task.cfg.get("hw") or {}).get("gpu") or rep.get("device_name") or rep.get("gfx")
+    return table.lookup(name, cu=rep.get("physical_cu_count")) if isinstance(name, str) and name else None
+
+
+def suspicions(task, units: List[Dict[str, Any]], repos: Dict[str, str], P: Dict[str, str],
+               C: Dict[str, str]) -> List[Dict[str, Any]]:
+    """Speed-of-light violations and suspicious added lines in the candidate diff (docs/PRIOR-ART.md)."""
+    from drdoom.recon.hw import table
+
+    scfg = (task.cfg.get("gates") or {}).get("suspicion") or {}
+    out = suspicion.implausible(units, "C", _hw_entry(task), float(scfg.get("sol_margin", 1.10)),
+                                norm_dtype=table.norm_dtype)
+    if scfg.get("scan_diff", True):
+        for name, wt in repos.items():
+            if P.get(name) and C.get(name) and P[name] != C[name]:
+                try:
+                    diff = gitops.git(wt, "diff", "--no-color", "-U1", P[name], C[name])
+                except Exception:
+                    continue
+                for f in suspicion.scan_diff(diff, scfg.get("diff_patterns") or None):
+                    out.append(dict(f, repo=name))
+    return out
 
 
 def serving_quality_gates(task, ref_arm: Dict[str, Any], cand_arm: Dict[str, Any],

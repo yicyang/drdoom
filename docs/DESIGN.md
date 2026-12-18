@@ -43,9 +43,9 @@ drdoom/
 | `lane.new` | lane, repos{name: worktree}, base{name: commit}, allowed{repos, env} |
 | `try` | lane, idea, expect, commits{repo: sha}, status(ok/fail/refused), correctness, metrics{"case/metric": v}, run_id |
 | `run` | run_id, cmd, rc, timed_out, log, duration_s |
-| `unit` | verify_id, arm(F/P/C/A/B), block, idx, status(ok/void), void_reason, values{"case/metric": v}, artifact, evidence{file: hash}, duration_s |
+| `unit` | verify_id, arm(F/P/C/A/B), block, idx, status(ok/void), void_reason, values{"case/metric": v}, artifact, evidence{file: hash}, duration_s, work{"case/key": v}, intensity{"case/metric": {...}} |
 | `verify` | verify_id, key, arms, kind(inc/cum), verdict, r, noise, thr, n_blocks, n_pos, k_min, strong, per_case{...}, regress_cases[], units_ok, units_void |
-| `gate` | gate, result(pass/fail/unvalidated/n/a), level, detail, verify_id |
+| `gate` | gate（correctness / engage / parity / smoke / gsm8k / work / suspicion / review）, result(pass/fail/unvalidated/n/a), level, detail, verify_id；suspicion 的 detail.findings 非空时 review 变为必需 |
 | `ms.plan` | n, title, category, expect, basis, ceiling, lanes, deviation |
 | `ms.prep` | n, lane, candidate{repo: sha}, verify_ids |
 | `ms.review` | n, reviewer, findings |
@@ -70,9 +70,12 @@ DD_REF case=<c> impl=<name> value=<v>
 DD_ENGAGE case=<c> path=<..> [values=k=v;k=v]
 DD_ACC case=<c> metric=<m> value=<v>
 DD_INFO key=<k> value=<v>
+DD_WORK case=<c> key=<k> value=<v>
 ```
 `protocol.parse(text) -> ParseResult(metrics, refs, engages, accs, infos, errors)`；
-`protocol.unit_values(result, default_metric, rank_agg) -> {"case/metric": float}`。
+`protocol.unit_values(result, default_metric, rank_agg) -> {"case/metric": float}`；
+`protocol.unit_work(result) -> {"case/key": total}`（工作量守恒，`work` gate）；
+`protocol.unit_intensity(result, default_metric) -> {"case/metric": {flops, bytes, unit, dtype}}`（speed-of-light 检查，`judge/suspicion.py`）。
 
 ## 5. 机器状态（machine.py）
 

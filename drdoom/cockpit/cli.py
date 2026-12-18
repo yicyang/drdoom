@@ -344,6 +344,19 @@ def cmd_ms(a, out: Out) -> None:
 
         if verify_mod.real_but_small(inc) and not a.json:
             print("提示：" + verify_mod.SMALL_GAIN_HINT)
+        sus = next((g for g in d["gates"] if g["gate"] == "suspicion"), None)
+        if sus and sus["detail"].get("findings") and not a.json:
+            print("可疑迹象（需要独立复核，doom ms review）：")
+            for f in sus["detail"]["findings"][:8]:
+                if f["kind"] in ("bandwidth", "compute"):
+                    print("- %s：%s 隐含 %.3g/s，超过规格峰值 %.3g/s 的 %.2f 倍（数据可能驻留缓存，或工作被跳过）" % (
+                        f["kind"], f["key"], f["achieved"], f["peak"], f["ratio"]))
+                else:
+                    print("- %s：%s:%s `%s`" % (f["kind"], f.get("repo", ""), f["file"], f["line"]))
+        wk = next((g for g in d["gates"] if g["gate"] == "work"), None)
+        if wk and wk["result"] == "fail" and not a.json:
+            print("工作量不守恒：" + "；".join("%s %s 期望 %s 实际 %s" % (m["arm"], m["key"], m["want"], m["got"])
+                                           for m in wk["detail"].get("mismatches", [])[:5]))
         if inc.get("verdict") != "accepted":
             raise CheckFailed("milestone not acceptable: verdict %s" % inc.get("verdict"))
         if d["blocking"]:

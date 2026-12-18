@@ -1,12 +1,16 @@
 # 经验卡索引
 
-> 由 `doom kb check` 自动生成，不要手改。共 10 张（另有 0 张已作废）。
+> 由 `doom kb check` 自动生成，不要手改。共 11 张（另有 0 张已作废）。
 
 ## technique（做法）
 
 - ★★ [isa-fingerprint-engagement](cards/isa-fingerprint-engagement.md) — kernel 内部的改动（kernel 名不变）没有只在候选臂出现的日志；让 bench 打印被运行 kernel 的 ISA 指纹（完整指令直方图），lane 的 --engage 匹配改动增减的指令（gfx942 · any · measurement · kernel 级 doom 任务，改动在同一个 kernel 内（指令选择、舍入、打包、寄存器预算）；confirms 1）
 - ★★ [pack-short-sequences-into-shared-workgroup](cards/pack-short-sequences-into-shared-workgroup.md) — varlen kernel 按 (head, 128-token chunk) 分 workgroup 时，1-token 序列让 15/16 的 token 组空转；改为每个 token 组取 8-token chunk 网格的一项，短序列共享 workgroup（gfx942 · aiter · kernel · GDN / conv 类 prefill kernel，batch 里有大量很短的序列（例如 MTP、续写的 1-token 请求）；confirms 1）
 - ★★★ [sdma-ar-overlap-chunked-prefill](cards/sdma-ar-overlap-chunked-prefill.md) — TP2 prefill 的 all-reduce 是最大单项且 xGMI 已打满时，把 o_proj/out_proj 分块并用 SDMA 推给对端、逐块 add+norm+MoE 流水，比压缩通信（FP8 QR）收益更大且数值无损（gfx942 · sglang · comm-overlap · TP2 eager EXTEND prefill，batch token 数 ≥ 2048，chunks=4；confirms 2）
+
+## dead-end（死路）
+
+- ★★ [vperm-pack-after-valu-bound-is-flat](cards/vperm-pack-after-valu-bound-is-flat.md) — kernel 不再完全受 VALU 限制后，再减少打包指令（v_perm_b32 合并 bf16 舍入打包）只换来低于门槛的收益；先换瓶颈分析（访存 / 延迟）再继续抠指令（gfx942 · flydsl · kernel · 短 kernel 在连续几轮减少 VALU 指令之后，耗时不再随指令数按比例下降；confirms 1）
 
 ## pitfall（陷阱）
 

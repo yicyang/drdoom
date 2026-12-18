@@ -5,7 +5,7 @@ import math
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-PREFIXES = ("DD_METRIC", "DD_REF", "DD_ENGAGE", "DD_ACC", "DD_INFO")
+PREFIXES = ("DD_METRIC", "DD_REF", "DD_ENGAGE", "DD_ACC", "DD_INFO", "DD_WORK")
 _TOKEN = re.compile(r'([A-Za-z_][A-Za-z0-9_.\-]*)=("(?:[^"\\]|\\.)*"|\S*)')
 _LINE = re.compile(r"^\s*(DD_[A-Z]+)\b(.*)$")
 
@@ -37,10 +37,12 @@ class ParseResult:
         self.engages: List[Dict[str, Any]] = []
         self.accs: List[Dict[str, Any]] = []
         self.infos: List[Dict[str, Any]] = []
+        self.works: List[Dict[str, Any]] = []
         self.errors: List[str] = []
 
     def to_dict(self) -> Dict[str, Any]:
-        return {k: getattr(self, k) for k in ("metrics", "refs", "engages", "accs", "infos", "errors")}
+        return {k: getattr(self, k) for k in ("metrics", "refs", "engages", "accs", "infos", "works",
+                                                 "errors")}
 
 
 def _float(v: Any) -> Optional[float]:
@@ -83,6 +85,9 @@ def parse(text: str) -> ParseResult:
         if "case" not in kv or "value" not in kv:
             res.errors.append("line %d: %s needs case= and value=" % (n, tag))
             continue
+        if tag == "DD_WORK" and "key" not in kv:
+            res.errors.append("line %d: DD_WORK needs key=" % n)
+            continue
         val = _float(kv["value"])
         if val is None or math.isnan(val) or math.isinf(val):
             res.errors.append("line %d: non-finite value %r" % (n, kv["value"]))
@@ -91,8 +96,29 @@ def parse(text: str) -> ParseResult:
         for k in ("flops", "bytes"):
             if k in rec:
                 rec[k] = _float(rec[k])
-        {"DD_METRIC": res.metrics, "DD_REF": res.refs, "DD_ACC": res.accs}[tag].append(rec)
+        {"DD_METRIC": res.metrics, "DD_REF": res.refs, "DD_ACC": res.accs, "DD_WORK": res.works}[tag].append(rec)
     return res
+
+
+def unit_work(res: ParseResult) -> Dict[str, float]:
+    """Workload-conservation counters of one unit: {"case/key": total over ranks and lines}."""
+    out: Dict[str, float] = {}
+    for r in res.works:
+        k = "%s/%s" % (r["case"], r["key"])
+        out[k] = out.get(k, 0.0) + r["value"]
+    return out
+
+
+def unit_intensity(res: ParseResult, default_metric: str) -> Dict[str, Dict[str, Any]]:
+    """Declared work per timed metric ({"case/metric": {"flops", "bytes", "unit", "dtype"}}), for the
+    speed-of-light plausibility check. Only metrics that declare flops= or bytes= are kept."""
+    out: Dict[str, Dict[str, Any]] = {}
+    for r in res.metrics:
+        if r.get("flops") is None and r.get("bytes") is None:
+            continue
+        k = "%s/%s" % (r["case"], r.get("metric") or default_metric)
+        out[k] = {f: r.get(f) for f in ("flops", "bytes", "unit", "dtype") if r.get(f) is not None}
+    return out
 
 
 def unit_values(res: ParseResult, default_metric: str, rank_agg: str = "max",
