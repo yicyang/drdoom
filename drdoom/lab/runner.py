@@ -148,8 +148,11 @@ def new_run_id(prefix: str = "r") -> str:
 
 def record_run(task, cmd: str, cwd: Optional[str], env: Dict[str, str], timeout_s: Optional[float],
                lane: Optional[str] = None, purge: Optional[List[str]] = None, tag: str = "run",
-               log_event: bool = True) -> RunResult:
-    """Run inside the task's runs/ directory and append a ``run`` event."""
+               log_event: bool = True, gpus: Optional[Dict[str, object]] = None,
+               extra_meta: Optional[Dict[str, object]] = None) -> RunResult:
+    """Run inside the task's runs/ directory and append a ``run`` event. ``gpus`` (the lease's
+    indices and physical ids) is recorded in meta.json and the event, so a result can be traced
+    to the GPUs that produced it."""
     if purge:
         purge_pycache(purge)
     rid = new_run_id(tag[0])
@@ -161,12 +164,18 @@ def record_run(task, cmd: str, cwd: Optional[str], env: Dict[str, str], timeout_
     except BaseException:
         # interrupted (Ctrl-C / SIGTERM): close the run so liveness does not report it forever
         util.write_json(os.path.join(rdir, "meta.json"), {"rc": None, "timed_out": False, "interrupted": True,
-                                                          "run_id": rid, "cmd": cmd, "cwd": cwd, "tag": tag})
+                                                          "run_id": rid, "cmd": cmd, "cwd": cwd, "tag": tag,
+                                                          "gpus": gpus})
         raise
     meta = dict(res.to_dict(), run_id=rid, cmd=cmd, cwd=cwd, tag=tag,
                 log_hash=util.sha256_file(res.log))
+    if gpus:
+        meta["gpus"] = gpus
+    if extra_meta:
+        meta.update(extra_meta)
     util.write_json(os.path.join(rdir, "meta.json"), meta)
     res.run_id = rid  # type: ignore[attr-defined]
+    res.gpus = gpus  # type: ignore[attr-defined]
     if log_event:
         task.events.append("run", meta, lane=lane)
     return res

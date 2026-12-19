@@ -226,23 +226,105 @@ def cmd_run(a, out: Out) -> None:
                 t.events.append("brief", {"text": "整机独占的 PMC/ATT 采集需要确认（gate pmc）", "ask": True,
                                           "gate": "pmc"})
             raise Refused("machine-exclusive (PMC/ATT) runs need approval (gate pmc)")
-    n = a.gpus if a.gpus is not None else t.cfg["gpu"]["count"]
+    pinned = _parse_gpu_list(a.on)
+    n = len(pinned) if pinned else (a.gpus if a.gpus is not None else t.cfg["gpu"]["count"])
 
     def go(ls):
         env = runner.build_env(extra=ls.env() if ls else {})
-        return runner.record_run(t, cmd, a.cwd, env, a.timeout or t.cfg["budget"]["timeout_s"], lane=a.lane)
+        gpus = _lease_gpus(ls)
+        if gpus and not a.json:
+            sys.stdout.write("[doom] lease gpus=%s phys=%s\n" % (
+                ",".join(map(str, gpus["indices"])), ",".join(gpus["phys"])))
+        return runner.record_run(t, cmd, a.cwd, env, a.timeout or t.cfg["budget"]["timeout_s"], lane=a.lane,
+                                 gpus=gpus)
 
     if n > 0 or a.machine_exclusive:
-        with lease.acquire(n, exclusive=True, machine_exclusive=a.machine_exclusive, gpu_cfg=t.cfg["gpu"],
-                           owner=t.id) as ls:
+        with lease.acquire(n, exclusive=True, machine_exclusive=a.machine_exclusive, gpus=pinned or None,
+                           gpu_cfg=t.cfg["gpu"], owner=t.id) as ls:
             res = go(ls)
     else:
         res = go(None)
     if not a.json:
         sys.stdout.write(res.output)
-    out.emit(dict(res.to_dict(), run_id=getattr(res, "run_id", None)), "")
+    out.emit(dict(res.to_dict(), run_id=getattr(res, "run_id", None), gpus=getattr(res, "gpus", None)), "")
     if not res.ok:
         raise CheckFailed("command failed: rc=%s timed_out=%s" % (res.rc, res.timed_out))
+
+
+def _parse_gpu_list(spec: Optional[str]) -> List[int]:
+    if not spec:
+        return []
+    try:
+        ids = [int(x) for x in spec.split(",") if x.strip()]
+    except ValueError:
+        raise DrDoomError("--on takes GPU indices like 2,3, got %r" % spec)
+    if len(set(ids)) != len(ids) or any(i < 0 for i in ids):
+        raise DrDoomError("--on: GPU indices must be distinct and non-negative, got %r" % spec)
+    return ids
+
+
+def _lease_gpus(ls) -> Optional[Dict[str, Any]]:
+    if ls is None or not getattr(ls, "indices", None):
+        return None
+    return {"indices": list(ls.indices), "phys": list(ls.phys)}
+
+
+def cmd_screen(a, out: Out) -> None:
+    """Run one command once per variant per round on a single lease, interleaved, and summarize."""
+    from drdoom.lab import lease, runner, screen
+
+    t = _task(a)
+    cmd = " ".join(shlex.quote(x) for x in a.cmd) if len(a.cmd) > 1 else (a.cmd[0] if a.cmd else "")
+    if not cmd:
+        raise DrDoomError("usage: doom screen --variant NAME:K=V,... [--variant ...] -- <cmd>")
+    try:
+        variants = [screen.parse_variant(v) for v in a.variant or []]
+        for r in a.require or []:
+            screen.parse_require(r)
+    except ValueError as e:
+        raise DrDoomError(str(e))
+    names = [n for n, _ in variants]
+    if len(variants) < 2 or len(set(names)) != len(names):
+        raise DrDoomError("screen needs at least two variants with distinct names")
+    if a.rounds < 1:
+        raise DrDoomError("--rounds must be >= 1")
+    metric = a.metric or t.cfg.get("metric", {}).get("name")
+    if not metric:
+        raise DrDoomError("--metric is required (the task has no metric.name)")
+    task_metric = t.cfg.get("metric", {})
+    direction = a.direction
+    if direction is None:
+        if metric != task_metric.get("name"):
+            raise DrDoomError("--direction max|min is required when --metric (%s) is not the task metric (%s)"
+                              % (metric, task_metric.get("name")))
+        direction = task_metric.get("direction", "max")
+    envs = dict(variants)
+    pinned = _parse_gpu_list(a.on)
+    n = len(pinned) if pinned else (a.gpus if a.gpus is not None else t.cfg["gpu"]["count"])
+    timeout = a.timeout or t.cfg["budget"]["timeout_s"]
+    units: List[Dict[str, Any]] = []
+    sid = runner.new_run_id("s")
+    with lease.acquire(n, exclusive=True, gpus=pinned or None, gpu_cfg=t.cfg["gpu"], owner=t.id) as ls:
+        gpus = _lease_gpus(ls)
+        for rnd, name in screen.schedule(names, a.rounds):
+            env = runner.build_env(extra=dict(ls.env(), **envs[name]))
+            res = runner.record_run(t, cmd, a.cwd, env, timeout, lane=a.lane, tag="screen", gpus=gpus,
+                                    extra_meta={"screen": sid, "variant": name, "round": rnd,
+                                                "variant_env": envs[name]})
+            vals = screen.unit_values(res.output)
+            units.append({"variant": name, "round": rnd, "ok": res.ok, "run_id": res.run_id, "values": vals})
+            if not a.json:
+                sys.stdout.write("[doom] screen %s round %d %s: rc=%s %s=%s\n" % (
+                    sid, rnd, name, res.rc, metric, vals.get(metric)))
+                sys.stdout.flush()
+    summary = screen.summarize(units, names, metric, direction, a.require)
+    summary.update(screen_id=sid, gpus=gpus, rounds=a.rounds, cmd=cmd, units=units,
+                   envs={k: v for k, v in variants})
+    util.write_json(t.path("runs", sid + ".json"), summary)
+    t.events.append("screen", {"screen_id": sid, "metric": metric, "best": summary["best"], "gpus": gpus,
+                               "medians": {k: v["median"] for k, v in summary["variants"].items()}},
+                    lane=a.lane)
+    out.emit(summary, screen.render(summary))
 
 
 def cmd_note(a, out: Out) -> None:
@@ -1037,9 +1119,23 @@ def build_parser() -> argparse.ArgumentParser:
     s = add("run", cmd_run, "run a recorded diagnostic command")
     s.add_argument("--machine-exclusive", action="store_true")
     s.add_argument("--gpus", type=int)
+    s.add_argument("--on", help="lease exactly these GPU indices, e.g. 2,3")
     s.add_argument("--lane")
     s.add_argument("--cwd")
     s.add_argument("--timeout", type=float)
+    s.add_argument("cmd", nargs=argparse.REMAINDER)
+
+    s = add("screen", cmd_screen, "same-lease interleaved screen of env variants (diagnostic)")
+    s.add_argument("--variant", action="append", help="NAME:K=V,K2=V2 (repeat; the first is the reference)")
+    s.add_argument("--rounds", type=int, default=1, help="rounds; odd rounds run the variants in reverse")
+    s.add_argument("--metric", help="primary metric key (default: the task metric)")
+    s.add_argument("--direction", choices=("max", "min"))
+    s.add_argument("--require", action="append", help="constraint on the variant median, e.g. mean_tpot_ms<=21")
+    s.add_argument("--gpus", type=int)
+    s.add_argument("--on", help="lease exactly these GPU indices, e.g. 2,3")
+    s.add_argument("--lane")
+    s.add_argument("--cwd")
+    s.add_argument("--timeout", type=float, help="per unit")
     s.add_argument("cmd", nargs=argparse.REMAINDER)
 
     s = add("note", cmd_note, "record a note")
@@ -1249,7 +1345,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not getattr(a, "fn", None):
         p.print_help()
         return 2
-    if a.command == "run" and a.cmd and a.cmd[0] == "--":
+    if a.command in ("run", "screen") and a.cmd and a.cmd[0] == "--":
         a.cmd = a.cmd[1:]
     out = Out(getattr(a, "json", False))
     code = 0

@@ -310,11 +310,16 @@ doom profile --trace TP-0.trace.json.gz --trace TP-1.trace.json.gz && doom analy
 doom lane new graph --env SOME_FLAG=1 --engage '<只在新路径出现的日志正则>'
 doom ms plan "开启 X" --expect 0.08 --lanes graph
 doom try --lane graph --idea "开启 X" --expect 0.08      # 自测
+doom screen --rounds 2 --variant base: --variant x:SOME_FLAG=1 -- bash bench.sh   # 同一 lease 交错筛选（诊断）
+doom screen --metric qps_per_gpu --direction max --require "mean_tpot_ms<=21" \
+  --variant c14:CONC=14 --variant c18:CONC=18 -- bash bench.sh                    # 带约束的参数扫描
 doom ms prep --lane graph                                # 官方验收
 doom ms close --what "…" --why "…" --next "<下一步承诺>"
 doom ms push
 doom learn && doom report --done && doom audit
 ```
+
+`doom run` 会把租到的 GPU（序号和物理 ID）写进 `runs/<id>/meta.json`，`--on 2,3` 可以指定卡。`doom screen` 在**同一个 lease** 上按轮次交错（ABBA）运行多个环境变体，按主指标中位数比较，并用 `--require` 选出满足约束的最优变体；它消除了卡对差异（本机约 2%），适合在配对 A/B 之前筛 1–2% 的杠杆，但不能替代 `doom ms prep`。
 
 也可以从模板建任务：`doom new <id> --from-json templates/task.pipeline.json`（另有 `task.kernel.json`、`task.layer.json`）。
 
