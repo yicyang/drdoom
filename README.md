@@ -363,7 +363,7 @@ doom ms push
 doom learn && doom report --done && doom audit
 ```
 
-`doom run` records the leased GPUs (indices and physical ids) in `runs/<id>/meta.json`; `--on 2,3` pins them. `doom screen` runs several environment variants interleaved (ABBA by round) on **one lease**, compares the primary metric medians, and picks the best variant that meets every `--require`. It removes the GPU-pair difference (~2% on one MI308X host) so 1-2% levers show up before a paired A/B; it is a diagnostic, not `doom ms prep`.
+`doom run` records the leased GPUs (indices and physical ids) in `runs/<id>/meta.json`; `--on 2,3` pins them. `doom screen` runs several environment variants interleaved (ABBA by round) on **one lease**, compares the primary metric medians, and picks the best variant that meets every `--require`. It removes the GPU-pair difference (~2% on one MI308X host) so 1-2% levers show up before a paired A/B; it is a diagnostic, not `doom ms prep`. The summary `runs/<screen_id>.json` is rewritten after every unit, so an interrupted screen keeps its finished units (`complete: false`). Every command doom starts carries `DRDOOM_RUN_TOKEN`; when it ends, times out or is interrupted, every process with that token is reaped, including `setsid` servers, so nothing keeps GPUs after the lease is released.
 
 You can also create a task from a template: `doom new <id> --from-json templates/task.pipeline.json` (also `task.kernel.json` and `task.layer.json`).
 

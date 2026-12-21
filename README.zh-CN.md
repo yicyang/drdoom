@@ -319,7 +319,7 @@ doom ms push
 doom learn && doom report --done && doom audit
 ```
 
-`doom run` 会把租到的 GPU（序号和物理 ID）写进 `runs/<id>/meta.json`，`--on 2,3` 可以指定卡。`doom screen` 在**同一个 lease** 上按轮次交错（ABBA）运行多个环境变体，按主指标中位数比较，并用 `--require` 选出满足约束的最优变体；它消除了卡对差异（本机约 2%），适合在配对 A/B 之前筛 1–2% 的杠杆，但不能替代 `doom ms prep`。
+`doom run` 会把租到的 GPU（序号和物理 ID）写进 `runs/<id>/meta.json`，`--on 2,3` 可以指定卡。`doom screen` 在**同一个 lease** 上按轮次交错（ABBA）运行多个环境变体，按主指标中位数比较，并用 `--require` 选出满足约束的最优变体；它消除了卡对差异（本机约 2%），适合在配对 A/B 之前筛 1–2% 的杠杆，但不能替代 `doom ms prep`。每完成一个单元就更新 `runs/<screen_id>.json`，中断后已完成的单元仍保留（`complete: false`）。doom 启动的每条命令都带有 `DRDOOM_RUN_TOKEN` 环境变量；命令结束、超时或被中断时，带这个标记的进程都会被清理，包括 `setsid` 拉起的 server，所以不会有进程在 lease 释放后还占着卡。
 
 也可以从模板建任务：`doom new <id> --from-json templates/task.pipeline.json`（另有 `task.kernel.json`、`task.layer.json`）。
 

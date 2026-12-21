@@ -77,6 +77,61 @@ def kill_group(proc: subprocess.Popen, grace_s: float = KILL_GRACE_S) -> None:
             continue
 
 
+RUN_TOKEN_VAR = "DRDOOM_RUN_TOKEN"
+
+
+def _marked_pids(token: str) -> List[int]:
+    """Processes whose environment carries ``DRDOOM_RUN_TOKEN=token``. The variable is inherited by
+    every descendant, including ones that left the unit's session (``setsid`` servers), which the
+    process-group kill and PR_SET_PDEATHSIG do not reach."""
+    needle = ("%s=%s" % (RUN_TOKEN_VAR, token)).encode()
+    me = os.getpid()
+    out: List[int] = []
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        return out
+    for e in entries:
+        if not e.isdigit() or int(e) == me:
+            continue
+        try:
+            with open("/proc/%s/environ" % e, "rb") as f:
+                if needle in f.read().split(b"\0"):
+                    out.append(int(e))
+        except OSError:
+            continue
+    return out
+
+
+def reap_marked(token: str, grace_s: float = KILL_GRACE_S) -> List[int]:
+    """SIGTERM every process marked with ``token``, SIGKILL the survivors after ``grace_s``."""
+    pids = _marked_pids(token)
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        if not pids:
+            break
+        for pid in pids:
+            try:
+                os.kill(pid, sig)
+            except OSError:
+                pass
+        if sig == signal.SIGTERM:
+            t0 = time.time()
+            while time.time() - t0 < grace_s:
+                pids = [p for p in pids if _alive(p)]
+                if not pids:
+                    break
+                time.sleep(0.2)
+    return pids
+
+
+def _alive(pid: int) -> bool:
+    try:
+        with open("/proc/%d/stat" % pid) as f:
+            return f.read().split(") ", 1)[1][:1] not in ("Z", "X")
+    except (OSError, IndexError):
+        return False
+
+
 def build_env(base: Optional[Dict[str, str]] = None, extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     env = dict(os.environ if base is None else base)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -91,7 +146,19 @@ def build_env(base: Optional[Dict[str, str]] = None, extra: Optional[Dict[str, s
 def run(cmd: str, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None,
         timeout_s: Optional[float] = None, log_path: Optional[str] = None,
         tee: bool = False) -> RunResult:
-    """Run a shell command in a new session; on timeout kill the whole process group."""
+    """Run a shell command in a new session; on timeout kill the whole process group. Every process
+    the command started, even one in its own session, is reaped when the command ends or is
+    interrupted, so nothing outlives the lease that covered it."""
+    env = dict(os.environ if env is None else env)
+    token = env.setdefault(RUN_TOKEN_VAR, "%d-%s" % (os.getpid(), os.urandom(6).hex()))
+    try:
+        return _run(cmd, cwd, env, timeout_s, log_path, tee)
+    finally:
+        reap_marked(token)
+
+
+def _run(cmd: str, cwd: Optional[str], env: Dict[str, str], timeout_s: Optional[float],
+         log_path: Optional[str], tee: bool) -> RunResult:
     if log_path:
         os.makedirs(os.path.dirname(log_path), exist_ok=True)
     t0 = time.time()
@@ -163,9 +230,9 @@ def record_run(task, cmd: str, cwd: Optional[str], env: Dict[str, str], timeout_
         res = run(cmd, cwd=cwd, env=env, timeout_s=timeout_s, log_path=os.path.join(rdir, "stdout.log"))
     except BaseException:
         # interrupted (Ctrl-C / SIGTERM): close the run so liveness does not report it forever
-        util.write_json(os.path.join(rdir, "meta.json"), {"rc": None, "timed_out": False, "interrupted": True,
-                                                          "run_id": rid, "cmd": cmd, "cwd": cwd, "tag": tag,
-                                                          "gpus": gpus})
+        util.write_json(os.path.join(rdir, "meta.json"), dict({"rc": None, "timed_out": False, "interrupted": True,
+                                                               "run_id": rid, "cmd": cmd, "cwd": cwd, "tag": tag,
+                                                               "gpus": gpus}, **(extra_meta or {})))
         raise
     meta = dict(res.to_dict(), run_id=rid, cmd=cmd, cwd=cwd, tag=tag,
                 log_hash=util.sha256_file(res.log))

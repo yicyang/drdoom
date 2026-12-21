@@ -304,23 +304,41 @@ def cmd_screen(a, out: Out) -> None:
     timeout = a.timeout or t.cfg["budget"]["timeout_s"]
     units: List[Dict[str, Any]] = []
     sid = runner.new_run_id("s")
-    with lease.acquire(n, exclusive=True, gpus=pinned or None, gpu_cfg=t.cfg["gpu"], owner=t.id) as ls:
-        gpus = _lease_gpus(ls)
-        for rnd, name in screen.schedule(names, a.rounds):
-            env = runner.build_env(extra=dict(ls.env(), **envs[name]))
-            res = runner.record_run(t, cmd, a.cwd, env, timeout, lane=a.lane, tag="screen", gpus=gpus,
-                                    extra_meta={"screen": sid, "variant": name, "round": rnd,
-                                                "variant_env": envs[name]})
-            vals = screen.unit_values(res.output)
-            units.append({"variant": name, "round": rnd, "ok": res.ok, "run_id": res.run_id, "values": vals})
-            if not a.json:
-                sys.stdout.write("[doom] screen %s round %d %s: rc=%s %s=%s\n" % (
-                    sid, rnd, name, res.rc, metric, vals.get(metric)))
-                sys.stdout.flush()
-    summary = screen.summarize(units, names, metric, direction, a.require)
-    summary.update(screen_id=sid, gpus=gpus, rounds=a.rounds, cmd=cmd, units=units,
-                   envs={k: v for k, v in variants})
-    util.write_json(t.path("runs", sid + ".json"), summary)
+    plan = screen.schedule(names, a.rounds)
+    gpus = None
+
+    def write_summary(complete: bool) -> Dict[str, Any]:
+        # Rewritten after every unit: an interrupted screen keeps its finished units.
+        s = screen.summarize(units, names, metric, direction, a.require)
+        s.update(screen_id=sid, gpus=gpus, rounds=a.rounds, cmd=cmd, units=units, complete=complete,
+                 planned_units=len(plan), envs={k: v for k, v in variants})
+        util.write_json(t.path("runs", sid + ".json"), s)
+        return s
+
+    complete = False
+    try:
+        with lease.acquire(n, exclusive=True, gpus=pinned or None, gpu_cfg=t.cfg["gpu"], owner=t.id) as ls:
+            gpus = _lease_gpus(ls)
+            for rnd, name in plan:
+                env = runner.build_env(extra=dict(ls.env(), **envs[name]))
+                res = runner.record_run(t, cmd, a.cwd, env, timeout, lane=a.lane, tag="screen", gpus=gpus,
+                                        extra_meta={"screen": sid, "variant": name, "round": rnd,
+                                                    "variant_env": envs[name]})
+                vals = screen.unit_values(res.output)
+                units.append({"variant": name, "round": rnd, "ok": res.ok, "run_id": res.run_id,
+                              "values": vals})
+                write_summary(False)
+                if not a.json:
+                    sys.stdout.write("[doom] screen %s round %d %s: rc=%s %s=%s\n" % (
+                        sid, rnd, name, res.rc, metric, vals.get(metric)))
+                    sys.stdout.flush()
+        complete = True
+    finally:
+        summary = write_summary(complete)
+        if not complete:
+            t.events.append("screen", {"screen_id": sid, "metric": metric, "best": None, "gpus": gpus,
+                                       "interrupted": True, "units_done": len(units),
+                                       "planned_units": len(plan)}, lane=a.lane)
     t.events.append("screen", {"screen_id": sid, "metric": metric, "best": summary["best"], "gpus": gpus,
                                "medians": {k: v["median"] for k, v in summary["variants"].items()}},
                     lane=a.lane)

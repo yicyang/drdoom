@@ -84,3 +84,60 @@ class RunAndScreenCliTest(DrDoomTestCase):
                   expect=2)
         self.doom("screen", "--metric", "qps", "--direction", "max", "--variant", "a:X=1", "--variant",
                   "a:X=2", "--", "true", expect=2)
+
+
+class ReapAndPartialTest(DrDoomTestCase):
+    """D21: processes a unit moved into their own session die with the unit; D22: an interrupted
+    screen keeps its finished units."""
+
+    def _leak_cmd(self, marker, tail="true"):
+        # the server pattern of the q38 bench: setsid'd child outliving its parent shell
+        return "setsid bash -c 'sleep 300; : %s' >/dev/null 2>&1 < /dev/null & sleep 0.5; %s" % (marker, tail)
+
+    def _alive_with(self, marker):
+        import subprocess as sp
+
+        return sp.run(["pgrep", "-f", "sleep 300; : %s" % marker], capture_output=True).returncode == 0
+
+    def test_setsid_child_is_reaped_on_exit_and_timeout(self):
+        from drdoom.lab import runner
+
+        res = runner.run(self._leak_cmd("dd21a"), timeout_s=30)
+        self.assertEqual(res.rc, 0)
+        self.assertFalse(self._alive_with("dd21a"))
+        res = runner.run(self._leak_cmd("dd21b", "sleep 60"), timeout_s=1)
+        self.assertTrue(res.timed_out)
+        self.assertFalse(self._alive_with("dd21b"))
+
+    def test_interrupted_screen_writes_partial_summary(self):
+        import json
+
+        from drdoom.lab import runner
+
+        os.environ["DRDOOM_AMDSMI_CMD"] = write_fake_amdsmi(self.tmp)
+        machine._ID_CACHE.clear()
+        self.toy_task("t2")
+        real = runner.record_run
+        calls = []
+
+        def flaky(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 2:
+                raise KeyboardInterrupt
+            return real(*args, **kwargs)
+
+        runner.record_run = flaky
+        try:
+            self.doom("screen", "-t", "t2", "--on", "0,3", "--metric", "qps", "--direction", "max",
+                      "--variant", "a:CONC=14", "--variant", "b:CONC=16", "--json", "--",
+                      sys.executable, "-c", UNIT, expect=None)
+        finally:
+            runner.record_run = real
+        runs = os.path.join(os.environ["DRDOOM_HOME"], "tasks", "t2", "runs")
+        summaries = [f for f in os.listdir(runs) if f.startswith("s") and f.endswith(".json")]
+        self.assertEqual(len(summaries), 1)
+        with open(os.path.join(runs, summaries[0])) as f:
+            s = json.load(f)
+        self.assertFalse(s["complete"])
+        self.assertEqual([u["variant"] for u in s["units"]], ["a"])
+        self.assertEqual(s["planned_units"], 2)
