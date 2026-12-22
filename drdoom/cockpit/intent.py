@@ -1,8 +1,8 @@
-"""Natural-language optimization requests: one sentence -> draft task + spec questions + agent launch.
+"""Natural-language optimization requests: one sentence -> draft task + spec questions.
 
 ``doom prompt "把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 降 15%"`` parses the request with
 deterministic rules (no LLM needed), creates a draft task, and posts ONE spec gate listing what was understood
-and what is still missing (each with a recommended answer). ``--run`` hands the task to an agent runtime.
+and what is still missing (each with a recommended answer).
 """
 from __future__ import annotations
 
@@ -356,21 +356,6 @@ def card_lines(related: List[Dict[str, Any]]) -> List[str]:
                                                   .get(h.get("failure"), h.get("failure")), "；".join(h["retest_when"]))
                 if h.get("kind") == "dead-end" and h.get("retest_when") else "")
                 for h in related]
-
-
-def orchestrator_prompt(task_id_: str, text: str, skills_dir: str, follow_up: bool = False) -> str:
-    head = ("用户对任务 %s 追加了指令：%s" % (task_id_, text)) if follow_up else ("用户的优化目标：%s" % text)
-    return (
-        "你是 DrDoom（doom CLI）的编排者，负责任务 %(tid)s（目录 $DRDOOM_HOME/tasks/%(tid)s）。%(head)s\n"
-        "先读 %(skills)s/drdoom-orchestrator/SKILL.md，并按它工作；需要时再读同目录下的其他 drdoom-* 和 playbook-* skill。\n"
-        "规则：\n"
-        "1. 每一步先运行 `doom next -t %(tid)s --json`，按 action 做；先处理命令输出末尾的“doom 提醒”。\n"
-        "2. 性能数字只来自 doom（`doom ms prep` 的官方验收）；不要自己计时，不要手写数字。\n"
-        "3. 有未回答的 gate（例如 spec）且无法直接问人时：用 `doom brief` 把问题写清楚，然后运行 `doom await -t %(tid)s` 并结束本次会话，"
-        "不要替用户回答。\n"
-        "4. 退出码 3 表示被守卫拒绝：按提示处理，不要绕过。\n"
-        "5. 每完成一个里程碑，用 `doom brief` 做一次 ≤10 行的汇报。"
-    ) % {"tid": task_id_, "head": head, "skills": skills_dir}
 
 
 def _card_applies(meta: Dict[str, Any], intent: Dict[str, Any], cfg: Dict[str, Any], gfx: Optional[str]) -> bool:

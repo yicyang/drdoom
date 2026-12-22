@@ -37,17 +37,22 @@ class InstallCommandsTest(unittest.TestCase):
     def test_slash_command_install(self):
         import tempfile
 
-        from drdoom.cockpit.runtime import install, install_commands
+        from drdoom.cockpit import runtime as rt
 
         home = tempfile.mkdtemp()
         proj = tempfile.mkdtemp()
-        res = install_commands(os.path.join(ROOT, "commands"), "both", "user", home=home)
-        self.assertTrue(os.path.isfile(os.path.join(home, ".claude", "commands", "drdoom.md")))
-        self.assertEqual([r["action"] for r in res if r["runtime"] == "copilot"], ["skip"])
-        install_commands(os.path.join(ROOT, "commands"), "both", "project", project_root=proj)
-        self.assertTrue(os.path.isfile(os.path.join(proj, ".claude", "commands", "drdoom.md")))
-        self.assertTrue(os.path.isfile(os.path.join(proj, ".github", "prompts", "drdoom.prompt.md")))
+        skills = os.path.join(ROOT, "skills")
+        self.assertEqual(rt.install_command(ROOT, "copilot", home=home)["action"], "skip")
+        rt.install_command(ROOT, "claude", home=home)
+        for r in rt.SKILL_DIRS:
+            rt.install_command(ROOT, r, project_root=proj)
+            rt.install(skills, r, project_root=proj)
+        for p in (".claude/commands/drdoom.md", ".github/prompts/drdoom.prompt.md",
+                  ".claude/skills/drdoom-orchestrator/SKILL.md", ".github/skills/drdoom-orchestrator/SKILL.md"):
+            self.assertTrue(os.path.isfile(os.path.join(proj, p)), p)
         with open(os.path.join(home, ".claude", "commands", "drdoom.md"), encoding="utf-8") as f:
             self.assertIn("$ARGUMENTS", f.read())
-        install(os.path.join(ROOT, "skills"), "claude", "project", project_root=proj)
-        self.assertTrue(os.path.isfile(os.path.join(proj, ".claude", "skills", "drdoom-orchestrator", "SKILL.md")))
+        self.assertEqual(rt.install(skills, "claude", home=home, dry_run=True)[0]["action"], "install")
+        self.assertFalse(os.path.exists(os.path.join(home, ".claude", "skills")))
+        rt.install(skills, "claude", home=home)
+        self.assertEqual(rt.install(skills, "claude", home=home)[0]["action"], "replace")

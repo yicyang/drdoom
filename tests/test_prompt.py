@@ -48,10 +48,9 @@ class PromptCliTest(DrDoomTestCase):
         self.assertEqual(nx["action"], "await_user")       # one spec gate with all questions
         self.doom("decide", "按推荐", "--gate", "spec", "--quote", "按推荐", "-t", "k1")
         self.assertEqual(self.doom("next", "k1")["action"], "write_bench")
-        f = self.doom("prompt", "-t", "k1", "优先看访存合并", "--run", "--dry-run", "--runtime", "claude")
+        f = self.doom("prompt", "-t", "k1", "优先看访存合并")
         self.assertTrue(f["follow_up"])
-        self.assertEqual(f["agent_cmd"][:2], ["claude", "-p"])
-        self.assertIn("drdoom-orchestrator", f["agent_cmd"][2])
+        self.assertIn("优先看访存合并", self.doom("status", "k1", "--handoff")["handoff"])  # unacknowledged steer
         y = self.doom("prompt", "把 TPOT 降 10%，TP2，并发 8", "--id", "s1", "--yes")
         self.assertNotEqual(self.doom("next", "s1")["action"], "await_user")
         d = self.doom("prompt", "TTFT 1.2x", "--dry-run")
@@ -85,7 +84,7 @@ class OneSentenceContractTest(DrDoomTestCase):
         self.assertEqual(r["config"]["git"]["url"], bare)
         self.doom("decide", "按推荐", "--gate", "spec", "--quote", "按推荐", "-t", "k2")
         self.doom("set", "commands.bench=python3 bench.py", "commands.correctness=python3 tests/test_kernel.py",
-                  'gates.engage.log_patterns=["\\\\[toy\\\\] impl=fast"]', "--why", "spec 答复", "-t", "k2")
+                  'gates.engage.log_patterns=["\\\\[toy\\\\] impl=fast"]', "gpu.count=0", "--why", "spec 答复", "-t", "k2")
         self.doom("freeze", "-t", "k2")
         self.doom("survey", "--skip", "--why", "toy kernel", "-t", "k2")
         self.doom("lane", "new", "f", "-t", "k2", "--env", "TOY_IMPL=fast")
@@ -112,7 +111,7 @@ class OneSentenceContractTest(DrDoomTestCase):
         self.doom("config", "commands.bench=x", "-t", "k3", expect=3)    # task fields are not global config
         self.doom("decide", "按推荐", "--gate", "spec", "--quote", "按推荐", "-t", "k3")
         self.doom("set", "commands.bench=python3 bench.py", "commands.correctness=python3 tests/test_kernel.py",
-                  'gates.engage.log_patterns=["\\\\[toy\\\\] impl=fast"]', "--why", "spec 答复", "-t", "k3")
+                  'gates.engage.log_patterns=["\\\\[toy\\\\] impl=fast"]', "gpu.count=0", "--why", "spec 答复", "-t", "k3")
         self.doom("freeze", "-t", "k3")
         self.doom("survey", "--skip", "--why", "toy kernel", "-t", "k3")
         self.doom("lane", "new", "f", "-t", "k3", "--env", "TOY_IMPL=fast")

@@ -1,4 +1,4 @@
-"""Plane dependency rules (docs/ARCHITECTURE.md): lower planes never import upper ones."""
+"""Plane dependency rules (docs/DESIGN.md): lower planes never import upper ones."""
 import ast
 import os
 import unittest

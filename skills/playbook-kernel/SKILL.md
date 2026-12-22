@@ -1,6 +1,6 @@
 ---
 name: playbook-kernel
-description: DrDoom playbook for rewriting or tuning a single GPU kernel (FlyDSL, Triton, HIP/asm) inside a kernel-kind task or a kernel sub-task extracted from a pipeline — sentinel-filled correctness, device-timeline timing, ISA and resource budget, ATT-guided low-level tuning, then backfill to the parent and re-verify end to end. Use when doom triage flags a hotspot far from roofline (ratio > 2) or the orchestrator extracts a kernel sub-task with doom extract.
+description: DrDoom playbook for rewriting or tuning a single GPU kernel (FlyDSL, Triton, HIP/asm) inside a kernel-kind task or a kernel sub-task extracted from a pipeline — sentinel-filled correctness, device-timeline timing, ISA and resource budget, ATT-guided low-level tuning, then backfill to the parent and re-verify end to end. Use when doom triage flags a hotspot far from roofline (ratio > 2) or the orchestrator creates a kernel sub-task with doom new --parent.
 ---
 
 # Playbook：kernel 重写 / 调优
@@ -10,10 +10,10 @@ description: DrDoom playbook for rewriting or tuning a single GPU kernel (FlyDSL
 - 已经贴近 roofline 的热点不要在这里硬磨，改走“少搬字节”的路线（融合、换排布、量化）。
 
 ## 流程
-1. 父任务 `doom extract` 出子任务：真实 shape 加参考 I/O，冻结后不可改。
+1. 用 `doom new <child> --parent <父任务> --kind kernel` 建子任务：真实 shape 加参考 I/O，冻结后不可改。
 2. 子任务里按 kernel 流程：`doom freeze` → lane → `doom try` → `doom ms prep`（同卡、三臂 Williams 设计）。
 3. 每个子里程碑输出可以回填的 patch。
-4. 父任务用 overlay lane 回填，并按**父任务的主验收层级**重新验收。kernel 单独测快，不等于端到端变快：GEAK 的 `fused_moe` 单独测快 1.047×，端到端反而慢 0.064%。
+4. 在父任务的 lane 里 cherry-pick 回填，并按**父任务的主验收层级**重新验收。kernel 单独测快，不等于端到端变快：GEAK 的 `fused_moe` 单独测快 1.047×，端到端反而慢 0.064%。
 
 ## 必须通过的 gate
 - correctness：输出缓冲预填 sentinel，并覆盖边界 shape。

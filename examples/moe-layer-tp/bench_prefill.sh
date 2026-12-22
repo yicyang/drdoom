@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pilot A bench: ONE invocation = ONE server lifecycle (serving.lifecycle=external).
 # Reproduces prefill_bench.sh of qwen35_35b_tp2_ar_overlap and prints the doom protocol.
-# Arms differ only by env (env overlay / lane env): SGLANG_QWEN35_SDMA_AR=0|1, SGLANG_QWEN35_SDMA_AR_CHUNKS.
+# Arms differ only by env (lane env): SGLANG_QWEN35_SDMA_AR=0|1, SGLANG_QWEN35_SDMA_AR_CHUNKS.
 set -u
 ROOT=${PILOT_ROOT:-/root/workspace/qwen35_35b_tp2_ar_overlap}
 SD=${SGLANG_QWEN35_SDMA_AR:-0}

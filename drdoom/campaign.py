@@ -17,7 +17,8 @@ from drdoom.judge.gates import parity as g_parity
 from drdoom.judge.gates import result as g_result
 from drdoom.judge.gates import review as g_review
 from drdoom.judge.gates import work as g_work
-from drdoom.lab import gitops, lease, machine, overlay, runner
+from drdoom.lab import arms as arms_mod
+from drdoom.lab import gitops, lease, machine, runner
 from drdoom.lab.adapters import cmd as cmd_adapter
 from drdoom.ledger import guard, protocol, schema
 from drdoom.ledger.core import CheckFailed, DrDoomError, Refused
@@ -191,7 +192,7 @@ def run_setup(task, repos: Dict[str, str], lane: Optional[str] = None) -> None:
 
 
 def build_arm(task, label: str, commits: Dict[str, str], vid: str, env: Optional[Dict[str, str]] = None,
-              overlays: Optional[List[str]] = None, lane: Optional[str] = None) -> Dict[str, Any]:
+              lane: Optional[str] = None) -> Dict[str, Any]:
     """Clean detached worktrees at the given commits for all target repos; deps use their path."""
     repos: Dict[str, str] = {}
     for r in task.cfg["repos"]:
@@ -208,16 +209,12 @@ def build_arm(task, label: str, commits: Dict[str, str], vid: str, env: Optional
             if r["role"] == "target":
                 gitops.worktree_remove(r["path"], repos[r["name"]])
         raise
-    mans = [overlay.load(task, o) for o in (overlays or [])]
-    oenv = overlay.env_of(mans, dict(os.environ, **(env or {})))
     arm_env = dict(env or {})
-    arm_env.update(oenv)
     arm = {"label": label, "repos": repos, "commits": dict(commits), "env": arm_env,
-           "overlay_hashes": [m["hash"] for m in mans],
-           "file_hashes": {f["target"] or f["src"]: f["hash"] for m in mans for f in m.get("files", [])},
+           "file_hashes": arms_mod.env_files(arm_env),
            "cache_dir": task.path("cache", lane or "_verify", label)}
     declared = sorted(set(task.cfg.get("env", {})) | set(arm_env))
-    arm["identity"] = overlay.arm_identity(arm, declared)
+    arm["identity"] = arms_mod.identity(arm, declared)
     return arm
 
 
@@ -270,16 +267,6 @@ def _unit_fn(task, arms_by_label: Dict[str, Dict[str, Any]], required: Optional[
         return _with_lease(task, inner_phys)
 
     return fn
-
-
-def _canary(task, ls_env: Dict[str, str]) -> Optional[float]:
-    c = task.cfg["commands"].get("canary")
-    if not c:
-        return None
-    res = runner.run(c, env=runner.build_env(extra=ls_env), timeout_s=600)
-    p = protocol.parse(res.output)
-    vals = [r["value"] for r in p.refs if r.get("impl") == "canary"] or [r["value"] for r in p.metrics]
-    return util.median(vals)
 
 
 # --------------------------------------------------------------------------- freeze
@@ -380,8 +367,8 @@ def lane_info(task, lane: str) -> Dict[str, Any]:
 
 
 def lane_new(task, lane: str, repos: Optional[List[str]] = None, env: Optional[Dict[str, str]] = None,
-             allowed_env: Optional[List[str]] = None, overlays: Optional[List[str]] = None,
-             base: str = "latest", engage: Optional[List[str]] = None) -> Dict[str, Any]:
+             allowed_env: Optional[List[str]] = None, base: str = "latest",
+             engage: Optional[List[str]] = None) -> Dict[str, Any]:
     frozen(task)
     if os.path.exists(lane_path(task, lane)):
         raise DrDoomError("lane %s exists" % lane)
@@ -397,28 +384,25 @@ def lane_new(task, lane: str, repos: Optional[List[str]] = None, env: Optional[D
     run_setup(task, dict(_dep_paths(task), **wts), lane=lane)
     info = {"lane": lane, "repos": wts, "base": {k: commits[k] for k in wts}, "env": env or {},
             "allowed": {"repos": list(wts), "env": sorted(set(allowed_env or []) | set((env or {}).keys()))},
-            "overlays": overlays or [], "engage": engage or [],
+            "engage": engage or [],
             "cache": task.path("cache", util.slug(lane)), "created": util.now_iso()}
     util.write_json(lane_path(task, lane), info)
     task.events.append("lane.new", info, lane=lane)
     return info
 
 
-def lane_set(task, lane: str, env: Optional[Dict[str, str]] = None, overlays: Optional[List[str]] = None,
-             allowed_env: Optional[List[str]] = None, engage: Optional[List[str]] = None) -> Dict[str, Any]:
+def lane_set(task, lane: str, env: Optional[Dict[str, str]] = None, allowed_env: Optional[List[str]] = None,
+             engage: Optional[List[str]] = None) -> Dict[str, Any]:
     info = lane_info(task, lane)
     if engage is not None:
         info["engage"] = list(engage)
     if env is not None:
         info["env"].update(env)
-    if overlays is not None:
-        info["overlays"] = overlays
     if allowed_env:
         info["allowed"]["env"] = sorted(set(info["allowed"]["env"]) | set(allowed_env))
     info["allowed"]["env"] = sorted(set(info["allowed"]["env"]) | set(info["env"]))
     util.write_json(lane_path(task, lane), info)
-    task.events.append("lane.set", {"lane": lane, "env": info["env"], "overlays": info["overlays"],
-                                    "engage": info.get("engage", [])}, lane=lane)
+    task.events.append("lane.set", {"lane": lane, "env": info["env"], "engage": info.get("engage", [])}, lane=lane)
     return info
 
 
@@ -468,8 +452,7 @@ def try_(task, lane: str, idea: str, expect: Optional[float], no_bench: bool = F
             raise Refused("oracle_modified: protected files changed: %s" % ", ".join(bad))
         arm = {"label": "lane", "repos": {**{r["name"]: r["path"] for r in task.cfg["repos"]},
                                           **info["repos"]},
-               "env": dict(info["env"], **overlay.env_of([overlay.load(task, o) for o in info["overlays"]],
-                                                         dict(os.environ))),
+               "env": dict(info["env"]),
                "cache_dir": info["cache"]}
         corr = None
         if task.cfg["commands"]["correctness"]:
@@ -660,7 +643,6 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
     bad = check_oracle(task, C)
     if bad:
         raise Refused("oracle_modified: %s" % ", ".join(bad))
-    lane_overlays = info.get("overlays") or []
     _apply_lane_engage(task, info)
     if not force and not cfg["gates"]["engage"].get("log_patterns") and \
             cfg["gates"]["engage"].get("level", "observed") != "declared" and \
@@ -671,12 +653,10 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
                       "'<regex seen only in the candidate's bench output>'; for a change inside a kernel "
                       "that keeps its name, print an ISA fingerprint (doom isa) from the bench"
                       % (lane, cfg["metric"]["level"], lane))
-    # The reference arm carries the overlays/env that are already part of the last milestone.
+    # The reference arm carries the env that is already part of the last milestone.
     ms = milestones(task)
     ref_env = dict(ms[-1].get("env", {})) if ms else {}
-    ref_ovl = list(ms[-1].get("overlays", [])) if ms else []
     cand_env = dict(ref_env, **info["env"])
-    cand_ovl = sorted(set(ref_ovl) | set(lane_overlays))
     prune_stale_arms(task)
     vid = "v" + runner.new_run_id("v")[1:]
     level = cfg["metric"]["level"]
@@ -685,15 +665,15 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
     if cum is None:
         cum = bool(cheap) or (len(ms) + 1) % cfg["verify"]["cum_every"] == 0
     three = bool(cheap) and bool(ms)  # F, P, C together when units are cheap and P != F
-    arms_spec = {"P": (P, ref_env, ref_ovl), "C": (C, cand_env, cand_ovl)}
+    arms_spec = {"P": (P, ref_env), "C": (C, cand_env)}
     if three:
-        arms_spec["F"] = (dict(fr["baseline"]), {}, [])
+        arms_spec["F"] = (dict(fr["baseline"]), {})
     arms: Dict[str, Dict[str, Any]] = {}
     try:
-        for label, (commits, env, ovl) in arms_spec.items():
-            arms[label] = build_arm(task, label, commits, vid, env=env, overlays=ovl, lane=lane)
+        for label, (commits, env) in arms_spec.items():
+            arms[label] = build_arm(task, label, commits, vid, env=env, lane=lane)
         declared = sorted(set(info["allowed"]["env"]) | set(cand_env) | set(ref_env))
-        differ = overlay.assert_legs_differ(arms["P"], arms["C"], declared)
+        differ = arms_mod.assert_legs_differ(arms["P"], arms["C"], declared)
         key = verify.verify_key(arms["C"]["identity"], fr["contract_hash"], "inc")
         prior = verify.prior_verdicts(task, key)
         if len(prior) >= cfg["verify"]["max_verdicts"] and not force:
@@ -785,7 +765,7 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
         cfg_eff = dict(cfg, _review_triggered=any(g["gate"] == "review" for g in gates_res))
         block = gates_blocking(gates_res, level, cfg_eff)
         out = {"n": pl["n"], "verify_id": vid, "inc": inc, "cum": cumd, "gates": gates_res,
-               "blocking": block, "candidate": C, "env": cand_env, "overlays": cand_ovl}
+               "blocking": block, "candidate": C, "env": cand_env}
         util.write_json(task.path("milestones", "M%d" % pl["n"], "prep-%s.json" % vid), out)
         return out
     finally:
@@ -981,8 +961,7 @@ def regate(task, lane: str, n: Optional[int] = None, accuracy: bool = False) -> 
             raise Refused("task has no commands.accuracy to re-run")
         rvid = "r" + runner.new_run_id("r")[1:]
         prune_stale_arms(task)
-        arm = build_arm(task, "C", prep_out["candidate"], rvid, env=prep_out.get("env") or {},
-                        overlays=prep_out.get("overlays") or [], lane=lane)
+        arm = build_arm(task, "C", prep_out["candidate"], rvid, env=prep_out.get("env") or {}, lane=lane)
         try:
             a = accuracy_gate(task, arm, lane)
         finally:
@@ -1033,7 +1012,6 @@ def close(task, n: Optional[int], what: str, why: str, next_step: Optional[str],
         commits = lane_commits(task, lane) if lane else latest_commits(task)
         verdict = "bootstrap"
         env = {}
-        ovl: List[str] = []
     else:
         prep_out = last_prep(task, n)
         if not prep_out:
@@ -1056,7 +1034,6 @@ def close(task, n: Optional[int], what: str, why: str, next_step: Optional[str],
         commits = prep_out["candidate"]
         verdict = inc["verdict"]
         env = prep_out.get("env", {})
-        ovl = prep_out.get("overlays", [])
     if prep_out:
         rv = task.events.last("gate", pred=lambda e: e["data"].get("gate") == "review")
         if rv and any(g["gate"] == "review" for g in prep_out["gates"]):
@@ -1078,7 +1055,7 @@ def close(task, n: Optional[int], what: str, why: str, next_step: Optional[str],
             "verdict": verdict, "strong": (prep_out or {}).get("inc", {}).get("strong"),
             "noise": (prep_out or {}).get("inc", {}).get("noise"),
             "verify_id": (prep_out or {}).get("verify_id"), "chain": head, "anchor": "local",
-            "next": next_step, "terminal": terminal, "env": env, "overlays": ovl,
+            "next": next_step, "terminal": terminal, "env": env,
             "what": what, "why": why, "category": pl.get("category")}
     task.events.append("ms.close", data)
     if task.state() == "plan":

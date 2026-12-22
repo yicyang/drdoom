@@ -404,10 +404,6 @@ def check_file(path: str, task=None) -> List[Dict[str, Any]]:
     return check(text, resolver)
 
 
-def format_violations(vs: List[Dict[str, Any]], path: str = "") -> str:
-    return "\n".join("%s:%d: [%s] %s" % (path, v["line"], v["rule"], v["msg"]) for v in vs)
-
-
 # ---------------------------------------------------------------- narrative skeleton
 def narrative_skeleton(k: int) -> str:
     hints = {

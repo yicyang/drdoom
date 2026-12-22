@@ -94,7 +94,7 @@ def cmd_new(a, out: Out) -> None:
     if a.direction:
         m["direction"] = a.direction
     c = cfg.setdefault("commands", {})
-    for k in ("bench", "correctness", "parity", "canary"):
+    for k in ("bench", "correctness", "parity"):
         if getattr(a, k):
             c[k] = getattr(a, k)
     if a.gpus is not None:
@@ -104,7 +104,11 @@ def cmd_new(a, out: Out) -> None:
     if a.route:
         cfg.setdefault("triage", {})["route"] = a.route
     if a.parent:
-        cfg["parent"] = a.parent
+        # the user already approved the parent: a sub-task inherits its repos and does not ask again
+        parent = Task(a.parent)
+        cfg["parent"] = parent.id
+        cfg.setdefault("repos", [dict(r) for r in parent.cfg["repos"]])
+        cfg["gates"] = dict({"spec": "notify", "plan": "notify"}, **cfg.get("gates", {}))
     t = Task.create(a.id, cfg)
     util.write_text(t.path("SPEC.md"), _spec_md(t))
     learned = _learned(t, t.cfg.get("goal") or "", "new")
@@ -234,11 +238,10 @@ def cmd_lane(a, out: Out) -> None:
     t = _task(a)
     if a.action == "new":
         info = ms.lane_new(t, a.name, repos=a.repos.split(",") if a.repos else None, env=_kv(a.env),
-                           allowed_env=a.allow_env, overlays=a.overlay, base=a.base, engage=a.engage)
+                           allowed_env=a.allow_env, base=a.base, engage=a.engage)
         out.emit(info, "lane %s：worktree %s" % (a.name, info["repos"]))
     elif a.action == "set":
-        out.emit(ms.lane_set(t, a.name, env=_kv(a.env) if a.env else None,
-                             overlays=a.overlay if a.overlay else None, allowed_env=a.allow_env,
+        out.emit(ms.lane_set(t, a.name, env=_kv(a.env) if a.env else None, allowed_env=a.allow_env,
                              engage=a.engage))
     else:
         out.emit({"lanes": ms.lanes(t)})
@@ -412,12 +415,6 @@ def cmd_brief(a, out: Out) -> None:
     if dl and a.ask:
         t.events.append("decide", {"text": "代决（授权期内按推荐/默认值）", "gate": a.gate, "default": True,
                                    "delegated": True})
-    try:
-        from drdoom.cockpit import notify
-
-        notify.send("[%s] %s" % (t.id, a.text), config.load().get("notify", {}))
-    except Exception:
-        pass
     out.emit({"seq": ev["seq"], "delegated": bool(dl and a.ask)})
 
 
@@ -538,35 +535,6 @@ def cmd_ms(a, out: Out) -> None:
         out.emit(ms.revoke(t, remote_ok=a.remote_ok))
 
 
-def cmd_overlay(a, out: Out) -> None:
-    from drdoom.lab import overlay
-
-    t = _task(a)
-    if a.action == "apply":
-        spec: Dict[str, Any] = {}
-        if a.type == "env":
-            spec["env"] = _kv(a.env)
-        elif a.type == "file-deploy":
-            files = []
-            for f in a.file or []:
-                src, _, rest = f.partition(":")
-                target, _, envvar = rest.partition("@")
-                files.append({"src": os.path.abspath(src), "target": target, "env_var": envvar or None})
-            spec = {"files": files, "in_place": a.in_place}
-        elif a.type == "pymod":
-            spec = util.read_json(a.spec, {}) if a.spec else {}
-        elif a.type == "worktree":
-            spec = {"repos": _kv(a.env)}
-        m = overlay.create(t, a.name, a.type, spec, lane=a.lane)
-        if m.get("in_place"):
-            overlay.deploy(t, a.name)
-        out.emit(m)
-    elif a.action == "drop":
-        out.emit(overlay.drop(t, a.name))
-    else:
-        out.emit({"overlays": overlay.list_overlays(t), "journal": overlay.pending_journal(t)})
-
-
 def cmd_status(a, out: Out) -> None:
     if not (getattr(a, "task_pos", None) or a.task or os.environ.get("DRDOOM_TASK")) and len(core.list_tasks()) != 1:
         rows = []
@@ -577,16 +545,13 @@ def cmd_status(a, out: Out) -> None:
                  or "（没有任务）")
         return
     t = _task(a)
-
-    st = status_dict(t)
     if a.handoff:
-        try:
-            from drdoom.cockpit import revive
+        from drdoom.cockpit.handoff import handoff
 
-            out.emit({"handoff": revive.handoff_text(t)}, revive.handoff_text(t))
-            return
-        except Exception:
-            pass
+        text = handoff(t)
+        out.emit({"handoff": text}, text)
+        return
+    st = status_dict(t)
     util.write_text(t.path("STATUS.md"), _status_md(t, st))
     out.emit(st, _status_md(t, st))
 
@@ -888,54 +853,19 @@ def cmd_triage(a, out: Out) -> None:
     out.emit({"triage_md": p, "top": top, "gate_below_target": below}, md)
 
 
-def _accepts_ctx(fn) -> bool:
-    import inspect
-
-    try:
-        return len(inspect.signature(fn).parameters) >= 2
-    except (TypeError, ValueError):
-        return False
-
-
-def cmd_extract(a, out: Out) -> None:
-    """Create an immutable child kernel task from captured shapes / reference I/O."""
-    parent = _task(a)
-    cfg = {"goal": a.goal or "kernel sub-task of %s" % parent.id, "kind": "kernel", "parent": parent.id,
-           "metric": {"level": "kernel", "name": a.metric or "latency_us", "direction": "min",
-                      "target": parent.cfg["metric"]["target"]},
-           "repos": [{"path": os.path.abspath(p), "role": "target"} for p in (a.repo or [])] or
-           [dict(r) for r in parent.cfg["repos"] if r["role"] == "target"],
-           "commands": {"bench": a.bench, "correctness": a.correctness or ""},
-           "gpu": {"count": a.gpus if a.gpus is not None else 1},
-           "gates": {"spec": "notify", "plan": "notify",
-                     "engage": {"level": "observed", "log_patterns": a.engage or []}}}
-    if a.shapes:
-        cfg["workload"] = {"shapes_file": os.path.abspath(a.shapes), "shapes_hash": util.sha256_file(a.shapes)}
-    child = Task.create(a.child, cfg)
-    parent.events.append("extract", {"child": child.id, "shapes": cfg.get("workload"), "bench": a.bench})
-    learned = _learned(child, child.cfg.get("goal") or a.child, "extract")
-    out.emit({"child": child.id, "dir": child.dir, "learned": learned},
-             "已抽出子任务 %s；子任务完成后，在父任务里 doom lane new <lane>，把子任务的提交（tag %s-M<n>）"
-             " cherry-pick 进该 lane 的 worktree，再按父任务的主验收层级重新验收" % (child.id, child.id) + _learned_text(learned))
-
-
 def cmd_prompt(a, out: Out) -> None:
-    """One-sentence optimization request -> draft task + one spec gate (+ optional agent launch)."""
+    """One-sentence optimization request -> draft task + one spec gate."""
     from drdoom.cockpit import intent as intent_mod
-    from drdoom.cockpit import runtime as rt
 
     text = " ".join(a.text).strip()
     if not text:
         raise DrDoomError('usage: doom prompt "<一句话优化目标>"')
-    skills_dir = os.path.join(util.REPO_ROOT, "skills")
-    existing = a.task
     result: Dict[str, Any] = {}
-    if existing:
+    if a.task:
         # follow-up instruction for an existing task: recorded as a steer the agent must acknowledge
-        t = Task(existing)
+        t = Task(a.task)
         ev = t.events.append("steer", {"text": text, "stop": False, "via": "prompt"}, by="user")
         result.update(task=t.id, follow_up=True, steer_seq=ev["seq"])
-        prompt_text = intent_mod.orchestrator_prompt(t.id, text, skills_dir, follow_up=True)
         txt = "已把追加指令记为 steer #%d（agent 必须 note --ack）" % ev["seq"]
     else:
         it = intent_mod.parse(text)
@@ -947,53 +877,22 @@ def cmd_prompt(a, out: Out) -> None:
         result.update(related=[h["name"] for h in related])
         result.update(task=tid, intent={k: v for k, v in it.items() if k != "evidence"},
                       evidence=it.get("evidence"), questions=qs, config=cfg)
-        if a.dry_run and not a.run:
+        if a.dry_run:
             out.emit(result, spec + "\n\n（--dry-run：没有创建任务）")
             return
-        if a.dry_run:
-            t = None
-        else:
-            t = Task.create(tid, cfg)
-            util.write_json(t.path("notes", "intent.json"), result)
-            util.write_text(t.path("SPEC.md"), _spec_md(t) + "\n## doom prompt 解析\n\n" + spec + "\n")
-            t.events.append("intent", {"text": text, "parsed": result["intent"], "questions": qs})
-            if related:
-                t.events.append("kb.suggested", {"step": "spec", "cards": result["related"]})
-            t.events.append("brief", {"text": spec, "ask": True, "gate": "spec"})
-            if a.yes:
-                t.events.append("decide", {"text": "用户用 --yes 接受全部推荐答案", "gate": "spec",
-                                           "quote": text, "default": True})
-        prompt_text = intent_mod.orchestrator_prompt(tid, text, skills_dir)
-        txt = spec + ("\n\n已创建任务 %s；%s" % (tid, "已按推荐答案确认 spec（--yes）" if a.yes else
-                                                 "请回答上面的问题：doom decide \"<答复>\" --gate spec --quote \"<原话>\" -t %s"
-                                                 % tid) if not a.dry_run else "")
-    if a.run:
-        runtime = rt.resolve(a.runtime, config.load())
-        cmd = rt.command(runtime, prompt_text, config.load(), model=a.model)
-        result.update(runtime=runtime, agent_cmd=cmd)
-        if a.dry_run:
-            txt += "\n\n将启动（--dry-run 未执行）：%s" % " ".join(shlex.quote(c) for c in cmd)
-        else:
-            from drdoom.cockpit import revive
-
-            t = Task(result["task"])
-            log = t.path("notes", "agent-%s.log" % time.strftime("%Y%m%d-%H%M%S"))
-            env_cwd = a.cwd or (t.cfg["repos"][0]["path"] if t.cfg["repos"] else t.dir)
-            os.environ["DRDOOM_TASK"] = t.id
-            if a.foreground:
-                import subprocess
-
-                rc = subprocess.call(cmd, cwd=env_cwd)
-                result.update(agent_rc=rc)
-                txt += "\n\nagent 已退出（rc=%s）" % rc
-            else:
-                info = revive.default_runner(cmd, env_cwd, log)
-                result.update(agent_pid=info.get("pid"), agent_log=log)
-                txt += "\n\n已在后台启动 %s agent（pid %s），日志：%s\n查看进度：doom status -t %s；看板：doom serve" % (
-                    runtime, info.get("pid"), log, t.id)
-            t.events.append("agent.launch", {"runtime": runtime, "cmd": cmd[:2] + ["<prompt>"] + cmd[3:],
-                                             "pid": result.get("agent_pid"), "log": result.get("agent_log"),
-                                             "foreground": bool(a.foreground)})
+        t = Task.create(tid, cfg)
+        util.write_json(t.path("notes", "intent.json"), result)
+        util.write_text(t.path("SPEC.md"), _spec_md(t) + "\n## doom prompt 解析\n\n" + spec + "\n")
+        t.events.append("intent", {"text": text, "parsed": result["intent"], "questions": qs})
+        if related:
+            t.events.append("kb.suggested", {"step": "spec", "cards": result["related"]})
+        t.events.append("brief", {"text": spec, "ask": True, "gate": "spec"})
+        if a.yes:
+            t.events.append("decide", {"text": "用户用 --yes 接受全部推荐答案", "gate": "spec",
+                                       "quote": text, "default": True})
+        txt = spec + "\n\n已创建任务 %s；%s" % (tid, "已按推荐答案确认 spec（--yes）" if a.yes else
+                                             "请回答上面的问题：doom decide \"<答复>\" --gate spec --quote \"<原话>\" -t %s"
+                                             % tid)
     out.emit(result, txt)
 
 
@@ -1109,55 +1008,16 @@ def cmd_kb(a, out: Out) -> None:
         out.emit(res, "%s 已进入 %s。让 agent 用上新版 skill：doom install-skills" % (res["card"], res["skill"]))
 
 
-def cmd_serve(a, out: Out) -> None:
-    from drdoom.cockpit import serve
-
-    srv = serve.make_server(a.host, a.port)
-    print("doom dashboard: http://%s:%d/" % (a.host, srv.server_address[1]))
-    try:
-        srv.serve_forever()
-    except KeyboardInterrupt:
-        pass
-
-
-def cmd_notify(a, out: Out) -> None:
-    from drdoom.cockpit import notify
-
-    cfg = dict(config.load().get("notify", {}))
-    if a.dry_run:
-        cfg["dry_run"] = True
-    out.emit({"result": notify.send(" ".join(a.text), cfg)})
-
-
-def cmd_watch(a, out: Out) -> None:
-    from drdoom.cockpit import notify
-
-    out.emit({"result": notify.watch(core.list_tasks(), interval=a.interval, once=a.once)})
-
-
-def cmd_revive(a, out: Out) -> None:
-    from drdoom.cockpit import revive
-
-    t = Task(a.task_pos)
-    fn = revive.tick if a.action == "check" else getattr(revive, a.action)
-    out.emit(fn(t.id))
-
-
 def cmd_install_skills(a, out: Out) -> None:
-    from drdoom.cockpit.runtime import install as rt_install
+    from drdoom.cockpit import runtime as rt
 
-    src = os.path.join(util.REPO_ROOT, "skills")
-    runtimes = ["claude", "copilot"] if a.runtime == "both" else [a.runtime]
-    from drdoom.cockpit.runtime import install_commands
-
-    scope = "project" if a.project else "user"
-    res = [rt_install(src, r, scope, project_root=a.project, dry_run=a.dry_run) for r in runtimes]
-    cmds = [install_commands(os.path.join(os.path.dirname(src), "commands"), r, scope, project_root=a.project,
-                             dry_run=a.dry_run) for r in runtimes]
+    root = util.REPO_ROOT
+    runtimes = list(rt.SKILL_DIRS) if a.runtime == "both" else [a.runtime]
+    res = [rt.install(os.path.join(root, "skills"), r, a.project, a.dry_run) for r in runtimes]
+    cmds = [rt.install_command(root, r, a.project, a.dry_run) for r in runtimes]
     lines = ["%s：%d 个 skill → %s" % (r, len(x), os.path.dirname(x[0]["dst"]) if x else "-")
              for r, x in zip(runtimes, res)]
-    lines += ["%s：/drdoom 命令 %s" % (c["runtime"], c.get("dst") or "跳过（%s）" % c.get("reason"))
-              for x in cmds for c in x]
+    lines += ["%s：/drdoom 命令 %s" % (c["runtime"], c.get("dst") or "跳过（%s）" % c.get("reason")) for c in cmds]
     out.emit({"installed": res, "commands": cmds}, "\n".join(lines))
 
 
@@ -1202,11 +1062,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--bench")
     s.add_argument("--correctness")
     s.add_argument("--parity")
-    s.add_argument("--canary")
     s.add_argument("--gpus", type=int)
     s.add_argument("--category", choices=schema.CATEGORIES)
     s.add_argument("--route", choices=("auto", "manual"))
-    s.add_argument("--parent")
+    s.add_argument("--parent", help="this is a kernel sub-task of that task: inherit its repos, do not ask again")
     s.add_argument("--from-json")
 
     s = add("set", cmd_set, "change task.json fields (recorded)")
@@ -1228,7 +1087,6 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--repos")
     s.add_argument("--env", action="append")
     s.add_argument("--allow-env", action="append")
-    s.add_argument("--overlay", action="append")
     s.add_argument("--base", choices=("latest", "baseline"), default="latest")
     s.add_argument("--engage", action="append", help="lane-specific engagement evidence regex")
 
@@ -1330,19 +1188,9 @@ def build_parser() -> argparse.ArgumentParser:
     m = msub.add_parser("revoke", parents=[common], help="undo the last closed milestone (delete its tag, reset the milestone branch)")
     m.add_argument("--remote-ok", action="store_true")
 
-    s = add("overlay", cmd_overlay, "revertible overlays")
-    s.add_argument("action", choices=("apply", "drop", "status"))
-    s.add_argument("name", nargs="?")
-    s.add_argument("--type", choices=("env", "pymod", "file-deploy", "worktree"), default="env")
-    s.add_argument("--env", action="append", help="KEY=VALUE (env) or repo=path (worktree)")
-    s.add_argument("--file", action="append", help="src[:target][@ENV_VAR]")
-    s.add_argument("--in-place", action="store_true")
-    s.add_argument("--spec", help="pymod manifest json")
-    s.add_argument("--lane")
-
     s = add("status", cmd_status, "task status")
     s.add_argument("task_pos", nargs="?", metavar="task")
-    s.add_argument("--handoff", action="store_true")
+    s.add_argument("--handoff", action="store_true", help="print what a fresh agent session needs to continue")
     s = add("next", cmd_next, "what must happen next (machine readable)")
     s.add_argument("task_pos", nargs="?", metavar="task")
     add("audit", cmd_audit, "verify hash chain and recompute all verdicts")
@@ -1365,29 +1213,13 @@ def build_parser() -> argparse.ArgumentParser:
     s = add("triage", cmd_triage, "signals -> ranked optimization categories")
     s.add_argument("--sweep", help="serving sweep json for R7")
 
-    s = add("extract", cmd_extract, "extract a kernel child task")
-    s.add_argument("child")
-    s.add_argument("--bench", required=True)
-    s.add_argument("--correctness")
-    s.add_argument("--repo", action="append")
-    s.add_argument("--shapes")
-    s.add_argument("--goal")
-    s.add_argument("--metric")
-    s.add_argument("--gpus", type=int)
-    s.add_argument("--engage", action="append")
-
-    s = add("prompt", cmd_prompt, "one-sentence optimization request -> task + spec gate (+ agent)",
+    s = add("prompt", cmd_prompt, "one-sentence optimization request -> task + spec gate",
             formatter_class=argparse.RawDescriptionHelpFormatter, epilog=PROMPT_EPILOG)
     s.add_argument("text", nargs="+", help="一句话优化目标；对已有任务（-t）则是追加指令")
     s.add_argument("--id", help="task id (default: derived from model + metric + time)")
     s.add_argument("--repo", action="append", help="target repo path (repeatable); paths in the text are also used")
     s.add_argument("--yes", action="store_true", help="accept all recommended answers for the spec gate")
-    s.add_argument("--run", action="store_true", help="launch an agent (Claude Code / Copilot) to drive the task")
-    s.add_argument("--runtime", choices=("auto", "claude", "copilot"), default="auto")
-    s.add_argument("--model", help="agent model override")
-    s.add_argument("--foreground", action="store_true", help="run the agent in this terminal")
-    s.add_argument("--cwd", help="agent working directory (default: first target repo)")
-    s.add_argument("--dry-run", action="store_true", help="only show the parse / agent command")
+    s.add_argument("--dry-run", action="store_true", help="only show the parse")
 
     s = add("hw", cmd_hw, "hardware table / calibration")
     s.add_argument("action", choices=("show", "calibrate", "isa"))
@@ -1419,18 +1251,6 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--note", default="", help="attest: what was tried and measured")
     s.add_argument("--why", default="", help="retract: reason")
     s.add_argument("--skill", default="", help="promote: target skill (default: by the card's category)")
-    s = add("serve", cmd_serve, "web dashboard")
-    s.add_argument("--host", default="127.0.0.1")
-    s.add_argument("--port", type=int, default=8765)
-    s = add("notify", cmd_notify, "send a notification")
-    s.add_argument("text", nargs="+")
-    s.add_argument("--dry-run", action="store_true")
-    s = add("watch", cmd_watch, "watch tasks and alert")
-    s.add_argument("--interval", type=float, default=60)
-    s.add_argument("--once", action="store_true")
-    s = add("revive", cmd_revive, "auto-resume watchdog")
-    s.add_argument("action", choices=("start", "stop", "status", "check"))
-    s.add_argument("task_pos", metavar="task")
     s = add("install-skills", cmd_install_skills, "install skills for Claude Code / Copilot")
     s.add_argument("--runtime", choices=("claude", "copilot", "both"), default="both")
     s.add_argument("--project")
@@ -1444,12 +1264,11 @@ def build_parser() -> argparse.ArgumentParser:
 PROMPT_EPILOG = """examples:
   doom prompt "把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 降 15%，模型 /models/Qwen3.5-35B" \\
       --repo /root/workspace/sglang --dry-run
-  doom prompt "优化 /root/workspace/aiter 里的 rmsnorm kernel，延迟降低 30%" --yes --run
-  doom prompt -t <task> "先别动 MoE，优先看 all-reduce overlap" --run
+  doom prompt "优化 /root/workspace/aiter 里的 rmsnorm kernel，延迟降低 30%" --yes
+  doom prompt -t <task> "先别动 MoE，优先看 all-reduce overlap"
 see docs/PROMPT.md"""
 
-NO_REMINDERS = {"new", "config", "lease", "kb", "evolve", "serve", "notify", "watch", "hw", "install-skills",
-                "selftest", None}
+NO_REMINDERS = {"new", "config", "lease", "kb", "evolve", "hw", "install-skills", "selftest", None}
 
 
 def _interrupt_on_term() -> None:

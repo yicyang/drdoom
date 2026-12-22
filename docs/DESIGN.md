@@ -1,10 +1,17 @@
 # DrDoom 设计说明（实现契约）
 
-本文件是各模块之间的接口约定；完整的需求与理由见仓库外的 `Doomsday_开发Prompt_v2.md` / `Doomsday_Review.md`（规划仓库 `yicyang/doomsday-plan`）。
+本文件是各模块之间的接口约定。
+
+设计原则：
+
+1. **证据优先于叙述**：agent 的自述不算数；判定可以从原始日志重算。
+2. **先找再写**：没有复用调研结论时，第一个里程碑无法计划。
+3. **默认怀疑**：工作量必须守恒；好得可疑的收益必须独立复核。
+4. **在交付层级验收**：kernel 子任务的改动回填后，按父任务的层级重新验收。
+5. **知识有信任等级**：经验卡靠独立任务验证升级，被反驳就撤下。
+6. **核心零依赖**：torch、amd-smi、rocprof 都是可选证据源，缺失时降级。
 
 ## 1. 分层（平面）
-
-总体架构与依赖规则见 [ARCHITECTURE.md](ARCHITECTURE.md)。模块归属：
 
 ```
 drdoom/
@@ -13,12 +20,12 @@ drdoom/
   recon/    survey（社区实现复用调研） kb（经验卡、信任等级） preflight（环境指纹）
             profile/（model torch_trace rocprof load steps） triage/（analyzers rules ladder render） hw/（table calibrate isa）
   lab/      gitops（多仓库 worktree / 快照 / tag / 推送） lease（GPU 租约） machine（遥测 / canary / 污染规则）
-            runner（进程组 / 超时 / 环境） overlay（env / file-deploy / pymod） adapters/（cmd；serving/{base,sglang}）
+            runner（进程组 / 超时 / 环境） arms（两臂身份） adapters/（cmd；serving/{base,sglang}）
   judge/    verify（块设计、A/A 对照、符号检验、采样上限） gates/（correctness engage parity accuracy review） audit（重算判定）
-  ship/     card（里程碑卡） learn final entry svg html（报告）
+  ship/     card（里程碑卡） learn final svg html（报告）
   evolve/   history calibrate distill friction replay（worker） admit metrics（跨任务学习与自改准入）
   campaign.py  指挥：freeze、lane、try、里程碑 plan / prep / regate / close / push
-  cockpit/  cli（命令分发、--json、退出码、提醒） intent（一句话解析） notify revive serve runtime/
+  cockpit/  cli（命令分发、--json、退出码、提醒） intent（一句话解析） handoff（会话交接） runtime（安装 skill） evolve_cli
   util.py   标准库小工具（叶子模块）
 ```
 
@@ -30,7 +37,7 @@ drdoom/
 
 `$DRDOOM_HOME/tasks/<id>/`：`task.json`、`events.jsonl`、`.events.head`、`STATUS.md`、`env_report.json`、
 `runs/<run-id>/{cmd.txt,stdout.log,meta.json}`、`lanes/<lane>.json`、`wt/<lane>/<repo>/`、`milestones/M<n>/`、
-`notes/`、`profile/`、`triage/`、`overlay/<name>/manifest.json`、`reports/`、`cache/<lane>/`、`telemetry/`。
+`notes/`、`profile/`、`triage/`、`reports/`、`cache/<lane>/`、`telemetry/`。
 
 ## 3. 事件类型（events.jsonl 的 `kind`）
 
@@ -54,17 +61,16 @@ drdoom/
 | `ms.push` / `ms.drop` / `ms.revoke` | n, repos{repo: status} |
 | `brief` / `decide` | text, gate, ask / quote, default, delegate_until |
 | `steer` / `note` / `ack` | text, stop / kind, ack |
-| `overlay.apply` / `overlay.drop` | name, type, manifest_hash |
 | `profile` / `analyze` / `triage` | paths, signals_path, candidates_path, gate_below_target |
 | `learn` / `report` | round, path |
 | `deviation` / `goalpost` | what, why |
 | `survey` | terms, sources[{name, url, subdir, commit, status}], hits[{source, file, url, terms}], report；或 skipped, why |
 | `kb.attest` / `kb.retract` | card, outcome(confirm/refute/misleading/not-applicable), confirms, contradicts / retracted |
-| `kb.suggested` | step（new / spec / plan / extract）, cards[] |
+| `kb.suggested` | step（new / spec / plan）, cards[] |
 | `evolve.resolve` | id（<task>#<seq>）, as（card:<name> / rejected / wrong）, why, refs |
 | `evolve.defer` | open（未处理条数）, why |
 
-报告、审计、看板都只从这些事件和 `runs/` 里的原始日志取数。
+报告和审计都只从这些事件和 `runs/` 里的原始日志取数。
 
 ## 4. 统一输出协议（protocol.py）
 
@@ -107,7 +113,7 @@ DD_WORK case=<c> key=<k> value=<v>
 |---|---|---|
 | drift：`|a_m − a_1| / median(a) > thr` | 参考臂首尾差不会超过它自身的极差，而 thr ≥ 2×噪声，所以这个条件永远不会触发 | 参考臂在时间上**单调**变化，`|drift| > max(min_improve, noise)`，且候选臂同向；drift 在 noisy 之前判定（漂移本身会抬高噪声） |
 | `stack` | 噪声用半极差、阈值取 2×噪声时，一个方向相反的块通常会把阈值抬过中位数，所以 `stack` 只有在参考臂与候选臂反向波动时才会出现 | 保留，测试覆盖这种情况；论证见 tests/test_verify.py |
-| 臂的制品身份 | 用 worktree 路径作身份时，每次验收都不一样，`assert_legs_differ` 和采样上限都会失效 | 身份 = 各仓库 commit + overlay 哈希 + 声明的环境变量值 + 文件哈希 |
+| 臂的制品身份 | 用 worktree 路径作身份时，每次验收都不一样，`assert_legs_differ` 和采样上限都会失效 | 身份 = 各仓库 commit + 声明的环境变量值 + 环境变量所指文件的哈希 |
 | 一个 verify_id 同时记录 inc 和 cum | 报告视图会用后一个覆盖前一个 | cum 用 `<vid>#cum`，`units_from=<vid>` 指回共享的单元 |
 | 事件里 `arms` 用 dict | 事件按 canonical JSON 写入（键排序），参考臂 / 候选臂的顺序丢失 | `arms=[ref, cand]` 用 list，设计字母放在 `design` |
 | amd-smi 进程表判占用 | 容器内能看到其他容器的进程（宿主 PID、名称 N/A），每个进程在每张卡上都显示约 2 MB，单个进程的显存数值甚至可能大于整卡用量 | 占用只看整卡利用率和显存；进程表只作参考 |

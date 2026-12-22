@@ -12,9 +12,9 @@ description: DrDoom playbook for tuned-config tables and silent fallbacks (aiter
 ## 做法
 1. 用 dispatch audit 找缺失的行和静默回退；`AITER_LOG_TUNED_CONFIG=1`、`AITER_LOG_MORE=1` 可以帮助取证。
 2. 生成调优行：按运行时真实的查找 key 调（注意 padding 后的 shape、graph 捕获的 bs）。
-3. **部署**：优先用 `AITER_CONFIG_*` 这类环境变量，把表指向 lane 私有的文件：
-   `doom overlay apply tuned --type file-deploy --file new.csv:@AITER_CONFIG_GEMM_BF16 --lane <lane>`
-   不要原地改 site-packages。必须原地改时用 `--in-place`，doom 会加全局锁、写恢复日志、原子替换。
+3. **部署**：把新表提交进 lane 的 worktree，或放在任务目录里，再用 `AITER_CONFIG_*` 这类环境变量指过去：
+   `doom lane set <lane> --env AITER_CONFIG_GEMM_BF16=/绝对路径/new.csv`
+   doom 会记录环境变量所指文件的哈希，改了表就算新的候选。不要原地改 site-packages。
 4. aiter 在 **import 时**读表：改表后必须换新进程测，不允许热加载。
 
 ## 必须通过的 gate

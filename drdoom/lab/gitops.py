@@ -5,7 +5,6 @@ import os
 import subprocess
 from typing import Dict, List, Optional
 
-from drdoom import util
 from drdoom.ledger.core import DrDoomError
 
 GIT_ENV = {"GIT_TERMINAL_PROMPT": "0"}
@@ -57,18 +56,6 @@ def dirty_files(repo: str, allow: Optional[List[str]] = None) -> List[str]:
         p = ln[3:].split(" -> ")[-1].strip('"')
         if _in_scope(p, allow or []):
             out.append(p)
-    return out
-
-
-def ignored_files(repo: str, allow: Optional[List[str]] = None) -> List[str]:
-    out = []
-    for ln in status_porcelain(repo, ignored=True):
-        if ln.startswith("!!"):
-            p = ln[3:].strip('"')
-            if "__pycache__" in p or p.endswith(".pyc"):
-                continue
-            if _in_scope(p, allow or []):
-                out.append(p)
     return out
 
 
@@ -125,33 +112,14 @@ def worktree_remove(repo: str, path: str) -> None:
     git(repo, "worktree", "prune", check=False)
 
 
-def blob_hash_worktree(repo: str, relpath: str) -> Optional[str]:
-    p = os.path.join(repo, relpath)
-    if not os.path.isfile(p):
-        return None
-    return git(repo, "hash-object", "--", relpath)
-
-
 def blob_hash_at(repo: str, commit: str, relpath: str) -> Optional[str]:
     out = git(repo, "rev-parse", "%s:%s" % (commit, relpath), check=False)
     return out or None
 
 
-def diff_hash(repo: str, base: str, head: str) -> str:
-    return util.sha256_text(git(repo, "diff", "--binary", base, head))
-
-
-def diff_stat(repo: str, base: str, head: str) -> str:
-    return git(repo, "diff", "--stat", base, head)
-
-
 def tag(repo: str, name: str, commit: str, message: str) -> None:
     ensure_identity(repo)
     git(repo, "tag", "-f", "-a", name, commit, "-m", message)
-
-
-def commit_message_at(repo: str, commit: str) -> str:
-    return git(repo, "log", "-1", "--format=%B", commit)
 
 
 def push(repo: str, remote: str, refspecs: List[str]) -> Dict[str, str]:
@@ -164,6 +132,3 @@ def push(repo: str, remote: str, refspecs: List[str]) -> Dict[str, str]:
     return out
 
 
-def remote_ref(repo: str, remote: str, ref: str) -> Optional[str]:
-    out = git(repo, "ls-remote", remote, ref, check=False)
-    return out.split()[0] if out else None

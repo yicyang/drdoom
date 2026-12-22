@@ -5,7 +5,7 @@ import importlib.util
 import os
 from typing import Any, Dict, List, Optional, Tuple
 
-from drdoom.lab.adapters.serving.base import DEFAULT_JIT_PATTERNS, ServingAdapter, cmd_flags, split_launcher
+from drdoom.lab.adapters.serving.base import DEFAULT_JIT_PATTERNS, ServingAdapter
 
 READY_LINE = r"The server is fired up and ready to roll!"
 GRAPH_FAIL = r"Capture cuda graph failed"
@@ -125,10 +125,3 @@ class SGLangAdapter(ServingAdapter):
         if output_file:
             cmd += ["--output-file", output_file]
         return cmd + list(extra or [])
-
-    def check_bench_cmd(self, bench_cmd: List[str]) -> List[str]:
-        """Probe the bench client's ``--help`` and reject flags it does not know."""
-        supported = self.probe_flags(bench_cmd)
-        if not supported:
-            return ["flag_probe_failed: `%s --help`" % " ".join(split_launcher(bench_cmd)[0])]
-        return ["unknown_flag: %s" % f for f in cmd_flags(bench_cmd) if f not in supported]

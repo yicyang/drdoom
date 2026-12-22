@@ -103,7 +103,6 @@ DEFAULTS: Dict[str, Any] = {
         "suspicion": {"sol_margin": 1.10, "diff_patterns": {}, "scan_diff": True},
     },
     "git": {"url": "", "branch": "", "push": "ask", "remote": "origin"},
-    "doc": {"entry": "", "lang": "zh", "max_lines": 150},
     "tests": {"paths": []},
     "perf": {},
     "triage": {"route": "auto"},  # auto | manual

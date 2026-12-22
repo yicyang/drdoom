@@ -53,12 +53,12 @@ $DOOM ms prep --lane overlap | tail -4
 $DOOM ms close --what "AR 分块与 gemm 重叠" --why "AR 暴露约 28%" --next "M3: rmsnorm kernel 子任务" >/dev/null
 
 step "4. kernel sub-task: extract rmsnorm, optimize it in the child task"
-$DOOM extract pipe-rms --bench "python3 kbench.py rmsnorm" --correctness "python3 tests/test_kernel.py" \
-      --engage 'impl=fast' --gpus 0 >/dev/null
+$DOOM new pipe-rms --parent pipe --kind kernel --metric latency_us --bench "python3 kbench.py rmsnorm" \
+      --correctness "python3 tests/test_kernel.py" --gpus 0 >/dev/null
 export DRDOOM_TASK=pipe-rms
 $DOOM freeze >/dev/null
 $DOOM survey --skip --why "toy kernel" >/dev/null
-$DOOM lane new fast >/dev/null
+$DOOM lane new fast --engage 'impl=fast' >/dev/null
 sed -i 's/^DEFAULT_IMPL = "naive"/DEFAULT_IMPL = "fast"/' "$DRDOOM_HOME/tasks/pipe-rms/wt/fast/toypipe/kernel.py"
 $DOOM try --lane fast --idea "single-pass rmsnorm" --expect 1.0 | tail -1
 $DOOM ms plan "rmsnorm 单遍实现" --expect 1.2 --lanes fast >/dev/null
@@ -74,12 +74,12 @@ $DOOM ms prep --lane rms | tail -4
 $DOOM ms close --what "回填 pipe-rms M1" --why "rmsnorm 占 step 约 37%" --next "M4: kernel_b 子任务" >/dev/null
 
 step "6. negative example: kernel_b is 2x faster in isolation, but it is hidden behind the all-reduce"
-$DOOM extract pipe-kb --bench "python3 kbench.py kb" --correctness "python3 tests/test_kernel.py" \
-      --engage 'impl=fast' --gpus 0 >/dev/null
+$DOOM new pipe-kb --parent pipe --kind kernel --metric latency_us --bench "python3 kbench.py kb" \
+      --correctness "python3 tests/test_kernel.py" --gpus 0 >/dev/null
 export DRDOOM_TASK=pipe-kb
 $DOOM freeze >/dev/null
 $DOOM survey --skip --why "toy kernel" >/dev/null
-$DOOM lane new fast >/dev/null
+$DOOM lane new fast --engage 'impl=fast' >/dev/null
 sed -i 's/^DEFAULT_IMPL = "naive"/DEFAULT_IMPL = "fast"/' "$DRDOOM_HOME/tasks/pipe-kb/wt/fast/toypipe/kernel_b.py"
 $DOOM try --lane fast --idea "kernel_b fast path" --expect 0.8 | tail -1
 $DOOM ms plan "kernel_b 提速" --expect 0.8 --lanes fast >/dev/null

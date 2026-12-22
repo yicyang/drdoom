@@ -13,8 +13,6 @@ CONFIG_DEFAULTS: Dict[str, Any] = {
     "amdsmi_cmd": "amd-smi",
     "rocmsmi_cmd": "rocm-smi",
     "rocprof_cmd": "rocprofv3",
-    "notify": {"url": "", "format": "json", "dry_run": False},
-    "runtime": "auto",  # claude | copilot | auto
     "trace_quota_gb": 20,
     "pmc_auto_approve": False,
 }
@@ -38,7 +36,7 @@ def config_path() -> str:
 
 def load() -> Dict[str, Any]:
     cfg = util.deep_merge(CONFIG_DEFAULTS, util.read_json(config_path(), {}) or {})
-    # DRDOOM_AMDSMI_CMD -> amdsmi_cmd ; DRDOOM_NOTIFY__URL -> notify.url
+    # DRDOOM_AMDSMI_CMD -> amdsmi_cmd ; "__" separates nested keys
     for k, v in os.environ.items():
         if not k.startswith("DRDOOM_") or k in ("DRDOOM_HOME", "DRDOOM_SEED", "DRDOOM_TEST_GPU"):
             continue

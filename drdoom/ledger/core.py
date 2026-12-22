@@ -53,7 +53,7 @@ def sequence(kind: str, route: str) -> List[str]:
     return SEQ_MANUAL if route == "manual" else SEQ_AUTO
 
 
-SUBDIRS = ("runs", "lanes", "wt", "milestones", "notes", "tools", "profile", "triage", "overlay",
+SUBDIRS = ("runs", "lanes", "wt", "milestones", "notes", "tools", "profile", "triage",
            "reports", "cache", "telemetry")
 
 
@@ -86,9 +86,6 @@ class Task:
         if self._cfg is None:
             self._cfg = schema.normalize(util.read_json(self.task_json, {}))
         return self._cfg
-
-    def reload(self) -> None:
-        self._cfg = None
 
     def save(self) -> None:
         util.write_json(self.task_json, self.cfg)

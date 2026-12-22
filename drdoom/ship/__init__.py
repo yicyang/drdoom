@@ -1,7 +1,7 @@
 """Human-facing reports.
 
 Everything here is computed only from ``events.jsonl`` (and raw files under ``runs/``), see DESIGN §3.
-``View`` is the shared read-only projection of an event list used by learn/final/entry/serve.
+``View`` is the shared read-only projection of an event list used by learn/final/handoff.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from drdoom import util
 
 PROGRESS_KINDS = ("try", "unit", "verify", "gate", "freeze", "preflight", "profile", "analyze", "triage",
                   "ms.plan", "ms.prep", "ms.review", "ms.close", "ms.push", "ms.drop", "ms.revoke", "lane.new",
-                  "overlay.apply", "overlay.drop", "learn", "report")
+                  "learn", "report")
 REPORT_KINDS = ("brief", "learn", "report")
 WARN_VERDICTS = ("stack", "void", "noisy", "drift")
 
@@ -382,12 +382,6 @@ class View:
         for d in self.learns:
             if learn_round(d) == int(k):
                 return d.get("_seq")
-        return None
-
-    def last_ts(self, kinds=None) -> Optional[float]:
-        for e in reversed(self.events):
-            if kinds is None or e.get("kind") in kinds:
-                return e.get("ts")
         return None
 
 

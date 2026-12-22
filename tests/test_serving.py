@@ -217,6 +217,28 @@ class TestStopRelease(Base):
         self.assertEqual(st["tainted"], [])
 
 
+class TestArmFiles(unittest.TestCase):
+    def test_a_changed_table_behind_the_same_path_is_a_different_candidate(self):
+        import tempfile
+
+        from drdoom.lab import arms
+        from drdoom.ledger.core import Refused
+
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "tuned.csv")
+
+            def arm(text):
+                with open(p, "w") as f:
+                    f.write(text)
+                env = {"AITER_CONFIG_GEMM_BF16": p, "N": "1"}
+                return {"commits": {"r": "abc"}, "env": env, "file_hashes": arms.env_files(env)}
+
+            a, b, c = arm("old"), arm("new"), arm("new")
+        self.assertEqual(arms.assert_legs_differ(a, b, list(a["env"]))["differs_in"], ["files"])
+        with self.assertRaises(Refused):
+            arms.assert_legs_differ(b, c, list(b["env"]))
+
+
 class TestBenchWork(unittest.TestCase):
     def test_counters_come_from_dd_work_or_the_client_record(self):
         from drdoom.lab.adapters.serving.base import parse_bench_work

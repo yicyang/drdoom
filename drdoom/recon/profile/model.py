@@ -125,10 +125,6 @@ class Trace:
         self.limitations: List[str] = limitations or []
         self.steps: List[Dict[str, Any]] = []
 
-    def gpu_events(self, rank: Optional[int] = None) -> List[TraceEvent]:
-        return [e for e in self.events if e.cat in GPU_CATS and e.device is not None
-                and (rank is None or e.rank == rank)]
-
     def by_cat(self, *cats: str) -> List[TraceEvent]:
         return [e for e in self.events if e.cat in cats]
 

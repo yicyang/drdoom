@@ -1,1 +1,1 @@
-"""Cockpit: the human / agent interface — CLI, one-sentence intake, notifications, revive, dashboard, runtime installers."""
+"""Cockpit: the human / agent interface — CLI, one-sentence intake, session handoff, skill installers."""

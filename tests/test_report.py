@@ -1,4 +1,4 @@
-"""Tests for drdoom/ship: svg, placeholders + check, LEARN / REPORT / ENTRY generation, html."""
+"""Tests for drdoom/ship: svg, placeholders + check, LEARN / REPORT / handoff generation, html."""
 from __future__ import annotations
 
 import os
@@ -15,7 +15,6 @@ if ROOT not in sys.path:
 SCRATCH = os.path.join(HERE, "_scratch")
 
 from drdoom.ship import View, as_ratio, svg  # noqa: E402
-from drdoom.ship import entry as E  # noqa: E402
 from drdoom.ship import final as F  # noqa: E402
 from drdoom.ship import html as H  # noqa: E402
 from drdoom.ship import learn as L  # noqa: E402
@@ -308,7 +307,7 @@ class TestLearnBuild(HomeCase):
         self.assertEqual(L.check_file(t.path("notes", "learn-R1.md")), [])
 
 
-class TestFinalAndEntry(HomeCase):
+class TestFinalAndHandoff(HomeCase):
     def test_final_brief_and_full(self):
         t = make_task()
         calls = []
@@ -335,23 +334,12 @@ class TestFinalAndEntry(HomeCase):
         self.assertTrue(os.path.isfile(full["html"]))
         self.assertEqual(t.events.last("report")["data"]["mode"], "full")
 
-    def test_entry_generate_and_refresh(self):
-        t = make_task()
-        res = E.generate(t)
-        self.assertTrue(res["created"])
-        self.assertEqual(res["violations"], [])
-        text = res["text"]
-        for s in E.SECTIONS:
-            self.assertIn("## " + s, text)
-        self.assertIn("M1 SDMA AR overlap", text)
-        with open(res["path"], "a", encoding="utf-8") as f:
-            f.write("\n手写的风险说明\n")
-        t.events.append("ms.close", {"n": 2, "measured_inc": 1.05, "verdict": "accepted", "anchor": "local"})
-        res2 = E.generate(t)
-        self.assertFalse(res2["created"])
-        self.assertIn("手写的风险说明", res2["text"])
-        self.assertIn("M2 chunk 数调优", res2["text"])
-        self.assertIn("超过上限", E.check_text("## 是什么\n" + "x\n" * 151)[0])
+    def test_handoff_carries_state_dead_ends_and_open_questions(self):
+        from drdoom.cockpit.handoff import handoff
+
+        text = handoff(make_task("ho"))
+        for s in ("# 交接：任务 ho", "M1 SDMA AR overlap", "## 已排除", "FP8 传输", "是否推送到上游", "## 关键文件"):
+            self.assertIn(s, text)
 
 
 class TestHtml(unittest.TestCase):

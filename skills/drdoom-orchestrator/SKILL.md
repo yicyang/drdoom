@@ -35,7 +35,7 @@ description: Orchestrate a long-horizon DrDoom (doom CLI) GPU inference optimiza
 
 ## 两层递归（kernel 子任务）
 分诊给出 kernel 类候选时：
-1. `doom extract <child> --bench "<单测 bench>" --shapes <shapes.json> --engage "<证据正则>"` 建子任务，在子任务里按 kernel 流程推进。
+1. `doom new <child> --parent <父任务> --kind kernel --level kernel --repo <路径> --bench "<单测 bench，用真实 shape>" --correctness "<正确性命令>"` 建子任务，在子任务里按 kernel 流程推进。
 2. 子任务完成后，把它的改动回填到父任务的一条 lane：`doom lane new <lane>`，在 lane worktree 里 `git cherry-pick <子任务>-M<n>`。
 3. **按父任务的主验收层级重新验收**。单独测有提速、端到端没有收益的改动，父任务会判 flat 并拒绝。
 

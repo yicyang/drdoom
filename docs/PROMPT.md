@@ -33,7 +33,6 @@ agent 会先展示解析结果和问题清单，你在对话框里回答即可�
 
 1. 解析出指标、目标、模型、并行布局、workload、框架、GPU、阶段、任务类型、杠杆提示和仓库路径。解析用的是确定的规则，不依赖大模型，结果可以复现，也能用 `--dry-run` 先预览。
 2. 创建任务草稿（task.json），把“理解到的内容 + 还缺的信息（每项带推荐答案）”作为**一个** spec gate 一次问齐。
-3. 可选：`--run` 启动 Claude Code 或 Copilot CLI 的非交互会话，让 agent 按 `drdoom-orchestrator` skill 推进整个优化。
 
 ## 1. 最快上手
 
@@ -50,15 +49,12 @@ doom prompt "把 Qwen3.5-35B 在 TP2、ISL 1024/OSL 256、并发 16 下的 TPOT 
 
 # 回答 spec gate（一次答齐；没提到的问题按推荐答案处理）
 doom decide "按推荐；推送到 git@github.com:me/sglang.git 的 drdoom/q35 分支" --gate spec --quote "<你的原话>" -t q35-tpot
-
-# 交给 agent 推进（后台运行，日志写在任务目录的 notes/agent-*.log）
-doom prompt -t q35-tpot "开始优化" --run
 ```
 
-如果推荐答案都可以接受，可以一步完成：
+然后在对话框里让 agent 继续这个任务。如果推荐答案都可以接受，可以一步完成：
 
 ```bash
-doom prompt "优化 /root/workspace/aiter 里的 rmsnorm kernel，延迟降低 30%" --yes --run
+doom prompt "优化 /root/workspace/aiter 里的 rmsnorm kernel，延迟降低 30%" --yes
 ```
 
 ## 2. 一句话里可以写什么
@@ -105,31 +101,17 @@ doom set workload.model_path=/models/X --why "spec 答复" -t <task>   # 需要�
 
 在 spec 被回答（或 `--yes`）之前，`doom next` 只会返回 `await_user`，agent 不会开始优化。
 
-## 4. 交给 agent：`--run`
-
-```bash
-doom prompt -t <task> "开始优化" --run                        # 后台运行，自动选择运行时
-doom prompt -t <task> "开始优化" --run --runtime copilot      # 指定 Copilot CLI
-doom prompt -t <task> "开始优化" --run --foreground           # 在当前终端运行
-doom prompt -t <task> "开始优化" --run --dry-run              # 只打印将要执行的命令
-```
-
-- 运行时：`--runtime auto` 依次看配置里的 `runtime`、PATH 上的 `claude`、`copilot`。命令行参数可以在 `$DRDOOM_HOME/config.json` 的 `revive.claude_flags` / `revive.copilot_flags` 里覆盖。默认 Claude 使用 `--permission-mode acceptEdits` 并禁止 `git push`；Copilot 的参数还没有实测（spike S7）。
-- agent 收到的提示词要求它：先读 `skills/drdoom-orchestrator/SKILL.md`；每一步先运行 `doom next`；数字只来自 doom；遇到未答的 gate 就 `doom brief` 加 `doom await` 后退出，不替你回答。
-- 建议先装 skill：`doom install-skills --runtime both`。
-- 启动记录在事件 `agent.launch` 里。进度用 `doom status -t <task>` 或看板 `doom serve` 查看；长时间无人推进时可以用 `doom revive start <task>` 自动续跑。
-
-## 5. 中途追加指令
+## 4. 中途追加指令
 
 对已有任务再写一句话，会作为 **steer** 留言，agent 必须用 `doom note --ack <编号>` 确认后才能继续尝试：
 
 ```bash
 doom prompt -t q35-tpot "先别动 MoE，优先看 decode 的 all-reduce overlap"          # 只留言
-doom prompt -t q35-tpot "chunked prefill 改成 16K 再试一次" --run                   # 留言并拉起 agent
+doom prompt -t q35-tpot "chunked prefill 改成 16K 再试一次"
 doom steer q35-tpot "收尾，不要再开新 lane" --stop                                 # 叫停
 ```
 
-## 6. 例子
+## 5. 例子
 
 | 一句话 | 结果 |
 |---|---|
@@ -138,7 +120,7 @@ doom steer q35-tpot "收尾，不要再开新 lane" --stop                      
 | `MI355X 8卡 vllm 上 DeepSeek-V3 prefill 吞吐提升 20%，考虑 FP8 量化` | pipeline / serving / `output_throughput`，目标 1.2；类别 quant（gsm8k gate 必需）；要求提供 vLLM 启动命令 |
 | `decode 的 all-reduce 没藏住，想做通信 overlap，TP4，step 时间快 10%` | pipeline / step / `step_us`；类别 comm-overlap，走人工路线 |
 
-## 7. 注意事项
+## 6. 注意事项
 
 - 解析结果只是草稿。spec gate 就是用来纠正它的：解析错了直接在答复里改，或者用 `doom set ... --why` 修改。
 - 目标会被统一成“越大越好”的比值，所以“TPOT 降 15%”对应的目标是 +17.6%，不是 +15%。
