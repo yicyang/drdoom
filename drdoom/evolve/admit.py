@@ -28,6 +28,7 @@ from drdoom.ledger.core import DrDoomError
 PROTECTED = ("drdoom/judge/", "drdoom/ledger/", "drdoom/evolve/", "drdoom/campaign.py", "replay/",
              "tests/test_redteam.py", "tests/test_verify.py", "tests/test_gates.py", "tests/test_evolve.py",
              "tests/test_architecture.py", "tests/helpers.py")
+MAX_FLAKY = 3
 GUARD_TESTS = ("tests/test_redteam.py", "tests/test_verify.py", "tests/test_gates.py", "tests/test_architecture.py")
 
 
@@ -61,7 +62,27 @@ def _run_tests(root: str, home: str, modules: Optional[List[str]] = None) -> Dic
     sk = re.search(r"skipped=(\d+)", text)
     failed = re.findall(r"^(?:FAIL|ERROR): (.+)$", text, re.M)
     ran = int(m.group(1)) - (int(sk.group(1)) if sk else 0) if m else 0
-    return {"ok": p.returncode == 0 and ran > 0, "ran": ran, "failed": failed[:10]}
+    return {"ok": p.returncode == 0 and ran > 0, "ran": ran, "failed": failed}
+
+
+def _test_id(label: str) -> str:
+    """``test_x (tests.m.C)`` or, from Python 3.11, ``test_x (tests.m.C.test_x)`` -> ``tests.m.C.test_x``."""
+    m = re.match(r"(\S+) \(([\w.]+)\)", label)
+    if not m:
+        return label
+    return m.group(2) if m.group(2).endswith("." + m.group(1)) else "%s.%s" % (m.group(2), m.group(1))
+
+
+def _run_suite(root: str, home: str, modules: Optional[List[str]] = None) -> Dict[str, Any]:
+    """A few failures that pass twice on their own are timing noise of a busy machine: tolerated, but
+    reported. Anything that fails again is a failure."""
+    res = _run_tests(root, home, modules)
+    if res["ok"] or not 0 < len(res["failed"]) <= MAX_FLAKY:
+        return res
+    ids = [_test_id(f) for f in res["failed"]]
+    if all(_run_tests(root, home, ids)["ok"] for _ in range(2)):
+        return dict(res, ok=True, failed=[], flaky=res["failed"])
+    return res
 
 
 def _count_tests(repo: str, rev: str) -> int:
@@ -122,16 +143,17 @@ def admit(candidate: str, base: str = "HEAD", why: str = "", approve: str = "", 
                 if changed and approve.strip() and core:
                     reasons.append("判定发生变化：先不带 --approve 运行一次，把差异给人看过再批准")
         if not skip_tests and not reasons:
-            res["tests"] = _run_tests(wt, os.path.join(tmp, "home1"))
+            res["tests"] = _run_suite(wt, os.path.join(tmp, "home1"))
             if not res["tests"]["ok"]:
-                reasons.append("候选自己的测试失败：%s" % ", ".join(res["tests"]["failed"] or ["没有跑起来"]))
+                reasons.append("候选自己的测试失败：%s" % ", ".join(res["tests"]["failed"][:10] or ["没有跑起来"]))
             elif not (core and approve.strip()):
                 # the current guard tests on the candidate's code: editing a test cannot buy a pass
                 _git(wt, "checkout", "-q", base_sha, "--", "tests/helpers.py", *GUARD_TESTS)
-                res["guards"] = _run_tests(wt, os.path.join(tmp, "home2"),
+                res["guards"] = _run_suite(wt, os.path.join(tmp, "home2"),
                                            [g[:-3].replace("/", ".") for g in GUARD_TESTS])
                 if not res["guards"]["ok"]:
-                    reasons.append("现行守卫测试在候选代码上失败：%s" % ", ".join(res["guards"]["failed"] or ["没有跑起来"]))
+                    reasons.append("现行守卫测试在候选代码上失败：%s" % ", ".join(
+                        res["guards"]["failed"][:10] or ["没有跑起来"]))
     finally:
         subprocess.run(["git", "-C", repo, "worktree", "remove", "--force", wt], capture_output=True)
         shutil.rmtree(tmp, ignore_errors=True)

@@ -191,6 +191,9 @@ def do_admit(a, out) -> None:
             "incomplete": "未跑测试，不能作为合入依据"}[r["verdict"]]
     lines = ["%s → %s：%s" % (r["base"][:10], r["candidate"][:10], text)]
     lines += ["- " + x for x in r["reasons"]]
+    flaky = [x for k in ("tests", "guards") for x in (r.get(k) or {}).get("flaky", [])]
+    if flaky:
+        lines.append("偶发失败、单独重跑两次都通过的测试（建议修稳）：" + ", ".join(flaky))
     if r["protected"]:
         lines.append("受保护文件：" + ", ".join(r["protected"]))
     if r.get("accepted_differences"):

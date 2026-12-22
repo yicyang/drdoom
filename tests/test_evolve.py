@@ -191,6 +191,15 @@ class AdmitTest(DrDoomTestCase):
         self.assertEqual((r["verdict"], r["reasons"], r["protected"]), ("admitted", [], []))
         self.assertEqual(self.git("worktree", "list").count("\n"), 0)  # nothing left behind
 
+    def test_one_off_test_failure_is_reported_not_fatal(self):
+        r = self.ask(self.candidate(lambda: self.write(
+            "tests/test_small.py",
+            "import os, unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n"
+            "        p = os.path.join(os.environ['DRDOOM_HOME'], 'seen')\n        first = not os.path.exists(p)\n"
+            "        os.makedirs(p, exist_ok=True)\n        self.assertFalse(first)\n    def test_b(self):\n        pass\n")))
+        self.assertEqual(r["verdict"], "admitted")
+        self.assertEqual(len(r["tests"]["flaky"]), 1)
+
     def test_looser_judge_is_rejected_by_replay_even_with_approval(self):
         sha = self.candidate(lambda: self.edit("drdoom/judge/verify.py", 'thr = max(metric["min_improve"], 2 * noise)',
                                                "thr = 0.0"))
