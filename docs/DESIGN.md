@@ -16,12 +16,13 @@ drdoom/
             runner（进程组 / 超时 / 环境） overlay（env / file-deploy / worktree / pymod） adapters/（cmd；serving/{base,sglang}）
   judge/    verify（块设计、A/A 对照、符号检验、采样上限） gates/（correctness engage parity accuracy review） audit（重算判定）
   ship/     card（里程碑卡） learn final entry svg html（报告）
+  evolve/   history calibrate distill friction replay（worker） admit metrics（跨任务学习与自改准入）
   campaign.py  指挥：freeze、lane、try、里程碑 plan / prep / regate / close / push
   cockpit/  cli（命令分发、--json、退出码、提醒） intent（一句话解析） notify revive serve runtime/
   util.py   标准库小工具（叶子模块）
 ```
 
-依赖只能向下：ledger 不依赖任何平面；lab、judge 只依赖 ledger；recon 可用 lab（拉取社区仓库、跑 calibrate）；ship 可读 judge（审计结果）；campaign 不依赖 cockpit。`tests/test_architecture.py` 检查这条规则。
+依赖只能向下：ledger 不依赖任何平面；lab、judge 只依赖 ledger；recon 可用 lab（拉取社区仓库、跑 calibrate）；ship 可读 judge（审计结果）；evolve 可读 recon（经验卡）和 judge；campaign 不依赖 cockpit。`tests/test_architecture.py` 检查这条规则。
 
 规则：核心只用标准库（Python ≥ 3.8，`from __future__ import annotations`）；可选依赖只出现在 `tests/crosscheck/` 和 `hw/calibrate.py`（torch），缺失时降级。
 
@@ -46,7 +47,7 @@ drdoom/
 | `unit` | verify_id, arm(F/P/C/A/B), block, idx, status(ok/void), void_reason, values{"case/metric": v}, artifact, evidence{file: hash}, duration_s, work{"case/key": v}, intensity{"case/metric": {...}} |
 | `verify` | verify_id, key, arms, kind(inc/cum), verdict, r, noise, thr, n_blocks, n_pos, k_min, strong, per_case{...}, regress_cases[], units_ok, units_void |
 | `gate` | gate（correctness / engage / parity / smoke / gsm8k / work / suspicion / review）, result(pass/fail/unvalidated/n/a), level, detail, verify_id；suspicion 的 detail.findings 非空时 review 变为必需 |
-| `ms.plan` | n, title, category, expect, basis, ceiling, lanes, deviation |
+| `ms.plan` | n, title, category, expect, basis, ceiling, lanes, deviation, prior（历史校准，可为空）, recall[]（相似的失败尝试） |
 | `ms.prep` | n, lane, candidate{repo: sha}, verify_ids |
 | `ms.review` | n, reviewer, findings |
 | `ms.close` | n, tag, commits{repo: sha}, expect, measured_inc, measured_cum, verdict, chain{seq,hash}, anchor(local/external) |
@@ -58,7 +59,8 @@ drdoom/
 | `learn` / `report` | round, path |
 | `deviation` / `goalpost` | what, why |
 | `survey` | terms, sources[{name, url, subdir, commit, status}], hits[{source, file, url, terms}], report；或 skipped, why |
-| `kb.attest` / `kb.retract` | card, outcome(confirm/refute), confirms, contradicts / retracted |
+| `kb.attest` / `kb.retract` | card, outcome(confirm/refute/misleading/not-applicable), confirms, contradicts / retracted |
+| `evolve.resolve` | id（<task>#<seq>）, as（card:<name> / rejected）, why |
 
 报告、审计、看板都只从这些事件和 `runs/` 里的原始日志取数。
 

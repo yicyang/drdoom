@@ -605,6 +605,8 @@ def plan(task, title: str, expect: Optional[float], category: Optional[str] = No
     data = {"n": n, "title": title, "expect": expect, "category": category or task.cfg.get("category"),
             "lanes": lanes_ or [], "basis": basis, "ceiling": ceiling, "bootstrap": bootstrap,
             "deviation": deviation, "promised": promised, "warnings": warn}
+    if not bootstrap:
+        data.update(_experience(task, title, expect, data["category"], lanes_ or [], max(min_imp, 2 * nf)))
     task.events.append("ms.plan", data)
     gate_mode = task.cfg["gates"]["plan"]
     first = not ms and not bootstrap
@@ -622,6 +624,19 @@ def plan(task, title: str, expect: Optional[float], category: Optional[str] = No
         except Refused:
             pass
     return data
+
+
+def _experience(task, title: str, expect: Optional[float], category: Optional[str], lanes_: List[str],
+                threshold: float) -> Dict[str, Any]:
+    """What past tasks say about this plan: calibration of the prediction and similar failures. Advice
+    recorded with the plan, so it can be scored later; never a reason to refuse one."""
+    from drdoom.evolve import calibrate, history
+
+    hist, _ = history.load()
+    informed = any(e["data"].get("lane") in lanes_ and e["data"].get("status") == "ok" and e["data"].get("self_r")
+                   for e in task.events.filter("try"))
+    p = calibrate.prior(hist, expect, task.cfg["metric"]["level"], category, informed, threshold)
+    return {"prior": p if p.get("ratio") is not None else None, "recall": history.recall(title, hist)}
 
 
 def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,

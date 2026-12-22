@@ -4,14 +4,15 @@ import os
 import unittest
 
 ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "drdoom")
-PLANES = ("ledger", "recon", "lab", "judge", "ship", "campaign", "cockpit")
+PLANES = ("ledger", "recon", "lab", "judge", "ship", "evolve", "campaign", "cockpit")
 ALLOWED = {
     "ledger": {"ledger"},
     "lab": {"ledger", "lab"},
     "judge": {"ledger", "judge"},
     "recon": {"ledger", "lab", "recon"},
     "ship": {"ledger", "judge", "ship"},
-    "campaign": {"ledger", "recon", "lab", "judge", "ship", "campaign"},
+    "evolve": {"ledger", "recon", "judge", "evolve"},
+    "campaign": {"ledger", "recon", "lab", "judge", "ship", "evolve", "campaign"},
     "cockpit": set(PLANES),
 }
 

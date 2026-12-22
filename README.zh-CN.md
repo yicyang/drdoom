@@ -40,7 +40,7 @@
 - **知道先做什么**：解析 profile，计算空闲、launch 开销、roofline、暴露的通信、rank 偏差等信号，按“先便宜后昂贵”的杠杆阶梯给出候选和收益上限，并附上相关的历史经验卡。
 - **数字可信**：只有工具测出的数字算数。官方验收在干净 worktree 里按预登记顺序交替测量，用块配对比值和符号检验判定，可加 A/A 对照；新路径是否真的执行，靠独立采集的日志或 ISA 指纹证明。事件日志有哈希链保护，所有判定都能从原始日志重算。
 - **不跑偏**：状态机、守卫和活性判断只看证据，不看 agent 的自述。人只在需求、计划、偏离承诺、回退这几个点介入。
-- **越用越强**：阶段学习报告和最终报告中的数字与图都由工具生成；经验卡带 ★ 信任等级，每次任务都会验证或反驳已有的卡。
+- **越用越强**：经验卡带 ★ 信任等级，每次任务都会验证或反驳已有的卡；每个新计划都会看到同类预测过去准不准、哪些相似尝试已经失败过；DrDoom 自身的改动，要先由当前版本在历史任务上回放评判，才能合入。
 
 核心只用 Python 标准库（≥ 3.8）。真实 GPU 上的结果见 [docs/PILOT-A.md](docs/PILOT-A.md)（SDMA all-reduce overlap 复现，+24.0%）、[docs/PILOT-B.md](docs/PILOT-B.md) 和 [examples/aiter-gdn-8804-opt](examples/aiter-gdn-8804-opt/README.md)（在 aiter PR #8804 之上继续优化 +18.2%）。
 
@@ -247,6 +247,7 @@ agent 把 DrDoom 解析出的理解和问题一次性交给你，分六部分：
 - 经验卡在 `knowledge/cards/`：
   - `doom kb attest <card> --outcome confirm|refute` 记录这次任务验证或反驳了哪张卡；
   - `doom kb retract` 作废错误的卡；
+  - `doom evolve distill` 列出这次任务里还没处理的经验，`doom evolve status` 看跨任务指标，见 [docs/RSI.md](docs/RSI.md) 第 7 节；
   - `doom kb check` 检查并更新索引。
 
 ### 2.7 kernel 子任务（需要时）
@@ -330,6 +331,7 @@ doom learn && doom report --done && doom audit
 | 驾驶舱 | `prompt "<一句话>"`、`brief [--ask --gate K]`、`decide`、`await`、`steer`、`resume`、`status`、`next`、`serve`、`watch`、`notify`、`revive start/stop/status/check`、`install-skills`、`selftest`、`config` |
 | 账本 | `new`、`set key=value --why`、`note`、`audit` |
 | 侦察 | `preflight`、`survey [--query …] [--skip --why]`、`profile --trace …`、`analyze`、`triage`、`hw show/calibrate/isa`、`kb search/new/check/attest/retract` |
+| 进化 | `evolve status/recall/friction/distill/resolve`、`evolve freeze-replay/replay/admit`（DrDoom 自身的改动） |
 | 实验 | `freeze`、`lane new/set/list`、`try`、`run -- <cmd>`、`overlay apply/drop/status`、`lease status`、`extract`（kernel 子任务） |
 | 裁决与交付 | `ms plan/bootstrap/prep/regate/review/close/push/drop/revoke`、`learn [--check]`、`report [--done]` |
 
@@ -370,6 +372,7 @@ DD_WORK case=<c> key=<k> value=<v>                 # 实际完成的工作量（
 | `drdoom/lab/` | 实验：`gitops`、`lease` GPU 租约、`machine` 遥测与污染规则、`runner`、`overlay`、`adapters/`（cmd、serving/SGLang） |
 | `drdoom/judge/` | 裁决：`verify` 验收算法、`gates/`、`audit` |
 | `drdoom/ship/` | 交付：里程碑卡、学习报告、最终报告、入口文档、SVG / HTML |
+| `drdoom/evolve/` | 进化：跨任务学习（校准、提炼、摩擦）和 DrDoom 自身改动的准入；冻结样本在 `replay/` |
 | `drdoom/campaign.py` | 指挥：freeze、lane、try、里程碑生命周期 |
 | `drdoom/cockpit/` | 驾驶舱：`cli`、`intent` 一句话解析、`serve` 看板、`notify`、`revive`、`runtime/` |
 | `skills/` | 6 个核心 skill（drdoom-orchestrator、lane、measure、review、triage、learn）和 5 个 playbook（kernel、launch、tuning、comm-overlap、sched）；方法论只链接 claude-skills（固定到 commit） |

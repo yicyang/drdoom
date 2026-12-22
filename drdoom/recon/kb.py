@@ -31,6 +31,11 @@ REQUIRED = ("name", "kind", "summary", "applies", "confidence", "confirms", "las
 APPLIES_KEYS = ("gfx", "framework", "category", "regime")
 CONFIDENCE = ("low", "medium", "high")
 LIFECYCLE = ("active", "retracted")
+# outcomes of reusing a card. ``misleading``: true, but it sent this task the wrong way, so its scope is too
+# wide; ``not-applicable``: it should not have been shown. Two misleading grades mean: narrow ``applies``
+# (ASPIRE grades library entries the same way and repairs the trigger instead of adding a caveat).
+OUTCOMES = ("confirm", "refute", "misleading", "not-applicable")
+MAX_MISLEADING = 1
 MAX_SUMMARY = 140
 MAX_BODY = 40
 DUP_JACCARD = 0.8
@@ -276,6 +281,8 @@ def check_card(card: Dict[str, Any]) -> List[Dict[str, Any]]:
             bad("retest_when", "dead-end 卡需要 retest_when：什么变化后值得重测（列表，例如 ROCm 版本、aiter 版本、gfx）")
     elif m.get("failure") or m.get("retest_when"):
         bad("failure", "failure / retest_when 只用于 dead-end 卡")
+    if len(m.get("misleading") or []) > MAX_MISLEADING and m.get("lifecycle") != "retracted":
+        bad("misleading", "被 %d 个任务标为误导：收窄 applies 或改写 summary，然后清空 misleading" % len(m["misleading"]))
     if m.get("lifecycle") and m.get("lifecycle") not in LIFECYCLE:
         bad("lifecycle", "lifecycle 应为 %s" % "/".join(LIFECYCLE))
     if m.get("last_seen") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(m.get("last_seen"))):
@@ -398,6 +405,7 @@ def search(query: str, root: Optional[str] = None, limit: int = 10) -> List[Dict
         score += 1.0 * len(q & tokens(c["body"]))
         if score > 0:
             score *= 1.0 + 0.1 * min(int(m.get("confirms") or 0) if isinstance(m.get("confirms"), int) else 0, 5)
+            score *= 0.6 ** len(m.get("misleading") or [])
             res.append({"name": m.get("name") or c["file"], "kind": m.get("kind"), "summary": m.get("summary", ""),
                         "score": round(score, 2), "path": c["path"], "stars": stars(m),
                         "contradicted": bool(m.get("contradicts")), "failure": m.get("failure"),
@@ -457,8 +465,8 @@ def _rewrite(path: str, meta: Dict[str, Any], body: str) -> None:
 def attest(root: Optional[str], name: str, outcome: str, note: str, task: str = "") -> Dict[str, Any]:
     """Record what happened when a card was reused: ``confirm`` adds a confirmation and evidence,
     ``refute`` adds a contradiction (the card drops to ★ until its scope is fixed by hand)."""
-    if outcome not in ("confirm", "refute"):
-        raise ValueError("outcome must be confirm or refute")
+    if outcome not in OUTCOMES:
+        raise ValueError("outcome must be one of %s" % ", ".join(OUTCOMES))
     if not note.strip():
         raise ValueError("an attestation needs a note (what was tried, what was measured)")
     path = _card_path(root, name)
@@ -467,7 +475,18 @@ def attest(root: Optional[str], name: str, outcome: str, note: str, task: str = 
     if meta.get("lifecycle") == "retracted":
         raise ValueError("card %s is retracted" % name)
     entry = "%s%s: %s" % (datetime.date.today().isoformat(), " " + task if task else "", note.strip())
-    if outcome == "confirm":
+    if outcome == "confirm" and task:
+        # a task cannot confirm what it wrote itself, or the same card twice
+        said = " ".join(str(x) for x in (meta.get("evidence") or [])) + " " + str(meta.get("source") or "")
+        if re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(task), said):
+            raise ValueError("%s already cites %s: a confirmation must come from another task" % (name, task))
+    if outcome == "not-applicable":
+        return {"card": name, "outcome": outcome, "note": note.strip(), "confirms": meta.get("confirms"),
+                "contradicts": len(meta.get("contradicts") or []), "stars": stars(meta)}
+    if outcome == "misleading":
+        ms = meta.get("misleading") or []
+        meta["misleading"] = (ms if isinstance(ms, list) else [ms]) + [entry]
+    elif outcome == "confirm":
         meta["confirms"] = int(meta.get("confirms") or 0) + 1
         ev = meta.get("evidence") or []
         meta["evidence"] = (ev if isinstance(ev, list) else [ev]) + [entry]

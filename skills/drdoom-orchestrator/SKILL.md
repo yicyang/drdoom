@@ -30,7 +30,7 @@ description: Orchestrate a long-horizon DrDoom (doom CLI) GPU inference optimiza
 | 复核 | 派一个只读子 agent 按 drdoom-review skill 复核，结果用 `doom ms review` 记录 | 收益超过预测 2 倍时必须复核 |
 | 关闭 | `doom ms close --what "<做了什么>" --why "<为什么>" --next "<下一步承诺>"` | 下一步承诺是下次 plan 的对照，偏离时会再次问人 |
 | 推送 | `doom ms push`（第一次推送需要过 gate push） | 推送前确认远端 URL 和分支 |
-| 学习与报告 | 按 drdoom-learn skill；最后 `doom report --done` | |
+| 学习与报告 | 按 drdoom-learn skill；最后 `doom report --done`；`doom evolve distill` 列出的经验逐条处理完 | `ms plan` 输出里“以前失败过的相似尝试”要先读原因：条件没变就换方向，变了就在 `--basis` 里写明变了什么 |
 
 ## 两层递归（kernel 子任务）
 分诊给出 kernel 类候选时：

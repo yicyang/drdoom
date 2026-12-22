@@ -71,3 +71,41 @@ AMD 侧的同类工具：
 - 部分博客无法打开：Cognition Kevin、PyTorch KernelAgent 博客、docs.gpumode.com。
 - KernelLLM、QiMeng-KernelAgent、QScientist、CuVerFlo 只读了摘要或仅确认存在。
 - TensorRT-LLM 的调优工具没有调研。
+
+## 5. 自进化（RSI）方案调研（2026-12-22）
+
+第一次调研偏重测量和防作弊，**漏掉了 NVIDIA 自己的几个自进化项目**，这里补上。标注“源码”的读过仓库文档或提示词，标注“论文”的读过正文相关章节。
+
+### NVIDIA 官方与 NVlabs
+
+| 项目 | 自进化机制 | 核实程度 |
+|---|---|---|
+| [NVlabs/SoL-Pi](https://github.com/NVlabs/SoL-Pi)（[arXiv 2609.20519](https://arxiv.org/abs/2609.20519)，MIT） | 让 agent 自动研究怎么改 harness：约 150 个方向、500 多个环境。指标和容差在搜索前固定，被优化的 agent 碰不到；先过能力门，再看效率；候选冻结后才跑留出集，结果不回流 | 论文 |
+| [NVlabs/ASPIRE](https://github.com/NVlabs/ASPIRE)（[arXiv 2607.00272](https://arxiv.org/abs/2607.00272)） | 机器人技能库持续学习。发现者只能提案；另一个 agent 看不到答案，只凭提案文字复现，成功才入库。每次使用后打分 useful / misleading / wrong / not-applicable；常误导人的条目收窄触发条件 | 源码（提示词） |
+| [NVIDIA/SkillEvaluator](https://github.com/NVIDIA/SkillEvaluator) | 三层检查 agent skill：静态质量与安全、语义去重、有无该 skill 的对照实测 | README |
+| [NVlabs/kda](https://github.com/NVlabs/kda) | CUDA kernel 设计 agent 的流程模板：任务契约、候选记录、有证据才晋级。没有跨任务学习机制 | 源码（文档） |
+| [NeMo Agent Toolkit](https://github.com/NVIDIA/NeMo-Agent-Toolkit) | 用 Optuna 调数值参数，用遗传算法调提示词。仓库已于 2026-12-09 归档 | 文档 |
+| [Data Flywheel Blueprint](https://github.com/NVIDIA-AI-Blueprints/data-flywheel) | 生产日志 → 评测集 → 候选模型 → 人决定是否晋级（“手电筒，不是自动驾驶”）。2026-04 起弃用 | README |
+
+### GPU kernel 与系统优化
+
+| 工作 | 自进化机制 | 核实程度 |
+|---|---|---|
+| StackEvolve（[arXiv 2612.16914](https://arxiv.org/abs/2612.16914)） | 验证器全程冻结。离线重放 471 个提案评估各道门；17 个事故做成回归夹具；区分“实验失败”和“想法失败”。活动后半程崩溃率和重复提案率都下降（作者说明只是观察性结果） | 论文 |
+| CUDAnalyst（[arXiv 2605.26720](https://arxiv.org/abs/2605.26720)） | 冻结某一代的状态，逐项加入或去掉反馈，归因哪种反馈对规划有用。没有反馈支撑的显式规划反而更差 | 论文 |
+| EvoKernel（[arXiv 2603.10846](https://arxiv.org/abs/2603.10846)，NPU） | 跨任务记忆按“用了之后有没有帮助”更新价值，不只看文字相似 | 论文 |
+| ACE（[arXiv 2510.04618](https://arxiv.org/abs/2510.04618)） | 经验逐条增量更新并计数；整体重写会“上下文坍塌”，有一次从 18,282 token 缩到 122，准确率低于不用经验 | 论文 |
+
+### DrDoom 借鉴了什么
+
+| 借鉴点 | 来源 | 实现 |
+|---|---|---|
+| 当前版本评判候选，验收标准不归候选管 | SoL-Pi、StackEvolve | `evolve/admit.py`、`evolve/worker.py` |
+| 开发 / 留出分离，留出不给细节 | SoL-Pi | `evolve/replay.py` |
+| 用历史数据离线重放判定，并测误接受率和检出率 | StackEvolve | `replay/`、`doom evolve replay` |
+| 发现者不能自己入库；使用后四档评价；误导则收窄 | ASPIRE | `evolve/distill.py`、`doom kb attest` |
+| 逐条处理经验，不整体重写 | ACE | `evolve.resolve` 事件 |
+| 按实际用处调整检索排序 | EvoKernel | 被标误导的卡降权 |
+| 小样本先验（权重 4） | StackEvolve（ν₀ = 4） | `evolve/calibrate.py`；留一任务回测是我们加的 |
+
+没有采用：遗传算法改提示词（NeMo Agent Toolkit）和大规模自动搜索（SoL-Pi）。它们需要几百个可重复的廉价任务，而 DrDoom 目前只有 9 个任务，单个就要几十分钟到几天的 GPU 时间，自动搜索只会过拟合。

@@ -420,6 +420,11 @@ def cmd_ms(a, out: Out) -> None:
             txt += "\n警告：" + "；".join(d["warnings"])
         if d.get("gate"):
             txt += "\n计划需要人批准（gate plan）：用 doom brief 转达，答复后 doom decide --gate plan --quote ..."
+        from drdoom.cockpit.evolve_cli import recall_text
+        from drdoom.evolve import calibrate
+
+        for extra in (calibrate.prior_text(d.get("prior") or {}), recall_text(d.get("recall") or [])):
+            txt += "\n" + extra if extra else ""
         out.emit(d, txt)
     elif act == "prep":
         d = ms.prep(t, a.lane, force=a.force)
@@ -652,7 +657,20 @@ def cmd_report(a, out: Out) -> None:
         t.advance("done", "report --done", force=True)
     path = final.write(t, done=a.done, audit_fn=audit.audit)
     t.events.append("report", {"path": path, "done": a.done})
-    out.emit({"path": path}, "报告：%s" % path)
+    out.emit({"path": path, "open_lessons": _open_lessons(t)}, "报告：%s%s" % (path, _lessons_text(t)))
+
+
+def _open_lessons(t: Task) -> int:
+    from drdoom.evolve import distill
+    from drdoom.recon import kb
+
+    h = {"id": t.id, "cfg": t.cfg, "events": t.events.read()}
+    return len(distill.pending(h, kb.load_cards())) + len(distill.ungraded_cards(h))
+
+
+def _lessons_text(t: Task) -> str:
+    n = _open_lessons(t)
+    return "\n还有 %d 条经验没有处理：doom evolve distill -t %s" % (n, t.id) if n else ""
 
 
 def cmd_learn(a, out: Out) -> None:
@@ -668,7 +686,7 @@ def cmd_learn(a, out: Out) -> None:
         return
     path = learn.write(t, round_k=a.round)
     t.events.append("learn", {"round": a.round, "path": path})
-    out.emit({"path": path}, "学习报告：%s" % path)
+    out.emit({"path": path, "open_lessons": _open_lessons(t)}, "学习报告：%s%s" % (path, _lessons_text(t)))
 
 
 def cmd_profile(a, out: Out) -> None:
@@ -988,7 +1006,7 @@ def cmd_kb(a, out: Out) -> None:
         try:
             if a.action == "attest":
                 if not a.outcome:
-                    raise ValueError("--outcome confirm|refute is required")
+                    raise ValueError("--outcome confirm|refute|misleading|not-applicable is required")
                 res = kb.attest(root, a.query[0], a.outcome, a.note, task=a.task or os.environ.get("DRDOOM_TASK", ""))
             else:
                 res = kb.retract(root, a.query[0], a.why)
@@ -1300,12 +1318,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--limit", type=int)
     s.add_argument("--skip", action="store_true", help="record that no survey is needed (needs --why)")
     s.add_argument("--why", default="")
+    from drdoom.cockpit import evolve_cli
+
+    evolve_cli.register(add)
     s = add("kb", cmd_kb, "knowledge cards")
     s.add_argument("action", choices=("search", "new", "check", "attest", "retract", "promote"))
     s.add_argument("query", nargs="*")
     s.add_argument("--kind")
     s.add_argument("--dir")
-    s.add_argument("--outcome", choices=("confirm", "refute"), help="attest: did the card hold on this task")
+    s.add_argument("--outcome", choices=("confirm", "refute", "misleading", "not-applicable"),
+                   help="attest: did the card hold / help on this task")
     s.add_argument("--note", default="", help="attest: what was tried and measured")
     s.add_argument("--why", default="", help="retract: reason")
     s = add("serve", cmd_serve, "web dashboard")
@@ -1337,7 +1359,7 @@ PROMPT_EPILOG = """examples:
   doom prompt -t <task> "先别动 MoE，优先看 all-reduce overlap" --run
 see docs/PROMPT.md"""
 
-NO_REMINDERS = {"new", "config", "lease", "kb", "serve", "notify", "watch", "hw", "install-skills",
+NO_REMINDERS = {"new", "config", "lease", "kb", "evolve", "serve", "notify", "watch", "hw", "install-skills",
                 "selftest", None}
 
 
@@ -1355,6 +1377,23 @@ def _interrupt_on_term() -> None:
     for sig in (signal.SIGTERM, signal.SIGHUP):
         if signal.getsignal(sig) in (signal.SIG_DFL, None):
             signal.signal(sig, _raise)
+
+
+def _record_friction(a, code: int, err: Optional[str]) -> None:
+    """Remember where the harness said no, or was pushed through; never let that break a command."""
+    forced = bool(getattr(a, "force", False)) and code == 0
+    if code not in (2, 3) and not forced:
+        return
+    tid = getattr(a, "task_pos", None) or getattr(a, "task", None) or os.environ.get("DRDOOM_TASK")
+    if not tid or not os.path.isfile(os.path.join(config.tasks_dir(), str(tid), "task.json")):
+        return
+    from drdoom.evolve import friction
+
+    sub = getattr(a, "ms_action", None) or getattr(a, "action", None)
+    try:
+        friction.record(os.path.join(config.tasks_dir(), tid), " ".join(x for x in (a.command, sub) if x), code, err, forced)
+    except OSError:
+        pass
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -1375,6 +1414,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         code, err = e.code, str(e)
     except KeyboardInterrupt:
         code, err = 2, "interrupted"
+    _record_friction(a, code, err)
     rem: List[str] = []
     if a.command not in NO_REMINDERS:
         try:

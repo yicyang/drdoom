@@ -12,6 +12,8 @@ Design references (no code copied unless listed below):
   StackEvolve, EvoServe, MEAKO, GPU MODE, ...): ideas only (workload-conservation counters, speed-of-light
   check, diff scan for known reward hacks, red-team corpus, dead-end records with retest triggers); no code
   or text copied; sources are linked from docs/PRIOR-ART.md.
+- Self-improvement mechanisms (drdoom/evolve/): ideas from NVlabs SoL-Pi and ASPIRE, StackEvolve, EvoKernel
+  and ACE; no code, prompts or text copied. See docs/PRIOR-ART.md section 5.
 - claude-skills (https://github.com/yicyang/claude-skills, commit fa4daa4): methodology is linked from
   skills/, never copied. plugins/agent-workflow is MIT (Matt Pocock).
 - SGLang / aiter / FlyDSL / ATOM facts (log lines, env vars, flags) were read from local checkouts and are

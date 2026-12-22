@@ -18,6 +18,18 @@ description: Produce DrDoom stage learning reports (LEARN-R<k>.md) and knowledge
 - `doom kb check` 检查长度、重复和绝对数字，并重新生成 `knowledge/INDEX.md`。
 - 被多个任务验证过的规律，整理成给 claude-skills 的修改建议，由人提交 PR。
 
+## 任务结束时：处理经验
+1. `doom evolve distill -t <task>` 列出候选。每条都要处理：写成卡（或并入“相近的卡”）后 `doom evolve resolve <id> --card <卡名>`；不值得留就 `--reject --why`。不要为了清空列表而写卡。
+2. 标着“agent 自述”的候选没有配对验收支持，卡的 `confidence` 写 `low`。
+3. 给 spec 推荐过的每张卡打分：`doom kb attest <卡> --outcome ... --note "<做了什么、测到什么>" -t <task>`。`confirm` 成立并验证；`refute` 结论不成立；`misleading` 内容没错但把这次任务带偏了；`not-applicable` 不该出现在这里。
+4. 卡被标为误导时收窄 `applies` 或改写 summary，不要在正文末尾加警告。
+
+## 改进 DrDoom 自己
+1. `doom evolve friction` 看反复出现的摩擦。先查日志确认是工具的问题，还是守卫拦得对（拦得对就改做法，不改工具）。
+2. 在 `drdoom-self/<主题>` 分支上，先写一个能复现问题的失败测试，再改代码。
+3. `doom evolve admit <分支> --why "<摩擦 id 或证据>"`。不要为了通过而改测试、回放样本或阈值。
+4. 结论是 `needs_human` 时，把差异和理由交给人，拿到原话再用 `--approve`；不得自己填写批准。留出集未通过时换思路，不要反复试探。
+
 ## 方法论（只链接，不复制）
 - [retro](https://github.com/yicyang/claude-skills/blob/fa4daa4b9c36bef23b0aae2f49250835194c70a9/plugins/agent-workflow/skills/retro/SKILL.md)
 - [writing-for-agents](https://github.com/yicyang/claude-skills/blob/fa4daa4b9c36bef23b0aae2f49250835194c70a9/plugins/agent-workflow/skills/writing-for-agents/SKILL.md)

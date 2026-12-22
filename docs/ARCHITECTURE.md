@@ -1,6 +1,6 @@
 # DrDoom 架构
 
-DrDoom 的核心是一本**证据账本**：所有判断（是否变快、新路径是否执行、结论是否可信）都只从账本里的原始证据推出。围绕账本有四个平面：侦察、实验、裁决、交付。另有两个角色：指挥（campaign）负责把任务依次带过这四个平面，驾驶舱（cockpit）负责与人和 agent 交互。
+DrDoom 的核心是一本**证据账本**：所有判断（是否变快、新路径是否执行、结论是否可信）都只从账本里的原始证据推出。围绕账本有四个平面：侦察、实验、裁决、交付；另有一个跨任务的进化平面（evolve），把历史变成下一个任务的参考，并把关工具自身的改动。另有两个角色：指挥（campaign）负责把任务依次带过这四个平面，驾驶舱（cockpit）负责与人和 agent 交互。
 
 ## 1. 架构图
 
@@ -54,6 +54,7 @@ flowchart TB
 | lab 实验 | `drdoom/lab/` | 在哪里、用什么跑？ | `gitops` 多仓库 worktree，`lease` GPU 租约，`machine` 遥测与污染规则，`runner`，`overlay`，`adapters/`（cmd、serving） |
 | judge 裁决 | `drdoom/judge/` | 结果算不算数？ | `verify` 预登记的块设计、A/A 对照、符号检验、采样上限；`gates/` 正确性 / engagement / parity / 精度 / 工作量守恒 / 复核；`suspicion` speed-of-light 检查与候选 diff 扫描；`audit` 从原始日志重算 |
 | ship 交付 | `drdoom/ship/` | 交付什么、学到什么？ | 里程碑卡（即提交信息），阶段学习报告，最终报告，入口文档，SVG / HTML |
+| evolve 进化 | `drdoom/evolve/` | 跨任务学到了什么？工具自己的改动能不能进？ | `history` / `calibrate` 历史与校准，`distill` 提炼候选，`friction` 摩擦，`replay` 回放集，`admit` 准入，`metrics` 指标。只读各任务账本，不改判定（见 [RSI.md](RSI.md) 第 7 节） |
 | campaign 指挥 | `drdoom/campaign.py` | 下一步做什么？ | 把一个任务依次带过各平面：freeze → lane / try → ms plan → prep → close → push |
 | cockpit 驾驶舱 | `drdoom/cockpit/` | 人和 agent 怎么参与？ | `cli`，`intent` 一句话解析，`serve` 看板，`notify`，`revive`，`runtime` 安装 skill 与斜杠命令 |
 
