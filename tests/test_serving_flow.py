@@ -1,21 +1,13 @@
 """drdoom-managed serving lifecycles through freeze / prep / audit (fake SGLang server, CPU only)."""
 import json
 import os
-import socket
 import sys
 
 from tests.helpers import ROOT, DrDoomTestCase
+from tests.test_serving import free_port
 
 FAKE = os.path.join(ROOT, "tests", "fixtures", "servers", "fake_server.py")
 BENCH = os.path.join(ROOT, "tests", "fixtures", "servers", "fake_bench.py")
-
-
-def free_port():
-    s = socket.socket()
-    s.bind(("127.0.0.1", 0))
-    p = s.getsockname()[1]
-    s.close()
-    return p
 
 
 class ServingFlowTest(DrDoomTestCase):

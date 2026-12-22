@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import random
 import shutil
 import socket
 import sys
@@ -37,11 +38,11 @@ FAST = {"poll_s": 0.05, "stall_s": 1.0, "startup_s": 8.0, "stop_s": 1.0, "releas
 
 
 def free_port() -> int:
-    s = socket.socket()
-    s.bind(("127.0.0.1", 0))
-    p = s.getsockname()[1]
-    s.close()
-    return p
+    """Below the ephemeral range: outgoing connections of other processes cannot take it before the server does."""
+    while True:
+        p = random.randint(20000, 32000)
+        if base.port_free("127.0.0.1", p):
+            return p
 
 
 def no_snap():
