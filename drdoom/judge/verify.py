@@ -82,17 +82,24 @@ def half_range(xs: List[float]) -> Optional[float]:
 
 
 def _agg(vals: List[float], how: str, weights: Optional[List[float]] = None) -> Optional[float]:
-    vals = [v for v in vals if v is not None]
-    if not vals:
+    if how == "geomean" and weights is None:
+        return util.geomean(vals)
+    pairs = [(v, w) for v, w in zip(vals, weights or [1.0] * len(vals)) if v is not None]
+    tw = sum(w for _, w in pairs)
+    if not pairs or not tw:
         return None
     if how == "geomean":
-        if weights:
-            tw = sum(weights)
-            return math.exp(sum(w * math.log(v) for v, w in zip(vals, weights)) / tw)
-        return util.geomean(vals)
-    if how == "sum":
-        return sum(vals)
-    return sum(vals) / len(vals)
+        return math.exp(sum(w * math.log(v) for v, w in pairs) / tw)
+    return sum(w * v for v, w in pairs) / tw
+
+
+def settings(cfg: Dict[str, Any], max_noise: float) -> Dict[str, Any]:
+    """The configuration :func:`decide` depends on, recorded with every verdict so an audit applies the rules
+    of that day."""
+    return {"metric": {k: cfg["metric"].get(k) for k in ("name", "direction", "aggregate", "weights", "min_improve")},
+            "verify": {k: cfg["verify"].get(k) for k in ("max_noise", "sign_p", "max_case_regress")
+                       if k in cfg["verify"]},
+            "max_noise": max_noise}
 
 
 def decide(units: List[Dict[str, Any]], ref: str, cand: str, cfg: Dict[str, Any],
@@ -147,13 +154,23 @@ def decide(units: List[Dict[str, Any]], ref: str, cand: str, cfg: Dict[str, Any]
     w = [float(weights_cfg.get(k.split("/")[0], weights_cfg.get(k, 1.0))) for k in primary]
     per_case: Dict[str, Dict[str, Any]] = {}
     block_r: List[float] = []
+    def total(b: Any, arm: str) -> float:
+        """metric.aggregate=sum: one number per unit, e.g. the summed time of all cases."""
+        return norm(sum(wk * slot[(b, arm)]["values"][k] for k, wk in zip(primary, w)), direction)
+
     for b in paired:
+        if metric["aggregate"] == "sum":
+            va = total(b, ref)
+            if (b, dup) in slot and all(k in slot[(b, dup)]["values"] for k in primary):
+                va = math.sqrt(va * total(b, dup))
+            block_r.append(total(b, cand) / va)
+            continue
         rs = []
         for k in primary:
             va = ref_norm(b, k, direction)
             vb = norm(slot[(b, cand)]["values"][k], direction)
             rs.append(vb / va if va else None)
-        block_r.append(_agg(rs, "geomean" if metric["aggregate"] == "geomean" else "mean", w))
+        block_r.append(_agg(rs, metric["aggregate"], w))
     for k in keys:
         dk = direction if k in primary else _dir_for(k, metric)
         rk = []
@@ -264,6 +281,8 @@ def run_design(task, verify_id: str, arms: Dict[str, str], blocks: int, unit_fn:
     consecutive_err: Dict[str, int] = {}
     for block, letter in order(letters, blocks, aa="R" in arms):
         arm = arms[letter]
+        if task is not None and task.stopped():
+            raise Refused("stopped by the user (steer --stop); finished units are kept")
         while True:
             seed = base_seed + block
             u = unit_fn(arm, block, seed)

@@ -1,12 +1,24 @@
 """Audit: verify the event hash chain and recompute every verdict from raw unit data and logs."""
 from __future__ import annotations
 
+import copy
 import os
 from typing import Any, Dict, List, Tuple
 
 from drdoom import util
 from drdoom.judge import verify
 from drdoom.ledger import protocol
+
+
+def _config_at(task, evs: List[Dict[str, Any]], seq: int) -> Dict[str, Any]:
+    """The task configuration when event ``seq`` was written: today's, with later `doom set` changes undone."""
+    cfg = copy.deepcopy(task.cfg)
+    for e in reversed(evs):
+        if e["seq"] <= seq:
+            break
+        if e["kind"] == "set" and e["data"].get("key"):
+            util.set_path(cfg, e["data"]["key"], e["data"].get("old"))
+    return cfg
 
 
 def audit(task) -> Tuple[bool, List[str]]:
@@ -53,16 +65,15 @@ def audit(task) -> Tuple[bool, List[str]]:
         for pv in d.get("pooled_from") or []:
             for u in units_by_vid.get(pv, []):
                 units.append(dict(u, block=(pv, u["block"])))
-        letters = d.get("arms") or {}
         ref, cand = ("F", "C") if d.get("kind") == "cum" else ("P", "C")
         if not units:
             problems.append("verify %s: no unit records" % d.get("verify_id"))
             continue
-        blocks = d.get("n_blocks")
-        max_noise = task.cfg["serving"]["max_noise"] if task.cfg["metric"]["level"] == "serving" \
-            else task.cfg["verify"]["max_noise"]
+        cfg = d.get("settings") or _config_at(task, evs, e["seq"])
+        max_noise = cfg["max_noise"] if "settings" in d else cfg["serving"]["max_noise"] \
+            if cfg["metric"]["level"] == "serving" else cfg["verify"]["max_noise"]
         primary = [k for k in (d.get("per_case") or {}) if (d["per_case"][k] or {}).get("primary")] or None
-        re_ = verify.decide(units, ref, cand, task.cfg, primary=primary, max_noise=max_noise)
+        re_ = verify.decide(units, ref, cand, cfg, primary=primary, max_noise=max_noise)
         if re_.get("verdict") != d.get("verdict") and d.get("verdict") != "void":
             problems.append("verify %s: recomputed verdict %s != recorded %s" % (
                 d.get("verify_id"), re_.get("verdict"), d.get("verdict")))

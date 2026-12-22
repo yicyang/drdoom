@@ -264,6 +264,8 @@ class EngagementEvidenceFlowTest(DrDoomTestCase):
         self.assertEqual([g["gate"] for g in p["blocking"]], ["smoke"])
         units_before = len(Task("e2").events.filter("unit"))
         open(flag, "w").close()                                  # the accuracy checker was fixed
+        self.doom("ms", "regate", "--lane", "fast", "-t", "e2", "--accuracy", expect=3)   # a changed checker is a rule
+        self.doom("decide", "ok", "--gate", "rules", "--quote", "checker 的修复没问题", "-t", "e2")
         g = self.doom("ms", "regate", "--lane", "fast", "-t", "e2", "--accuracy")
         self.assertEqual([x["result"] for x in g["gates"] if x["gate"] == "smoke"], ["pass"])
         self.assertEqual(g["blocking"], [])

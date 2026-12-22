@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 import sys
 import time
@@ -196,7 +197,7 @@ def cmd_set(a, out: Out) -> None:
     t.save()
     for ch in changes:
         t.events.append("set", dict(ch, why=a.why))
-        if ch["class"] == "goalpost":
+        if ch["class"] == "goalpost" or (ch["class"] == "rule" and t.events.last("freeze")):
             t.events.append("goalpost", {"what": ch["key"], "why": a.why, "old": ch["old"], "new": ch["new"]})
     out.emit({"changed": changes, "warnings": warns})
 
@@ -270,11 +271,9 @@ def cmd_run(a, out: Out) -> None:
     if not cmd:
         raise DrDoomError("usage: doom run -- <cmd>")
     if a.machine_exclusive:
-        pend = t.events.last("decide", pred=lambda e: e["data"].get("gate") == "pmc")
-        if not pend and not config.load().get("pmc_auto_approve"):
-            if not any(g["data"].get("gate") == "pmc" for g in guard.pending_gates(t)):
-                t.events.append("brief", {"text": "整机独占的 PMC/ATT 采集需要确认（gate pmc）", "ask": True,
-                                          "gate": "pmc"})
+        if not guard.approved(t, "pmc") and not config.load().get("pmc_auto_approve"):
+            if not guard.rejected(t, "pmc"):
+                guard.ask_once(t, "pmc", "整机独占的 PMC/ATT 采集需要确认（gate pmc）")
             raise Refused("machine-exclusive (PMC/ATT) runs need approval (gate pmc)")
     pinned = _parse_gpu_list(a.on)
     n = len(pinned) if pinned else (a.gpus if a.gpus is not None else t.cfg["gpu"]["count"])
@@ -370,6 +369,8 @@ def cmd_screen(a, out: Out) -> None:
         with lease.acquire(n, exclusive=True, gpus=pinned or None, gpu_cfg=t.cfg["gpu"], owner=t.id) as ls:
             gpus = _lease_gpus(ls)
             for rnd, name in plan:
+                if t.stopped():
+                    raise Refused("stopped by the user (steer --stop); finished units are kept")
                 env = runner.build_env(extra=dict(ls.env(), **envs[name]))
                 res = runner.record_run(t, cmd, a.cwd, env, timeout, lane=a.lane, tag="screen", gpus=gpus,
                                         extra_meta={"screen": sid, "variant": name, "round": rnd,
@@ -409,7 +410,7 @@ def cmd_brief(a, out: Out) -> None:
     t = _task(a)
     if a.ask and not a.gate:
         raise DrDoomError("--ask needs --gate KEY")
-    dl = guard.delegation(t)
+    dl = None if a.gate in guard.HUMAN_ONLY else guard.delegation(t)
     ev = t.events.append("brief", {"text": a.text, "ask": bool(a.ask) and not dl, "gate": a.gate,
                                    "delegated": bool(dl and a.ask)})
     if dl and a.ask:
@@ -418,11 +419,20 @@ def cmd_brief(a, out: Out) -> None:
     out.emit({"seq": ev["seq"], "delegated": bool(dl and a.ask)})
 
 
+_NO = re.compile(r"\s*(不(?!错|反对|介意)|别|否|拒绝|no\b(?! problem)|nope\b|don'?t\b|do not\b|reject)", re.I)
+
+
 def cmd_decide(a, out: Out) -> None:
     t = _task(a)
     if not a.quote and not a.default and not a.delegate:
         raise DrDoomError("decide needs the user's words (--quote) or --default / --delegate")
-    d: Dict[str, Any] = {"text": a.text, "gate": a.gate, "quote": a.quote, "default": a.default}
+    if a.gate in guard.HUMAN_ONLY and not a.quote:
+        raise DrDoomError("gate %s needs the user's own words (--quote)" % a.gate)
+    yes_no = a.gate in ("plan", "push", "pmc") + guard.HUMAN_ONLY or a.gate.startswith("regress-")
+    if yes_no and not a.reject and not a.approve and _NO.match(a.quote or a.text):
+        raise DrDoomError("the user's words look like a no: record it with --reject, or with --approve if they agreed")
+    d: Dict[str, Any] = {"text": ("拒绝：" if a.reject else "") + a.text, "gate": a.gate, "quote": a.quote,
+                         "default": a.default, "approved": not a.reject}
     if a.delegate:
         d["delegate_until"] = time.time() + float(a.delegate) * 3600
     ev = t.events.append("decide", d)
@@ -532,7 +542,7 @@ def cmd_ms(a, out: Out) -> None:
     elif act == "drop":
         out.emit(ms.drop(t, a.n, why=getattr(a, "why", "") or ""))
     elif act == "revoke":
-        out.emit(ms.revoke(t, remote_ok=a.remote_ok))
+        out.emit(ms.revoke(t))
 
 
 def cmd_status(a, out: Out) -> None:
@@ -616,7 +626,7 @@ def next_action(t: Task) -> Dict[str, Any]:
         return act("wrap_up", "doom learn && doom report --done", "last milestone was closed as terminal")
     if pend:
         return act("await_user", "doom await", "unanswered gate(s): %s" % [g["data"].get("gate") for g in pend])
-    if not t.events.last("decide", pred=lambda e: e["data"].get("gate") == "spec") and t.cfg["gates"]["spec"] == "ask":
+    if not guard.approved(t, "spec") and (t.cfg["gates"]["spec"] == "ask" or guard.rejected(t, "spec")):
         return act("spec_gate", 'doom brief "<一次问齐的需求>" --ask --gate spec', "spec not confirmed")
     if not t.cfg["commands"].get("bench") and not t.events.last("freeze"):
         return act("write_bench", 'doom set commands.bench="<cmd>" --why "..."',
@@ -641,6 +651,8 @@ def next_action(t: Task) -> Dict[str, Any]:
     pl = ms.current_plan(t)
     if not pl:
         return act("plan", 'doom ms plan "<title>" --expect <gain> --lanes <lane>', "no open milestone plan")
+    if guard.plan_rejected(t):
+        return act("replan", 'doom ms drop --why "<the user\'s reason>"', "the user rejected the plan")
     if not ms.lanes(t):
         return act("lane", "doom lane new <name>", "no lane yet")
     prep = ms.last_prep(t, pl["n"])
@@ -654,8 +666,11 @@ def next_action(t: Task) -> Dict[str, Any]:
             return act("combine_or_drop", 'doom ms drop --why "..."  # keep the lane, stack it with the next change',
                        verify_mod.SMALL_GAIN_HINT)
         return act("iterate", "doom try --lane <L> ...", "last verdict %s" % prep["inc"].get("verdict"))
-    if any(g["gate"] == "review" for g in prep["gates"]):
-        return act("review", "doom ms review --n %d --outcome ..." % pl["n"], "gain far above prediction")
+    rv = ms.review_state(t, pl["n"], prep)
+    if rv == "rejected":
+        return act("iterate", "doom try --lane <L> ...", "the independent review rejected this result")
+    if rv == "missing":
+        return act("review", "doom ms review --n %d --outcome ..." % pl["n"], "independent review required")
     return act("close", 'doom ms close --what ... --why ... --next "..."', "M%d accepted" % pl["n"])
 
 
@@ -1135,6 +1150,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("text")
     s.add_argument("--gate", required=True)
     s.add_argument("--quote")
+    s.add_argument("--reject", action="store_true", help="the user said no: the gate stays closed")
+    s.add_argument("--approve", action="store_true", help="the user agreed although the words start like a no")
     s.add_argument("--default", action="store_true")
     s.add_argument("--delegate", help="hours of delegation")
 
@@ -1185,8 +1202,8 @@ def build_parser() -> argparse.ArgumentParser:
         m.add_argument("--n", type=int)
         if name == "drop":
             m.add_argument("--why", default="", help="reason (shown in the report)")
-    m = msub.add_parser("revoke", parents=[common], help="undo the last closed milestone (delete its tag, reset the milestone branch)")
-    m.add_argument("--remote-ok", action="store_true")
+    msub.add_parser("revoke", parents=[common], help="undo the last closed milestone: tag, milestone branch and, "
+                                                     "once the user approves, the pushed branch and tag")
 
     s = add("status", cmd_status, "task status")
     s.add_argument("task_pos", nargs="?", metavar="task")

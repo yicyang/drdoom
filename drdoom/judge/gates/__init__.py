@@ -40,16 +40,19 @@ def requirement(gate: str, level: str, cfg: Dict[str, Any]) -> str:
 def blocking(results: List[Dict[str, Any]], level: str, cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Gates that block acceptance: any fail, or a required gate that is unvalidated/missing."""
     seen = {r["gate"]: r for r in results}
+    par = seen.get("parity") or {}
+    # the outputs could not be compared because the reference itself varies: the smoke test must stand in
+    smoke_needed = par.get("result") == "n/a" and (par.get("detail") or {}).get("smoke_required")
     out = []
     for r in results:
         if r["result"] == "fail":
             out.append(r)
     for gate in MATRIX:
-        req = requirement(gate, level, cfg)
+        req = "R" if gate == "smoke" and smoke_needed else requirement(gate, level, cfg)
         if req != "R":
             continue
         r = seen.get(gate)
-        if r is None and gate == "smoke" and (seen.get("parity") or {}).get("result") == "pass":
+        if r is None and gate == "smoke" and par.get("result") == "pass":
             # outputs match the reference arm (parity pass), so a smoke test adds no information
             continue
         if r is None:

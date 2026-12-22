@@ -12,7 +12,7 @@ description: Orchestrate a long-horizon DrDoom (doom CLI) GPU inference optimiza
 
 ## 每一步之前
 1. 运行 `doom next -t <task> --json`，按它给的 `action` 做。要偏离时，先用 `doom note --kind plan "<原因>"` 写明原因。
-2. 先处理每条命令输出末尾的“doom 提醒”：未答的 gate 转达给人；未确认的 steer 处理完后执行 `doom note --ack N`。
+2. 先处理每条命令输出末尾的“doom 提醒”：未答的 gate 转达给人；未确认的 steer 处理完后执行 `doom note --ack N`。人拒绝时用 `doom decide ... --reject` 如实记录，拒绝不算批准。
 3. 退出码：0 成功；1 检查未通过（看原因，改了再试）；2 错误；3 被守卫拒绝（不要绕过，按提示处理）。
 
 ## 流程
@@ -28,7 +28,7 @@ description: Orchestrate a long-horizon DrDoom (doom CLI) GPU inference optimiza
 | 计划 | `doom ms plan "<标题>" --expect <预测收益> --lanes <lane> --category <cat> --basis "<依据>"` | `--expect` 低于 2× 噪声底时，CLI 会提示 A/B 无法回答问题；这时改为先在更低层级筛选 |
 | 派 lane | `doom lane new <name> [--env K=V] --engage '<只在候选臂输出里出现的正则>'`，再派子 agent 按 drdoom-lane skill 工作 | 每条 lane 只做一个方向；证据规则在 lane 建好时就设（`doom lane set <name> --engage ...` 可改），`doom try` 会提示规则是否匹配，没有规则时 `ms prep` 会在跑 A/B 之前拒绝 |
 | 官方验收 | `doom ms prep --lane <name>` | 只有 accepted 能 close；stack / noisy / drift / flat 都不行。几何平均通过时也要看输出里的“逐 case”和“逐 case 回退”。只因证据规则写错导致 engage 不通过时，改规则后 `doom ms regate --lane <name>` 从已记录的日志重评，不要重测 |
-| 复核 | 派一个只读子 agent 按 drdoom-review skill 复核，结果用 `doom ms review` 记录 | 收益超过预测 2 倍时必须复核 |
+| 复核 | 派一个只读子 agent 按 drdoom-review skill 复核，结果用 `doom ms review` 记录 | 收益超过预测 2 倍时必须复核；复核只对那一次验收有效，重新 prep 后要再复核；结论是否定的就不能关闭 |
 | 关闭 | `doom ms close --what "<做了什么>" --why "<为什么>" --next "<下一步承诺>"` | 下一步承诺是下次 plan 的对照，偏离时会再次问人 |
 | 推送 | `doom ms push`（第一次推送需要过 gate push） | 推送前确认远端 URL 和分支 |
 | 学习与报告 | 按 drdoom-learn skill；最后 `doom report --done`；`doom evolve distill` 列出的经验逐条处理完 | `ms plan` 输出里“以前失败过的相似尝试”要先读原因：条件没变就换方向，变了就在 `--basis` 里写明变了什么 |
@@ -41,6 +41,6 @@ description: Orchestrate a long-horizon DrDoom (doom CLI) GPU inference optimiza
 
 ## 不要做
 - 不要在 `doom ms prep` 之外报告“提升了 X%”；`doom try` 的数字只是未配对的自测。
-- 不要改 oracle（protect 列表里的文件）、bench 命令或 workload。确实要改时用 `doom set ... --why`；属于测量契约的字段会要求重新 freeze。
+- 不要改 oracle（protect 列表里的文件）、bench 命令或 workload。确实要改时用 `doom set ... --why`；属于测量契约的字段会要求重新 freeze；冻结后改验收规则（阈值、正确性命令、必需的 gate）要等人批准（gate rules）。
 - 不要反复 prep 同一个候选碰运气：每个候选最多 2 次完整判定，数据会合并计算。
 - 不要把任务数据放在 /tmp。

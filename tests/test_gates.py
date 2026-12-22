@@ -14,6 +14,11 @@ class GateTest(DrDoomTestCase):
         self.assertEqual((na["result"], na["detail"]["reason"]), ("n/a", "baseline_nondeterministic"))
         self.assertEqual(parity.evaluate(mk(2), "x", "step")["result"], "unvalidated")
         self.assertEqual(parity.evaluate(None, "", "step")["result"], "unvalidated")
+        # outputs could not be compared: the smoke test becomes required even where it is optional
+        ok = [gates.result(g, "pass") for g in ("correctness", "engage")] + [na]
+        cfg = schema.normalize({"id": "x"})
+        self.assertEqual([g["gate"] for g in gates.blocking(ok, "step", cfg)], ["smoke"])
+        self.assertEqual(gates.blocking(ok + [gates.result("smoke", "pass")], "step", cfg), [])
 
     def test_parity_numerics_change_allowed(self):
         # A recorded decision that levers may change rounding: with no parity command, parity is n/a and

@@ -47,19 +47,19 @@ drdoom/
 | `state` | from, to, why, forced |
 | `set` | key, old, new, class(contract/goalpost/other), why |
 | `preflight` | env_report（见 §5）, fingerprint_hash |
-| `freeze` | baseline{repo: commit}, contract_hash, oracle{repo:{path: hash}}, invariant_hash, noise_floor, units, values{case/metric: v}, required_keys |
+| `freeze` | baseline{repo: commit}, contract_hash, oracle{repo:{path: hash}}, invariant_hash, noise_floor, units, values{case/metric: v}, required_keys, rules{values, files}（验收规则；之后改动要过 gate rules） |
 | `lane.new` | lane, repos{name: worktree}, base{name: commit}, allowed{repos, env} |
 | `try` | lane, idea, expect, commits{repo: sha}, status(ok/fail/refused), correctness, metrics{"case/metric": v}, run_id |
 | `run` | run_id, cmd, rc, timed_out, log, duration_s |
 | `unit` | verify_id, arm(F/P/C/A/B), block, idx, status(ok/void), void_reason, values{"case/metric": v}, artifact, evidence{file: hash}, duration_s, work{"case/key": v}, intensity{"case/metric": {...}} |
-| `verify` | verify_id, key, arms, kind(inc/cum), verdict, r, noise, thr, n_blocks, n_pos, k_min, strong, per_case{...}, regress_cases[], units_ok, units_void |
+| `verify` | verify_id, key, arms, kind(inc/cum), verdict, r, noise, thr, n_blocks, n_pos, k_min, strong, per_case{...}, regress_cases[], units_ok, units_void, settings（判定时的配置，审计按它重算） |
 | `gate` | gate（correctness / engage / parity / smoke / gsm8k / work / suspicion / review）, result(pass/fail/unvalidated/n/a), level, detail, verify_id；suspicion 的 detail.findings 非空时 review 变为必需 |
 | `ms.plan` | n, title, category, expect, basis, ceiling, lanes, deviation, prior（历史校准，可为空）, recall[]（相似的失败尝试） |
 | `ms.prep` | n, lane, candidate{repo: sha}, verify_ids |
-| `ms.review` | n, reviewer, findings |
+| `ms.review` | n, reviewer, findings, outcome, verify_id（只对这次验收有效） |
 | `ms.close` | n, tag, commits{repo: sha}, expect, measured_inc, measured_cum, verdict, chain{seq,hash}, anchor(local/external) |
 | `ms.push` / `ms.drop` / `ms.revoke` | n, repos{repo: status} |
-| `brief` / `decide` | text, gate, ask / quote, default, delegate_until |
+| `brief` / `decide` | text, gate, ask / quote, default, delegate_until, approved（`--reject` 时为 false） |
 | `steer` / `note` / `ack` | text, stop / kind, ack |
 | `profile` / `analyze` / `triage` | paths, signals_path, candidates_path, gate_below_target |
 | `learn` / `report` | round, path |

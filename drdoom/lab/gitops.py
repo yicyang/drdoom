@@ -132,3 +132,18 @@ def push(repo: str, remote: str, refspecs: List[str]) -> Dict[str, str]:
     return out
 
 
+def unpush(repo: str, remote: str, branch: str, tag: str, expect: str, to: str) -> str:
+    """Take back a pushed milestone: delete its tag, then move the branch from ``expect`` to ``to``. The lease
+    refuses if somebody pushed on top. Returns "ok" or the error."""
+    def run(*args: str) -> str:
+        r = subprocess.run(["git", "-C", repo, "push", *args], capture_output=True, text=True,
+                           env=dict(os.environ, **GIT_ENV), timeout=600)
+        return "ok" if r.returncode == 0 else r.stderr.strip() or "error"
+
+    res = run(remote, ":refs/tags/%s" % tag)
+    if res != "ok" and "does not exist" not in res:
+        return res
+    ref = "refs/heads/%s" % branch
+    return run("--force-with-lease=%s:%s" % (ref, expect), remote, "%s:%s" % (to, ref))
+
+

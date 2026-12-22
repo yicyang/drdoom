@@ -10,6 +10,8 @@ from drdoom.ledger.core import Refused
 
 PROGRESS = ("try", "verify", "ms.plan", "ms.prep", "ms.close", "note", "freeze", "lane.new",
             "profile", "analyze", "triage", "learn", "report", "state")
+# questions a delegation or a recommended default cannot answer
+HUMAN_ONLY = ("rules", "revoke-remote")
 
 
 def pending_gates(task) -> List[Dict[str, Any]]:
@@ -24,6 +26,34 @@ def pending_gates(task) -> List[Dict[str, Any]]:
             if d.get("gate") == "auto":
                 open_.clear()
     return list(open_.values())
+
+
+def decision(task, gate: str, since: int = -1) -> Optional[Dict[str, Any]]:
+    """The user's latest answer to ``gate`` recorded after event ``since``."""
+    return task.events.last("decide", pred=lambda e: e["data"].get("gate") == gate and e["seq"] > since)
+
+
+def approved(task, gate: str, since: int = -1) -> bool:
+    """An answer is not an approval: ``doom decide --reject`` records a no. Older answers have no field."""
+    ev = decision(task, gate, since)
+    return bool(ev and ev["data"].get("approved", True))
+
+
+def rejected(task, gate: str, since: int = -1) -> bool:
+    ev = decision(task, gate, since)
+    return bool(ev and not ev["data"].get("approved", True))
+
+
+def plan_rejected(task) -> bool:
+    """The user said no to the current plan (a later plan starts afresh)."""
+    pl = task.events.last("ms.plan")
+    return bool(pl) and rejected(task, "plan", pl["seq"])
+
+
+def ask_once(task, gate: str, text: str, **data: Any) -> None:
+    """Ask the user unless the same question is already waiting."""
+    if not any(g["data"].get("gate") == gate and g["data"].get("text") == text for g in pending_gates(task)):
+        task.events.append("brief", dict(data, text=text, ask=True, gate=gate))
 
 
 def delegation(task, now: Optional[float] = None) -> Optional[Dict[str, Any]]:
@@ -203,6 +233,9 @@ def require_can_try(task, lane: str) -> None:
     pg = [g for g in pending_gates(task) if g["data"].get("gate") in ("spec", "plan", "ceiling")]
     if pg and not delegation(task):
         raise Refused("unanswered gate(s): %s" % ", ".join(g["data"]["gate"] for g in pg))
+    if rejected(task, "spec") or plan_rejected(task):
+        raise Refused("the user rejected the %s; change it and ask again"
+                      % ("plan (doom ms drop --why ...)" if plan_rejected(task) else "spec"))
     bud = budget(task, lane)
     if bud["exceeded"]:
         raise Refused("budget exhausted: %s" % ", ".join(bud["exceeded"]), detail=bud)

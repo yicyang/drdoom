@@ -122,6 +122,11 @@ CONTRACT_KEYS = (
 )
 # Changing these is recorded as a goalpost move but does not invalidate measurements.
 GOALPOST_KEYS = ("goal", "metric.target", "metric.min_improve", "budget", "gates", "title")
+# What decides whether a candidate passes. Frozen with the baseline; a later change needs the user's approval
+# (gate ``rules``). Engagement patterns are not here: they belong to each lane.
+RULE_KEYS = ("metric.min_improve", "verify", "serving.max_noise", "commands.correctness", "commands.parity",
+             "commands.accuracy", "gates.engage.level", "gates.required", "gates.work", "gates.parity",
+             "gates.accuracy", "gates.suspicion")
 
 
 def normalize(task: Dict[str, Any]) -> Dict[str, Any]:
@@ -199,4 +204,11 @@ def classify_key(dotted: str) -> str:
     for k in GOALPOST_KEYS:
         if dotted == k or dotted.startswith(k + "."):
             return "goalpost"
+    for k in RULE_KEYS:
+        if dotted == k or dotted.startswith(k + "."):
+            return "rule"
     return "other"
+
+
+def rules_view(task: Dict[str, Any]) -> Dict[str, Any]:
+    return {k: util.get_path(task, k) for k in RULE_KEYS}

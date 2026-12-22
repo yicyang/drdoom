@@ -105,6 +105,25 @@ class DecideTest(DrDoomTestCase):
             self.assertEqual(d["verdict"], "accepted", n)
 
 
+class AggregateTest(unittest.TestCase):
+    """A huge gain on a tiny case must not hide a loss on the case that dominates the total."""
+
+    def _decide(self, how, weights=None):
+        c = cfg()
+        c["metric"].update(aggregate=how, weights=weights or {})
+        u = [dict(p, values=dict(p["values"], **q["values"])) for p, q in zip(
+            units([1000.0] * 4, [1050.0] * 4, key="big/lat"), units([1.0] * 4, [0.5] * 4, key="small/lat"))]
+        return verify.decide(u, "P", "C", c)
+
+    def test_sum_compares_totals(self):
+        self.assertAlmostEqual(self._decide("sum")["r"], 1001.0 / 1050.5)
+        self.assertAlmostEqual(self._decide("sum", {"small": 1000})["r"], 2000.0 / 1550.0)
+
+    def test_mean_uses_the_weights(self):
+        self.assertAlmostEqual(self._decide("mean")["r"], (1000 / 1050.0 + 2.0) / 2)
+        self.assertAlmostEqual(self._decide("mean", {"big": 3, "small": 1})["r"], (3 * 1000 / 1050.0 + 2.0) / 4)
+
+
 class RealButSmallTest(unittest.TestCase):
     def test_consistent_gain_below_min_improve(self):
         from drdoom.judge.verify import real_but_small

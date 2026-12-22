@@ -6,7 +6,7 @@ import os
 import re
 import shutil
 import time
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from drdoom import util
 from drdoom.judge import suspicion, verify
@@ -79,11 +79,12 @@ def check_oracle(task, commits: Dict[str, str]) -> List[str]:
 _PATH_TOKEN = re.compile(r"""(?<![\w{}])(/[^\s'";|&<>(){}]+)""")
 
 
-def command_files(cfg: Dict[str, Any]) -> Dict[str, Optional[str]]:
-    """sha256 of the files the measurement commands name by absolute path (bench scripts
-    outside the target repos are not covered by the oracle hashes)."""
+def command_files(cfg: Dict[str, Any], commands: Sequence[str] = ("bench", "bench_quick", "canary", "setup")
+                  ) -> Dict[str, Optional[str]]:
+    """sha256 of the files the given commands name by absolute path (scripts outside the target
+    repos are not covered by the oracle hashes)."""
     out: Dict[str, Optional[str]] = {}
-    for k in ("bench", "bench_quick", "canary", "setup"):
+    for k in commands:
         for p in _PATH_TOKEN.findall(cfg["commands"].get(k) or ""):
             # interpreters and tools (executables under bin/) belong to the environment fingerprint
             if os.path.isfile(p) and not (os.access(p, os.X_OK) and "/bin/" in p):
@@ -102,6 +103,31 @@ def check_contract(task) -> None:
         if changed:
             raise Refused("measurement files changed since freeze: %s; re-freeze with `doom freeze --refreeze`"
                           % ", ".join(changed))
+
+
+def rules_state(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """What decides whether a candidate passes: thresholds, required gates, and the checking scripts."""
+    return {"values": schema.rules_view(cfg), "files": command_files(cfg, ("correctness", "parity", "accuracy"))}
+
+
+def check_rules(task) -> None:
+    """Acceptance rules are frozen with the baseline. Changing them keeps the measurements valid, but the new
+    rules apply only after the user approved exactly them. Freezes made before this check carry no rules."""
+    base = frozen(task).get("rules")
+    now = rules_state(task.cfg)
+    h = util.hash_obj(now)
+    if not base or h == util.hash_obj(base):
+        return
+    ask = task.events.last("brief", pred=lambda e: e["data"].get("gate") == "rules" and e["data"].get("rules_hash") == h)
+    if ask and guard.approved(task, "rules", ask["seq"]):
+        return
+    if ask and guard.rejected(task, "rules", ask["seq"]):
+        raise Refused("the user rejected these acceptance rules; restore the frozen ones with doom set")
+    diff = ["%s：%s → %s" % (k, base[part].get(k), now[part].get(k)) for part in ("values", "files")
+            for k in sorted(set(base[part]) | set(now[part])) if base[part].get(k) != now[part].get(k)]
+    guard.ask_once(task, "rules", "冻结后验收规则有改动，需要你批准：" + "；".join(diff), rules_hash=h)
+    raise Refused("acceptance rules changed since freeze and need the user's approval (gate rules): %s"
+                  % "; ".join(diff))
 
 
 def milestones(task) -> List[Dict[str, Any]]:
@@ -275,6 +301,8 @@ def _unit_fn(task, arms_by_label: Dict[str, Dict[str, Any]], required: Optional[
 def freeze(task, refreeze: bool = False, units: Optional[int] = None) -> Dict[str, Any]:
     if task.events.last("freeze") and not refreeze:
         raise Refused("already frozen; use --refreeze (re-freezing is recorded and invalidates baselines)")
+    if refreeze and task.events.last("freeze"):
+        check_rules(task)
     cfg = task.cfg
     if not cfg["commands"]["bench"]:
         raise DrDoomError("commands.bench is required before freeze")
@@ -334,6 +362,7 @@ def freeze(task, refreeze: bool = False, units: Optional[int] = None) -> Dict[st
         "baseline": baseline,
         "contract_hash": schema.contract_hash(cfg),
         "command_files": command_files(cfg),
+        "rules": rules_state(cfg),
         "oracle": oracle_hashes(task, baseline),
         "invariant_hash": env_report.get("fingerprint_hash"),
         "noise_floor": noise,
@@ -524,8 +553,9 @@ def _next_n(task) -> int:
 
 
 def _dropped(task, n: int) -> bool:
-    evs = [e for e in task.events.read() if e["kind"] in ("ms.plan", "ms.drop") and e["data"].get("n") == n]
-    return bool(evs) and evs[-1]["kind"] == "ms.drop"
+    """The latest plan with this number was dropped, or closed and then revoked."""
+    evs = [e for e in task.events.filter("ms.plan", "ms.drop", "ms.revoke") if e["data"].get("n") == n]
+    return bool(evs) and evs[-1]["kind"] != "ms.plan"
 
 
 def current_plan(task) -> Optional[Dict[str, Any]]:
@@ -565,8 +595,8 @@ def plan(task, title: str, expect: Optional[float], category: Optional[str] = No
                           "[--query <terms>], then doom note --kind survey \"<reuse / adapt / nothing usable: "
                           "why>\"; or doom survey --skip --why \"...\"" % sv["reason"])
     n = (ms[-1]["n"] + 1) if ms else (0 if bootstrap else 1)
-    # dropped plans keep their number so every plan stays addressable in reports
-    dropped = [e["data"]["n"] for e in task.events.filter("ms.drop")]
+    # dropped and revoked plans keep their number so every plan stays addressable in reports
+    dropped = [e["data"]["n"] for e in task.events.filter("ms.drop", "ms.revoke")]
     if dropped:
         n = max(n, max(dropped) + 1)
     nf = frozen(task)["noise_floor"] or 0.0
@@ -627,10 +657,17 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
     pl = current_plan(task)
     if not pl:
         raise Refused("no planned milestone (doom ms plan)")
+    if task.stopped():
+        raise Refused("task is stopped (steer --stop)")
+    if guard.plan_rejected(task):
+        raise Refused("the user rejected this plan; doom ms drop --why \"...\" and plan something else")
+    if guard.rejected(task, "spec"):
+        raise Refused("the user rejected the spec; change it and ask again")
     pend = [g for g in guard.pending_gates(task) if g["data"].get("gate") in ("plan", "spec")]
     if pend and not guard.delegation(task):
         raise Refused("plan gate not answered yet")
     check_contract(task)
+    check_rules(task)
     cfg = task.cfg
     fr = frozen(task)
     info = lane_info(task, lane)
@@ -737,7 +774,7 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
         inc = verify.decide(pooled, "P", "C", cfg, primary=_primary(task), max_noise=max_noise,
                             expected_blocks=blocks)
         inc.update(verify_id=vid, key=key, kind="inc", arms=["P", "C"], design=letters, n=pl["n"],
-                   pooled_from=[p["data"]["verify_id"] for p in prior])
+                   pooled_from=[p["data"]["verify_id"] for p in prior], settings=verify.settings(cfg, max_noise))
         task.events.append("verify", inc, lane=lane)
         cumd = None
         if three:
@@ -745,7 +782,8 @@ def prep(task, lane: str, *, cum: Optional[bool] = None, force: bool = False,
                                  expected_blocks=blocks)
             cumd.update(verify_id=vid + "#cum", units_from=vid, n=pl["n"],
                         key=verify.verify_key(arms["C"]["identity"], fr["contract_hash"], "cum"),
-                        kind="cum", arms=["F", "C"], design=letters, measured=True)
+                        kind="cum", arms=["F", "C"], design=letters, measured=True,
+                        settings=verify.settings(cfg, max_noise))
             task.events.append("verify", cumd, lane=lane)
         gates_res.append(g_engage.evaluate(units, "P", "C", cfg))
         gates_res.append(g_work.evaluate(units, "P", "C", cfg))
@@ -920,6 +958,7 @@ def regate(task, lane: str, n: Optional[int] = None, accuracy: bool = False) -> 
     prep_out = last_prep(task, n) if n is not None else None
     if not prep_out:
         raise Refused("no official verification to re-gate (doom ms prep first)")
+    check_rules(task)
     patterns = lane_info(task, lane).get("engage") or task.cfg["gates"]["engage"].get("log_patterns") or []
     if not patterns:
         raise Refused("lane %s has no engagement evidence patterns (doom lane set %s --engage <regex>)"
@@ -979,19 +1018,35 @@ def regate(task, lane: str, n: Optional[int] = None, accuracy: bool = False) -> 
 
 
 def review(task, n: int, reviewer: str, findings: str, outcome: Optional[str] = None) -> Dict[str, Any]:
-    data = {"n": n, "reviewer": reviewer, "findings": findings, "outcome": outcome}
+    """Record a review of the latest verification of M<n>; it says nothing about later ones."""
+    vid = (last_prep(task, n) or {}).get("verify_id")
+    data = {"n": n, "reviewer": reviewer, "findings": findings, "outcome": outcome, "verify_id": vid}
     task.events.append("ms.review", data)
     if outcome:
         g = g_review.record(outcome, findings, reviewer)
-        task.events.append("gate", dict(g, level=task.cfg["metric"]["level"]))
+        task.events.append("gate", dict(g, level=task.cfg["metric"]["level"], verify_id=vid))
     return data
 
 
-def _review_ok(task, n: int, prep_out: Dict[str, Any]) -> bool:
-    if not any(g["gate"] == "review" for g in prep_out["gates"]):
-        return True
-    ev = task.events.last("ms.review", pred=lambda e: e["data"]["n"] == n and e["data"].get("outcome"))
-    return bool(ev and ev["data"]["outcome"] in ("second-order", "confirmed"))
+def _prep_seq(task, prep_out: Dict[str, Any]) -> int:
+    ev = task.events.last("ms.prep", pred=lambda e: e["data"].get("verify_id") == prep_out.get("verify_id"))
+    return ev["seq"] if ev else -1
+
+
+def _last_review(task, n: int, prep_out: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The latest review of this verification. Reviews recorded without a verify_id count if they came after it."""
+    vid, seq = prep_out.get("verify_id"), _prep_seq(task, prep_out)
+    ev = task.events.last("ms.review", pred=lambda e: e["data"]["n"] == n and e["data"].get("outcome") and (
+        e["data"]["verify_id"] == vid if e["data"].get("verify_id") else e["seq"] > seq))
+    return ev["data"] if ev else None
+
+
+def review_state(task, n: int, prep_out: Dict[str, Any]) -> str:
+    """ok | missing (required, not done) | rejected. A negative review blocks even if none was required."""
+    rv = _last_review(task, n, prep_out)
+    if rv and rv["outcome"] not in ("second-order", "confirmed"):
+        return "rejected"
+    return "ok" if rv or not any(g["gate"] == "review" for g in prep_out["gates"]) else "missing"
 
 
 def close(task, n: Optional[int], what: str, why: str, next_step: Optional[str], terminal: bool = False,
@@ -1021,24 +1076,30 @@ def close(task, n: Optional[int], what: str, why: str, next_step: Optional[str],
             raise Refused("M%d verdict is %r (%s); only 'accepted' can close a performance milestone" % (
                 n, inc.get("verdict"), inc.get("reason", "")))
         regress = [c for c in inc.get("regress_cases", [])]
-        if regress and not task.events.last("decide", pred=lambda e: e["data"].get("gate") == "regress-M%d" % n):
-            task.events.append("brief", {"text": "M%d 有 case 回退：%s" % (n, [c["key"] for c in regress]),
-                                         "ask": True, "gate": "regress-M%d" % n})
-            raise Refused("per-case regression needs a human decision (gate regress-M%d)" % n)
-        remaining = [g for g in prep_out["blocking"]
-                     if not (g["gate"] == "review" and _review_ok(task, n, prep_out))]
+        gate = "regress-M%d" % n
+        since = _prep_seq(task, prep_out)
+        if regress and guard.rejected(task, gate, since):
+            raise Refused("the user did not accept the per-case regression of M%d" % n)
+        if regress and not guard.approved(task, gate, since):
+            guard.ask_once(task, gate, "M%d 有 case 回退：%s" % (n, [c["key"] for c in regress]))
+            raise Refused("per-case regression needs a human decision (gate %s)" % gate)
+        rv_state = review_state(task, n, prep_out)
+        remaining = [g for g in prep_out["blocking"] if g["gate"] != "review"]
         if remaining:
             raise Refused("blocking gates: %s" % ", ".join("%s=%s" % (g["gate"], g["result"]) for g in remaining))
-        if not _review_ok(task, n, prep_out):
+        if rv_state == "missing":
             raise Refused("independent review required before close (doom ms review --outcome ...)")
+        if rv_state == "rejected":
+            raise Refused("the latest independent review rejected this result; fix it and run doom ms prep again")
+        check_rules(task)
         commits = prep_out["candidate"]
         verdict = inc["verdict"]
         env = prep_out.get("env", {})
     if prep_out:
-        rv = task.events.last("gate", pred=lambda e: e["data"].get("gate") == "review")
+        rv = _last_review(task, n, prep_out)
         if rv and any(g["gate"] == "review" for g in prep_out["gates"]):
-            prep_out = dict(prep_out, gates=[(dict(rv["data"]) if g["gate"] == "review" else g)
-                                             for g in prep_out["gates"]])
+            rg = g_review.record(rv["outcome"], rv["findings"], rv["reviewer"])
+            prep_out = dict(prep_out, gates=[rg if g["gate"] == "review" else g for g in prep_out["gates"]])
     head = task.events.head()
     tag = "%s-M%d" % (task.id, n)
     card = card_mod.render(task, n=n, title=pl["title"], what=what, why=why, plan=pl, prep=prep_out,
@@ -1073,16 +1134,14 @@ def push(task, n: Optional[int] = None) -> Dict[str, Any]:
     mode = task.cfg["git"]["push"]
     if mode == "never":
         raise Refused("this task does not push (git.push=never); milestones stay as local tags")
-    spec_ok = bool(task.cfg["git"].get("url")) and task.events.last(
-        "decide", pred=lambda e: e["data"].get("gate") == "spec")
+    spec_ok = bool(task.cfg["git"].get("url")) and guard.approved(task, "spec")
     if mode == "spec" and not spec_ok:
         raise Refused("push target comes from the spec, but the spec gate is not answered yet")
     if mode in ("ask", "first-ask") and not spec_ok:
-        ok = task.events.last("decide", pred=lambda e: e["data"].get("gate") == "push")
-        if not ok:
-            if not any(g["data"].get("gate") == "push" for g in guard.pending_gates(task)):
-                task.events.append("brief", {"text": "推送前需要确认远端 URL 和分支（gate push）", "ask": True,
-                                             "gate": "push"})
+        if guard.rejected(task, "push"):
+            raise Refused("the user rejected pushing; milestones stay as local tags")
+        if not guard.approved(task, "push"):
+            guard.ask_once(task, "push", "推送前需要确认远端 URL 和分支（gate push）")
             raise Refused("push target not confirmed (gate push)")
     manifest_p = task.path("milestones", "M%d" % m["n"], "publish.json")
     man = util.read_json(manifest_p, None) or {"n": m["n"], "tag": m["tag"], "repos": {}}
@@ -1114,20 +1173,36 @@ def drop(task, n: Optional[int] = None, why: str = "") -> Dict[str, Any]:
     return {"dropped": pl["n"]}
 
 
-def revoke(task, remote_ok: bool = False) -> Dict[str, Any]:
+def revoke(task) -> Dict[str, Any]:
+    """Undo the last closed milestone. If it was pushed, the user must approve first; then the remote tag is
+    deleted and the remote branch moved back, unless somebody pushed on top of it."""
     ms = milestones(task)
     if not ms:
         raise Refused("no closed milestone to revoke")
     m = ms[-1]
-    pushed = task.events.last("ms.push", pred=lambda e: e["data"]["n"] == m["n"] and e["data"].get("complete"))
-    if pushed and not remote_ok:
-        if not task.events.last("decide", pred=lambda e: e["data"].get("gate") == "revoke-remote"):
-            task.events.append("brief", {"text": "M%d 已推送，撤回需要覆盖远端（gate revoke-remote）" % m["n"],
-                                         "ask": True, "gate": "revoke-remote"})
-            raise Refused("M%d was pushed; overwriting the remote needs approval (gate revoke-remote)" % m["n"])
     prev = ms[-2]["commits"] if len(ms) > 1 else frozen(task)["baseline"]
+    manifest_p = task.path("milestones", "M%d" % m["n"], "publish.json")
+    man = util.read_json(manifest_p, None) or {"repos": {}}
+    pushed = {name: st for name, st in man["repos"].items()
+              if st.get("status") != "revoked" and "ok" in (st.get("detail") or {}).values()}
+    if pushed:
+        last_push = task.events.last("ms.push", pred=lambda e: e["data"]["n"] == m["n"])
+        since = last_push["seq"] if last_push else -1
+        if guard.rejected(task, "revoke-remote", since):
+            raise Refused("the user rejected overwriting the remote; M%d stays" % m["n"])
+        if not guard.approved(task, "revoke-remote", since):
+            guard.ask_once(task, "revoke-remote", "M%d 已推送，撤回需要覆盖远端分支并删除远端 tag：%s（gate revoke-remote）" % (
+                m["n"], "，".join("%s %s" % (st["remote"], st["branch"]) for st in pushed.values())))
+            raise Refused("M%d was pushed; overwriting the remote needs approval (gate revoke-remote)" % m["n"])
+        paths = {r["name"]: r["path"] for r in task.target_repos()}
+        for name, st in pushed.items():
+            res = gitops.unpush(paths[name], st["remote"], st["branch"], m["tag"], m["commits"][name], prev[name])
+            if res != "ok":
+                raise Refused("could not take back %s %s: %s" % (st["remote"], st["branch"], res))
+            st["status"] = "revoked"
+            util.write_json(manifest_p, man)
     for r in task.target_repos():
         gitops.git(r["path"], "tag", "-d", m["tag"], check=False)
         gitops.git(r["path"], "branch", "-f", "drdoom/%s/milestones" % task.id, prev[r["name"]])
-    task.events.append("ms.revoke", {"n": m["n"], "tag": m["tag"], "remote_ok": remote_ok})
-    return {"revoked": m["n"]}
+    task.events.append("ms.revoke", {"n": m["n"], "tag": m["tag"], "remote": sorted(pushed)})
+    return {"revoked": m["n"], "remote": sorted(pushed)}
