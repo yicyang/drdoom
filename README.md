@@ -6,6 +6,7 @@
 </p>
 
 <p align="center">
+  <img alt="Status: experimental" src="https://img.shields.io/badge/status-experimental-d9822b?style=for-the-badge&labelColor=101a12">
   <img alt="Python 3.8+" src="https://img.shields.io/badge/python-3.8%2B-0b0f0c?style=for-the-badge&logo=python&logoColor=39ff88&labelColor=101a12">
   <img alt="stdlib only" src="https://img.shields.io/badge/deps-stdlib_only-0b0f0c?style=for-the-badge&labelColor=101a12&color=1f6f3f">
   <img alt="AMD Instinct" src="https://img.shields.io/badge/AMD_Instinct-MI300X%20%7C%20MI308X%20%7C%20MI355X-0b0f0c?style=for-the-badge&logo=amd&logoColor=39ff88&labelColor=101a12">
@@ -28,6 +29,13 @@
   <a href="#4-using-it-from-the-terminal-optional">Commands</a> ·
   <a href="#6-layout">Layout</a>
 </p>
+
+> [!WARNING]
+> **Experimental project.** DrDoom is a personal research prototype, not an official AMD product, and not ready for production use.
+> - Commands, configuration and data formats can change without notice.
+> - It has been tried on a small number of tasks, on MI308X only. The gains reported here belong to those workloads and machines; measure again before relying on them.
+> - Self-improvement (`doom evolve`) is at an early stage: there is not yet enough data to show that DrDoom gets better over time.
+> - It lets AI agents change code and run commands. Use it in an isolated environment, and review every change before merging.
 
 ---
 
