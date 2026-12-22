@@ -41,6 +41,9 @@ def run_serving_unit(task, arm, seed, lease_env=None, gpus=None, required=None):
     ad = Adapter(cfg, run_dir, env=env, gpus=gpus)
     launch = cmd_adapter.substitute(s["launch"], arm)
     bench = cmd_adapter.substitute(s.get("bench") or task.cfg["commands"]["bench"], arm)
+    # same record as `doom run`: liveness and revive can see that this unit is still being measured
+    util.write_text(os.path.join(run_dir, "owner.pid"), "%d\n" % os.getpid())
+    util.write_text(os.path.join(run_dir, "cmd.txt"), bench + "\n")
     u = ad.unit(launch, bench)
     for phys in (u.get("lifecycle") or {}).get("tainted", []) or []:
         lease_mod.set_tainted(str(phys), "device not released after server stop (%s)" % task.id)

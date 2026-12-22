@@ -160,6 +160,80 @@ class TestNotify(unittest.TestCase):
             drop_scratch(home)
 
 
+class TestServeWithoutToken(HomeCase):
+    """The default setup: no serve_token. Only this dashboard's own page may post instructions."""
+
+    def setUp(self):
+        super().setUp()
+        from drdoom.cockpit import serve
+
+        self.t = make_task()
+        self.t.mkdir("runs", "r1")
+        with open(self.t.path("runs", "r1", "stdout.log"), "w") as f:
+            f.write("private log")
+        self.srv = serve.make_server("127.0.0.1", 0, token="")
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        super().tearDown()
+
+    def req(self, method, path, body=None, **headers):
+        import http.client
+
+        c = http.client.HTTPConnection("127.0.0.1", self.srv.server_address[1], timeout=10)
+        c.request(method, path, body=body, headers={k.replace("_", "-"): v for k, v in headers.items()})
+        r = c.getresponse()
+        return r.status, r.read().decode()
+
+    def test_other_sites_cannot_steer_or_read(self):
+        form = {"Content_Type": "application/x-www-form-urlencoded"}
+        body = "task=%s&text=hi" % self.t.id
+        self.assertEqual(self.req("POST", "/steer", body, **form)[0], 403)                      # no csrf value
+        good = body + "&csrf=" + self.srv.csrf
+        self.assertEqual(self.req("POST", "/steer", good, Origin="http://evil.example", **form)[0], 403)
+        self.assertEqual(self.req("POST", "/steer", good, Host="evil.example", **form)[0], 403)
+        self.assertEqual(self.req("GET", "/", Host="evil.example")[0], 403)                     # DNS rebinding
+        self.assertIsNone(self.t.events.last("steer"))
+        self.assertIn(self.srv.csrf, self.req("GET", "/task/" + self.t.id)[1])
+        self.assertEqual(self.req("POST", "/steer", good, **form)[0], 303)
+        self.assertEqual(self.t.events.last("steer")["data"]["text"], "hi")
+
+    def test_dot_dot_does_not_leave_the_viewable_directories(self):
+        self.t.mkdir("reports")
+        for p in ("runs/r1/stdout.log", "reports/../runs/r1/stdout.log", "reports/%2e%2e/runs/r1/stdout.log"):
+            self.assertEqual(self.req("GET", "/task/%s/r/%s" % (self.t.id, p))[0], 404, p)
+
+
+class TestRevivePids(HomeCase):
+    def test_live_owner_or_agent_blocks_a_second_agent(self):
+        import subprocess
+
+        from drdoom.cockpit import revive
+
+        t = make_task()
+        d = t.mkdir("runs", "r9")
+        for name, text in (("cmd.txt", "x"), ("owner.pid", str(os.getpid()))):
+            with open(os.path.join(d, name), "w") as f:
+                f.write(text)
+        late = time.time() + 10 ** 6
+        self.assertEqual(revive.task_state(t, {}, late)["open_run"], "r9")   # far past the timeout, still owned
+        with open(os.path.join(d, "owner.pid"), "w") as f:
+            f.write("999999999")
+        self.assertIsNone(revive.task_state(t, {}, late)["open_run"])
+        p = subprocess.Popen(["sleep", "60"])
+        try:
+            rec = {"revives": [{"ts": 1, "progress_seq": 0, "pid": p.pid, "pid_start": revive._proc_start(p.pid)}]}
+            st = revive.task_state(t, rec, late)
+            self.assertEqual((st["agent_pid"], revive.decide(st)["action"]), (p.pid, "skip"))
+        finally:
+            p.kill()
+        st = revive.task_state(t, rec, late)  # exited but not reaped: a zombie is not a working agent
+        self.assertIsNone(st["agent_pid"])
+        p.wait()
+
+
 class TestReviveDecide(unittest.TestCase):
     BASE = {"state": "loop", "stopped": False, "pending": [], "open_run": None, "idle_min": 90.0, "revives_24h": 0,
             "no_progress": 0}

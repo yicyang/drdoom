@@ -915,8 +915,8 @@ def cmd_extract(a, out: Out) -> None:
     parent.events.append("extract", {"child": child.id, "shapes": cfg.get("workload"), "bench": a.bench})
     learned = _learned(child, child.cfg.get("goal") or a.child, "extract")
     out.emit({"child": child.id, "dir": child.dir, "learned": learned},
-             "已抽出子任务 %s；子任务完成后用 doom overlay apply <name> --type worktree --env <repo>=<child-wt>"
-             " 回填到父任务的 lane，并按父任务的主验收层级重新验收" % child.id + _learned_text(learned))
+             "已抽出子任务 %s；子任务完成后，在父任务里 doom lane new <lane>，把子任务的提交（tag %s-M<n>）"
+             " cherry-pick 进该 lane 的 worktree，再按父任务的主验收层级重新验收" % (child.id, child.id) + _learned_text(learned))
 
 
 def cmd_prompt(a, out: Out) -> None:

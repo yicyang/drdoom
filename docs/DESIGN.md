@@ -13,7 +13,7 @@ drdoom/
   recon/    survey（社区实现复用调研） kb（经验卡、信任等级） preflight（环境指纹）
             profile/（model torch_trace rocprof load steps） triage/（analyzers rules ladder render） hw/（table calibrate isa）
   lab/      gitops（多仓库 worktree / 快照 / tag / 推送） lease（GPU 租约） machine（遥测 / canary / 污染规则）
-            runner（进程组 / 超时 / 环境） overlay（env / file-deploy / worktree / pymod） adapters/（cmd；serving/{base,sglang}）
+            runner（进程组 / 超时 / 环境） overlay（env / file-deploy / pymod） adapters/（cmd；serving/{base,sglang}）
   judge/    verify（块设计、A/A 对照、符号检验、采样上限） gates/（correctness engage parity accuracy review） audit（重算判定）
   ship/     card（里程碑卡） learn final entry svg html（报告）
   evolve/   history calibrate distill friction replay（worker） admit metrics（跨任务学习与自改准入）

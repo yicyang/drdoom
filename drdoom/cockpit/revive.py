@@ -58,6 +58,8 @@ def decide(st: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> Dict[str
     if st.get("open_run"):
         return {"action": "skip", "reason": "doom run %s 还在跑" % (st["open_run"] if isinstance(st["open_run"], str) else ""),
                 "notify": False}
+    if st.get("agent_pid"):
+        return {"action": "skip", "reason": "上次续跑的 agent（pid %s）还在运行，不再启动第二个" % st["agent_pid"], "notify": False}
     idle = float(st.get("idle_min") or 0.0)
     if idle < float(c["idle_min"]):
         return {"action": "skip", "reason": "最后活动在 %.0f 分钟前（< %.0f）" % (idle, float(c["idle_min"])), "notify": False}
@@ -81,6 +83,21 @@ def no_progress_streak(revives: List[Dict[str, Any]], progress_seq: int) -> int:
 
 
 # ---------------------------------------------------------------- state from a task
+def _proc_start(pid: int) -> Optional[str]:
+    """Start time of a live, non-zombie process (distinguishes a reused pid)."""
+    try:
+        with open("/proc/%d/stat" % pid) as f:
+            fields = f.read().rsplit(")", 1)[1].split()
+    except (OSError, IndexError):
+        return None
+    return None if fields[0] in ("Z", "X") else fields[19]
+
+
+def pid_running(pid: int, start: Optional[str] = None) -> bool:
+    now = _proc_start(pid)
+    return now is not None and (start is None or now == start)
+
+
 def _open_run(events: List[Dict[str, Any]], now: float, grace: float, default_timeout: float,
               runs_dir: Optional[str] = None) -> Optional[str]:
     """An open ``doom run`` that is not yet lost (age <= timeout + grace).
@@ -91,6 +108,11 @@ def _open_run(events: List[Dict[str, Any]], now: float, grace: float, default_ti
         for rid in sorted(os.listdir(runs_dir)):
             cmd = os.path.join(runs_dir, rid, "cmd.txt")
             if os.path.isfile(cmd) and not os.path.exists(os.path.join(runs_dir, rid, "meta.json")):
+                owner = util.read_text(os.path.join(runs_dir, rid, "owner.pid")).strip()
+                if owner.isdigit():  # the doom process that owns the run decides, however long it takes
+                    if pid_running(int(owner)):
+                        return rid
+                    continue
                 if now - os.path.getmtime(cmd) <= default_timeout + grace:
                     return rid
     ended = {(e.get("data") or {}).get("run_id") for e in events if e.get("kind") == "run"}
@@ -117,7 +139,9 @@ def task_state(task, rec: Optional[Dict[str, Any]] = None, now: Optional[float] 
     last = max([float(e.get("ts") or 0) for e in events] + [float(r.get("ts") or 0) for r in rec.get("revives", [])] + [0.0])
     progress_seq = max([int(e.get("seq") or 0) for e in events if e.get("kind") in PROGRESS_KINDS] + [0])
     revives = rec.get("revives", [])
+    prev = revives[-1] if revives else {}
     return {
+        "agent_pid": prev.get("pid") if prev.get("pid_start") and pid_running(int(prev["pid"]), prev["pid_start"]) else None,
         "state": v.state,
         "stopped": task.stopped(),
         "pending": v.pending_gates(),
@@ -277,7 +301,7 @@ def default_runner(cmd: List[str], cwd: str, log_path: str) -> Dict[str, Any]:
     log = open(log_path, "ab")
     p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                          start_new_session=True)
-    return {"pid": p.pid}
+    return {"pid": p.pid, "pid_start": _proc_start(p.pid)}
 
 
 def tick(task_id: str, now: Optional[float] = None, runner: Optional[Runner] = None,
@@ -301,6 +325,7 @@ def tick(task_id: str, now: Optional[float] = None, runner: Optional[Runner] = N
         log = os.path.join(state_dir(), "%s.log" % task_id)
         res = (runner or default_runner)(cmd, task.dir, log)
         rec["revives"].append({"ts": now, "progress_seq": st["progress_seq"], "pid": (res or {}).get("pid"),
+                               "pid_start": (res or {}).get("pid_start"),
                                "runtime": rec.get("runtime"), "argv0": cmd[0]})
         d = dict(d, cmd=cmd, launch=res)
     elif d["action"] == "stop":

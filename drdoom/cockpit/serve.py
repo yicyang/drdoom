@@ -2,7 +2,9 @@
 
 Pages: ``/`` task list; ``/task/<id>`` state, pending gates, waiting reasons, milestones, verify verdicts
 with A/B dot plots, reports, recent events; ``/task/<id>/r/<path>`` renders Markdown under the task dir
-(SVG/HTML served as-is). ``POST /steer`` appends a ``steer`` event (needs ``serve_token`` when configured).
+(SVG/HTML served as-is). ``POST /steer`` appends a ``steer`` event, which agents act on, so it must come
+from this dashboard: the Host must be ours (config ``serve_hosts`` adds names, e.g. a tunnel), a browser Origin
+must match it, and a form carries a per-process csrf value (or ``serve_token`` when configured).
 Binds 127.0.0.1 by default. All numbers come from ``events.jsonl``.
 """
 from __future__ import annotations
@@ -10,8 +12,10 @@ from __future__ import annotations
 import glob
 import hmac
 import html
+import ipaddress
 import json
 import os
+import secrets
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, List, Optional
@@ -80,7 +84,25 @@ class _Handler(BaseHTTPRequestHandler):
         except DrDoomError:
             return None
 
+    def _host_ok(self) -> bool:
+        """Refuse foreign Host names: DNS rebinding would make this server same-origin with another site.
+        IP literals cannot be rebound."""
+        name = urllib.parse.urlsplit("//" + (self.headers.get("Host") or "")).hostname or ""
+        if name in self.server.allowed_hosts:  # type: ignore[attr-defined]
+            return True
+        try:
+            ipaddress.ip_address(name)
+            return True
+        except ValueError:
+            return False
+
+    def _same_origin(self) -> bool:
+        origin = self.headers.get("Origin")
+        return not origin or urllib.parse.urlsplit(origin).netloc == (self.headers.get("Host") or "")
+
     def do_GET(self) -> None:
+        if not self._host_ok():
+            return self._send(403, "unknown Host (config serve_hosts)", "text/plain; charset=utf-8")
         path = urllib.parse.urlparse(self.path).path
         parts = [urllib.parse.unquote(p) for p in path.split("/") if p]
         try:
@@ -103,6 +125,8 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(500, H.page("error", "<pre>%s</pre>" % e(repr(ex))))
 
     def do_POST(self) -> None:
+        if not self._host_ok() or not self._same_origin():
+            return self._send(403, "cross-site request refused", "text/plain; charset=utf-8")
         path = urllib.parse.urlparse(self.path).path
         if path != "/steer":
             return self._send(404, "not found", "text/plain")
@@ -121,6 +145,8 @@ class _Handler(BaseHTTPRequestHandler):
         if want and not hmac.compare_digest(str(want), got):
             return self._send(403, json.dumps({"error": "bad token"}) if is_json else H.page("forbidden", "<p>token 不对</p>"),
                               "application/json" if is_json else "text/html; charset=utf-8")
+        if not want and not is_json and not hmac.compare_digest(self.server.csrf, str(form.get("csrf") or "")):  # type: ignore[attr-defined]
+            return self._send(403, H.page("forbidden", "<p>页面已过期，请刷新后重试</p>"))
         t = self._task(str(form.get("task") or ""))
         text = str(form.get("text") or "").strip()
         if t is None or not text:
@@ -216,15 +242,17 @@ class _Handler(BaseHTTPRequestHandler):
         # steer
         tok = '<input name="token" type="password" placeholder="serve_token"> ' if self.server.token else ""  # type: ignore[attr-defined]
         b.append('<h2>steer</h2><form method="post" action="/steer"><input type="hidden" name="task" value="%s">'
+                 '<input type="hidden" name="csrf" value="%s">'
                  '<textarea name="text" rows="3" cols="80" placeholder="给编排者的指示"></textarea><br>%s'
                  '<label><input type="checkbox" name="stop" value="1"> 停止任务</label> <button type="submit">发送</button></form>'
-                 % (e(t.id, quote=True), tok))
+                 % (e(t.id, quote=True), self.server.csrf, tok))  # type: ignore[attr-defined]
         return H.page("%s · DrDoom" % t.id, "\n".join(b), refresh=60)
 
     def file_page(self, t, rel: str) -> None:
         rel = rel.strip("/")
         full = os.path.realpath(t.path(rel))
         base = os.path.realpath(t.dir)
+        rel = os.path.relpath(full, base)  # what is really opened, after ".." and links
         top = rel.split("/")[0]
         if not full.startswith(base + os.sep) or not (top in VIEWABLE_DIRS or rel in VIEWABLE_FILES) or not os.path.isfile(full):
             return self._send(404, H.page("not found", "<p>不可查看：%s</p>" % e(rel)))
@@ -255,6 +283,9 @@ def make_server(host: str = "127.0.0.1", port: int = 0, home: Optional[str] = No
         except Exception:
             token = ""
     srv.token = token  # type: ignore[attr-defined]
+    srv.csrf = secrets.token_urlsafe(24)  # type: ignore[attr-defined]
+    extra = config.load().get("serve_hosts") or []
+    srv.allowed_hosts = {"localhost", host} | set([extra] if isinstance(extra, str) else extra)  # type: ignore[attr-defined]
     return srv
 
 

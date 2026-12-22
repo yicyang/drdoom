@@ -78,6 +78,7 @@ JSONL_METRICS = [
     "request_throughput", "input_throughput", "output_throughput", "total_throughput",
     "median_e2e_latency_ms", "median_ttft_ms", "median_tpot_ms", "median_itl_ms",
 ]
+WORK_KEYS = ["completed", "total_output_tokens"]
 
 _FLAG_RE = re.compile(r"(?:^|[\s,\[(|{])(--[A-Za-z0-9][A-Za-z0-9_-]*)")
 _FLAG_CACHE: Dict[Tuple[Any, ...], Set[str]] = {}
@@ -238,6 +239,39 @@ def _pid_of(entry: Any) -> Optional[int]:
         return None
 
 
+def _last_record(text: str, jsonl_text: str, keys: Sequence[str]) -> Optional[Dict[str, Any]]:
+    """The last JSON object with one of ``keys``: from the client's output file, else from its console."""
+    for src in (jsonl_text, text):
+        rec = None
+        for line in (src or "").splitlines():
+            line = line.strip()
+            if line.startswith("{"):
+                try:
+                    obj = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(obj, dict) and any(k in obj for k in keys):
+                    rec = obj
+        if rec is not None:
+            return rec
+    return None
+
+
+def parse_bench_work(text: str, case: str, jsonl_text: str = "", default_metric: str = "value"
+                     ) -> Tuple[Dict[str, float], Dict[str, Dict[str, Any]]]:
+    """(work counters, declared intensity) of one bench run. DD_WORK lines win; else the request and token
+    counts SGLang's client reports, so a server that drops requests is caught without extra setup."""
+    from drdoom.ledger import protocol
+
+    res = protocol.parse(text)
+    work = protocol.unit_work(res)
+    if not work:
+        rec = _last_record(text, jsonl_text, WORK_KEYS) or {}
+        work = {"%s/%s" % (case, k): float(rec[k]) for k in WORK_KEYS
+                if isinstance(rec.get(k), (int, float)) and not isinstance(rec.get(k), bool)}
+    return work, protocol.unit_intensity(res, default_metric)
+
+
 def parse_bench_output(text: str, case: str, jsonl_text: str = "", default_metric: str = "value",
                        rank_agg: str = "max") -> Dict[str, float]:
     """DD_METRIC lines win; else the last SGLang JSONL record; else the console summary."""
@@ -247,27 +281,11 @@ def parse_bench_output(text: str, case: str, jsonl_text: str = "", default_metri
     if res.metrics:
         vals, _errs = protocol.unit_values(res, default_metric, rank_agg)
         return vals
-    for src in (jsonl_text, text):
-        rec = None
-        for line in (src or "").splitlines():
-            line = line.strip()
-            if not line.startswith("{"):
-                continue
-            try:
-                obj = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(obj, dict) and any(k in obj for k in JSONL_METRICS):
-                rec = obj
-        if rec is not None:
-            out = {}
-            for k in JSONL_METRICS:
-                v = rec.get(k)
-                if isinstance(v, (int, float)) and not isinstance(v, bool):
-                    out["%s/%s" % (case, k)] = float(v)
-            if out:
-                return out
-    out = {}
+    rec = _last_record(text, jsonl_text, JSONL_METRICS) or {}
+    out = {"%s/%s" % (case, k): float(rec[k]) for k in JSONL_METRICS
+           if isinstance(rec.get(k), (int, float)) and not isinstance(rec.get(k), bool)}
+    if out:
+        return out
     for pat, name in CONSOLE_METRICS:
         m = re.search(pat, text, re.M)
         if m:
@@ -638,7 +656,9 @@ class ServingAdapter:
             jsonl = self._read_range(out_file, out_off, os.path.getsize(out_file))
         values = parse_bench_output(text, case, jsonl, str(self.cfg.get("default_metric") or "value"),
                                     str(self.cfg.get("rank_agg") or "max"))
+        work, intensity = parse_bench_work(text, case, jsonl, str(self.cfg.get("default_metric") or "value"))
         self.last_bench = {"rc": rc, "timed_out": timed_out, "duration_s": round(dur, 3), "log": log,
+                           "work": work, "intensity": intensity,
                            "jit_in_window": jit[:20], "values": values}
         return values
 
@@ -725,6 +745,7 @@ class ServingAdapter:
         timed = int(self.cfg["timed"] if timed is None else timed)
         lc: Dict[str, Any] = {"ready_s": None, "outcome": None, "tainted": [], "benches": []}
         res: Dict[str, Any] = {"status": "error", "void_reason": None, "error": None, "values": {},
+                               "work": {}, "intensity": {},
                                "log": None, "lifecycle": lc}
         if self.cfg.get("dry_run"):
             problems = self.dry_run(launch_cmd)
@@ -765,6 +786,9 @@ class ServingAdapter:
                     return res
                 if is_timed:
                     runs.append(vals)
+                    for k, v in b["work"].items():
+                        res["work"][k] = res["work"].get(k, 0.0) + v
+                    res["intensity"].update(b["intensity"])
                     jit_hits += b["jit_in_window"]
             keys = sorted({k for r in runs for k in r})
             res["values"] = {k: util.median([r.get(k) for r in runs]) for k in keys}

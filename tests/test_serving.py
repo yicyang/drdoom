@@ -217,6 +217,16 @@ class TestStopRelease(Base):
         self.assertEqual(st["tainted"], [])
 
 
+class TestBenchWork(unittest.TestCase):
+    def test_counters_come_from_dd_work_or_the_client_record(self):
+        from drdoom.lab.adapters.serving.base import parse_bench_work
+
+        rec = '{"completed": 16, "total_output_tokens": 4096, "request_throughput": 1.5}'
+        self.assertEqual(parse_bench_work("noise", "c1", rec)[0], {"c1/completed": 16.0, "c1/total_output_tokens": 4096.0})
+        self.assertEqual(parse_bench_work("DD_WORK case=c1 key=completed value=8", "c1", rec)[0], {"c1/completed": 8.0})
+        self.assertEqual(parse_bench_work("nothing", "c1")[0], {})
+
+
 class TestUnit(Base):
     def test_unit_values_median(self):
         a = self.make("ready", env={"FAKE_SPEED": "2"})
