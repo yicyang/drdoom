@@ -37,6 +37,9 @@ def status(a, out) -> None:
               "预测校准回测（留一任务，%d 次）：原预测误差 %s，修正后 %s → %s" % (
                   bt["n"], _pct(bt["mae_raw"]), _pct(bt["mae_calibrated"]),
                   "可用于提醒" if bt["trusted"] else "暂不可信，只作参考")]
+    lp = s["loop"]
+    lines += ["闭环：经验已处理 %d/%d 条；推荐过的经验卡已评价 %d/%d 张次；%d 张卡已进入 skill" % (
+        lp["settled"], lp["lessons"], lp["graded"], lp["suggested"], lp["promoted"])]
     names = {"first_verdict_h": "首个结论（小时）", "blind_error": "盲测预测误差", "friction": "摩擦次数", "asked": "问人次数"}
     for k, t in s["trends"].items():
         lines.append("%s：%s" % (names[k], "前半 %.3g → 后半 %.3g（%d 个任务，任务难度不同，只作线索）" % (
@@ -59,7 +62,8 @@ def recall_text(hits: List[Dict[str, Any]]) -> str:
     if not hits:
         return ""
     return "以前失败过的相似尝试（先看原因，条件变了才值得重试）：\n" + "\n".join(
-        "- %s#%s：%s" % (h["task"], h["seq"], h["text"][:160]) for h in hits)
+        "- %s#%s（%s）：%s" % (h["task"], h["seq"], "官方验收" if h["grade"] == "paired" else "agent 自述，先核实",
+                            h["text"][:160]) for h in hits)
 
 
 def show_friction(a, out) -> None:
@@ -96,7 +100,11 @@ def distill(a, out) -> None:
         for c in r["ungraded_cards"]:
             lines.append("- 经验卡 %s 推荐给了 %s，还没有评价：doom kb attest %s --outcome "
                          "confirm|refute|misleading|not-applicable --note ... -t %s" % (c, t, c, t))
-    lines += ["", "逐条处理：doom evolve resolve <id> --card <已写好的卡> | --reject --why <原因>"] if lines else []
+    lines += ["", "逐条处理（<id> 如上）：",
+              "  doom evolve resolve <id> --draft <新卡名>        起草一张卡，补完 TODO 后再 --card",
+              "  doom evolve resolve <id> --card <卡名>           这条经验已写进该卡（卡的 evidence 要引用任务）",
+              "  doom evolve resolve <id> --reject --why <原因>   不值得留",
+              "  doom evolve resolve <id> --wrong --why <原因>    当时的判断是错的，以后不再提醒"] if lines else []
     out.emit({"tasks": res}, "\n".join(lines) or "没有待提炼的经验")
 
 
@@ -105,8 +113,9 @@ def resolve(a, out) -> None:
     from drdoom.evolve import history
     from drdoom.recon import kb
 
-    if len(a.args) != 1 or "#" not in a.args[0] or bool(a.card) == bool(a.reject):
-        raise DrDoomError("usage: doom evolve resolve <task>#<seq> --card <name> | --reject --why <reason>")
+    if len(a.args) != 1 or "#" not in a.args[0] or sum(map(bool, (a.card, a.reject, a.wrong, a.draft))) != 1:
+        raise DrDoomError("usage: doom evolve resolve <task>#<seq> --draft <name> | --card <name> | "
+                          "--reject --why <reason> | --wrong --why <reason>")
     cid = a.args[0]
     tid = cid.rsplit("#", 1)[0]
     h = next((h for h in history.load()[0] if h["id"] == tid), None)
@@ -116,14 +125,27 @@ def resolve(a, out) -> None:
         raise DrDoomError("no candidate %s (doom evolve distill)" % cid)
     if c["status"] != "open":
         raise Refused("%s is already settled: %s" % (cid, c["status"]))
-    if a.reject:
+    if a.draft:
+        from drdoom.recon.hw import table
+
+        rep = util.read_json(os.path.join(config.tasks_dir(), tid, "env_report.json"), {}) or {}
+        gfx = rep.get("gfx") or (table.lookup(rep.get("device_name")) or {}).get("gfx") or ""
+        try:
+            path = D.draft(c, h, a.draft, gfx=gfx)
+        except (ValueError, FileExistsError) as e:
+            raise Refused("cannot draft %s: %s" % (a.draft, e))
+        out.emit({"draft": path}, "已起草 %s：补完 TODO，再运行 doom evolve resolve %s --card %s" % (path, cid, a.draft))
+        return
+    if a.reject or a.wrong:
         if not a.why.strip():
-            raise Refused("--reject needs --why")
-        data = {"id": cid, "as": "rejected", "why": a.why}
+            raise Refused("--%s needs --why" % ("reject" if a.reject else "wrong"))
+        data = {"id": cid, "as": "rejected" if a.reject else "wrong", "why": a.why, "refs": c["refs"]}
     else:
         card = next((k for k in cards if k["file"] == a.card), None)
         if not card:
             raise Refused("no card %s: write it first (doom kb new %s --kind %s)" % (a.card, a.card, c["kind"]))
+        if D.TODO in util.read_text(card["path"]):
+            raise Refused("card %s still has %s lines: fill them in first" % (a.card, D.TODO))
         viol = kb.check_card(card)
         if viol:
             raise Refused("card %s does not pass kb check: %s" % (a.card, viol[0]["msg"]))
@@ -132,7 +154,8 @@ def resolve(a, out) -> None:
         if c["grade"] == "self-reported" and card["meta"].get("confidence") != "low" and card["meta"].get("confirms", 0) < 2:
             raise Refused("%s rests on the agent's own account only: confidence must stay low until another "
                           "task confirms it" % cid)
-        data = {"id": cid, "as": "card:" + a.card, "why": a.why}
+        data = {"id": cid, "as": "card:" + a.card, "why": a.why, "refs": c["refs"]}
+        kb.write_index_file()
     Task(tid).events.append("evolve.resolve", data)
     out.emit(data, "%s → %s" % (cid, data["as"]))
 
@@ -221,6 +244,8 @@ def register(add) -> None:
     s.add_argument("args", nargs="*", help="recall: text; resolve: <task>#<seq>; freeze-replay: tasks; admit: revision")
     s.add_argument("--limit", type=int)
     s.add_argument("--card", help="resolve: the card that now holds this lesson")
+    s.add_argument("--draft", default="", help="resolve: write a card draft from the lesson")
+    s.add_argument("--wrong", action="store_true", help="resolve: the lesson was mistaken; stop recalling it (needs --why)")
     s.add_argument("--reject", action="store_true", help="resolve: not worth keeping (needs --why)")
     s.add_argument("--why", default="", help="resolve / admit: reason or evidence")
     s.add_argument("--accept", action="store_true", help="freeze-replay: replace an existing reference")

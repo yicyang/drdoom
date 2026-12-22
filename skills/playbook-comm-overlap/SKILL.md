@@ -35,3 +35,6 @@ description: DrDoom playbook for hiding exposed collective communication (all-re
 - [multi-rank-trace-capture](https://github.com/yicyang/claude-skills/blob/fa4daa4b9c36bef23b0aae2f49250835194c70a9/plugins/perf-engineering/skills/multi-rank-trace-capture/SKILL.md)
 - [gpu-work-placement-and-persistent-queues](https://github.com/yicyang/claude-skills/blob/fa4daa4b9c36bef23b0aae2f49250835194c70a9/plugins/perf-engineering/skills/gpu-work-placement-and-persistent-queues/SKILL.md)
 - 缺口：claude-skills 里还没有框架级（层间）通信 overlap 的方法论 skill，这里只记录 gate 和坑。
+
+## 已验证经验（由 doom kb promote 维护，不要手改）
+- ★★★ `sdma-ar-overlap-chunked-prefill`：TP2 prefill 的 all-reduce 是最大单项且 xGMI 已打满时，把 o_proj/out_proj 分块并用 SDMA 推给对端、逐块 add+norm+MoE 流水，比压缩通信（FP8 QR）收益更大且数值无损（适用：gfx942 · sglang · comm-overlap · TP2 eager EXTEND prefill，batch token 数 ≥ 2048，chunks=4；验证 2 次；详见 knowledge/cards/sdma-ar-overlap-chunked-prefill.md）

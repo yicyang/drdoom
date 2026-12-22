@@ -12,6 +12,7 @@ from drdoom.recon import kb
 
 SAME = 0.5     # token overlap above which two candidates of one task are the same lesson
 RELATED = 0.3  # share of the candidate's tokens found in a card: update that card instead of adding one
+TODO = "TODO"
 NOTE_KINDS = {"deadend": "dead-end", "lesson": "pitfall", "finding": "measurement"}
 
 
@@ -40,7 +41,7 @@ def candidates(h: Dict[str, Any], cards: List[Dict[str, Any]]) -> List[Dict[str,
         refs = ["#%d" % o["seq"], ":M%s" % o["n"]]
         if o["dropped"] and not o["closed"]:
             falsified = o["verdict"] in ("flat", "regressed")
-            raw.append({"seq": o["seq"], "kind": "dead-end", "grade": "paired" if o["gain"] is not None else "self-reported",
+            raw.append({"seq": o["seq"], "kind": "dead-end", "grade": "paired" if o["verdict"] in history.DECIDED else "self-reported",
                         "failure": "falsified" if falsified else "repairable", "refs": refs,
                         "text": "%s：%s%s" % (o["title"], "官方验收 %s %+.1f%%" % (o["verdict"], o["gain"] * 100)
                                              if o["gain"] is not None else "未得到官方结论",
@@ -49,6 +50,16 @@ def candidates(h: Dict[str, Any], cards: List[Dict[str, Any]]) -> List[Dict[str,
             raw.append({"seq": o["seq"], "kind": "measurement", "grade": "paired", "refs": refs,
                         "text": "%s：预测 %+.1f%%，实测 %+.1f%%，偏差的原因是什么？" % (
                             o["title"], o["expect"] * 100, o["gain"] * 100)})
+    revoked = {e["data"].get("n") for e in evs if e["kind"] == "ms.revoke"}
+    for e in evs:
+        d = e["data"]
+        if e["kind"] == "ms.close" and d.get("n") not in revoked and d.get("what"):
+            # what worked is as much a lesson as what did not
+            gain = d.get("measured_inc")
+            raw.append({"seq": e["seq"], "kind": "technique", "grade": "paired" if gain else "self-reported",
+                        "refs": ["#%d" % e["seq"], ":M%s" % d.get("n")],
+                        "text": "%s%s；原因：%s" % (d["what"], "（官方验收 %+.1f%%）" % ((gain - 1) * 100) if gain else "",
+                                                 d.get("why") or "未写")})
     for e in evs:
         kind = NOTE_KINDS.get(e["data"].get("kind")) if e["kind"] == "note" else None
         if kind:
@@ -87,3 +98,26 @@ def ungraded_cards(h: Dict[str, Any]) -> List[str]:
 
 def pending(h: Dict[str, Any], cards: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return [c for c in candidates(h, cards) if c["status"] == "open"]
+
+
+def draft(c: Dict[str, Any], h: Dict[str, Any], name: str, gfx: str = "", root: Optional[str] = None) -> str:
+    """Write a low-confidence card from a candidate. The facts are filled in; the judgement (when it holds,
+    why) is left as ``TODO`` lines, and a card with a TODO cannot settle the candidate."""
+    cfg = h["cfg"]
+    level = cfg["metric"]["level"]
+    fw = str((cfg.get("serving") or {}).get("framework") or "") if level == "serving" else ""
+    cat = next((o["category"] for o in history.outcomes(h) if (o["seq"] == c["seq"] or ":M%s" % o["n"] in c["refs"])
+                and o["category"]), None)
+    path = kb.new(name, kind=c["kind"], root=root, confidence="low",
+                  summary=TODO + "：一句话结论（≤140 字符，只用相对数字）",
+                  applies={"gfx": [gfx or TODO], "framework": fw or "any",
+                           "category": cat or cfg.get("category") or ("kernel" if level in ("kernel", "layer") else TODO),
+                           "regime": TODO},
+                  source="%s，%s" % (h["id"], (h["events"][0].get("t") or "")[:10]), evidence=[c["id"]],
+                  body="**依据**（%s）：%s\n\n**什么条件下成立 / 为什么**：%s\n\n**怎么验证**：%s\n" % (
+                      "官方配对验收" if c["grade"] == "paired" else "agent 自述，未经配对验收", c["text"], TODO, TODO))
+    if c["kind"] == "dead-end":
+        card = kb.load_card(path)
+        meta = dict(card["meta"], failure=c.get("failure") or "repairable", retest_when=[TODO])
+        kb.rewrite(path, meta, card["body"])
+    return path

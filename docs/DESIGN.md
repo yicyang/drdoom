@@ -60,7 +60,9 @@ drdoom/
 | `deviation` / `goalpost` | what, why |
 | `survey` | terms, sources[{name, url, subdir, commit, status}], hits[{source, file, url, terms}], report；或 skipped, why |
 | `kb.attest` / `kb.retract` | card, outcome(confirm/refute/misleading/not-applicable), confirms, contradicts / retracted |
-| `evolve.resolve` | id（<task>#<seq>）, as（card:<name> / rejected）, why |
+| `kb.suggested` | step（new / spec / plan / extract）, cards[] |
+| `evolve.resolve` | id（<task>#<seq>）, as（card:<name> / rejected / wrong）, why, refs |
+| `evolve.defer` | open（未处理条数）, why |
 
 报告、审计、看板都只从这些事件和 `runs/` 里的原始日志取数。
 

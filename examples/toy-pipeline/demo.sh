@@ -119,7 +119,8 @@ M1 的预测接近实测；M2 实测略高于预测，因为分块后连带隐�
 EOF
 $DOOM learn --round 1 --check
 $DOOM learn --round 1
-$DOOM report --done
+$DOOM evolve distill | head -8
+$DOOM report --done --defer-lessons "toy demo: nothing to keep"
 $DOOM audit
 $DOOM status
 echo

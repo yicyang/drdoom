@@ -107,9 +107,56 @@ def cmd_new(a, out: Out) -> None:
         cfg["parent"] = a.parent
     t = Task.create(a.id, cfg)
     util.write_text(t.path("SPEC.md"), _spec_md(t))
-    out.emit({"created": t.id, "dir": t.dir, "state": t.state()},
+    learned = _learned(t, t.cfg.get("goal") or "", "new")
+    out.emit({"created": t.id, "dir": t.dir, "state": t.state(), "learned": learned},
              "已创建任务 %s（%s）。下一步：确认 spec（doom brief --ask --gate spec），然后 %s" % (
-                 t.id, t.dir, "doom freeze" if t.kind == "kernel" else "doom preflight"))
+                 t.id, t.dir, "doom freeze" if t.kind == "kernel" else "doom preflight")
+             + _learned_text(learned))
+
+
+def _learned(t: Optional[Task], text: str, step: str, intent: Optional[Dict[str, Any]] = None,
+             cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """What earlier tasks have to say to this one: applicable cards, similar failures, unsettled lessons.
+    Every way of starting a task comes through here, so none starts from zero."""
+    from drdoom.cockpit import intent as intent_mod
+    from drdoom.cockpit import runtime
+    from drdoom.evolve import distill, history
+    from drdoom.recon import kb
+
+    cfg = cfg or (t.cfg if t else {})
+    it = dict(intent or intent_mod.parse(text or "-"))
+    if cfg.get("category") and cfg["category"] not in (it.get("category_hints") or []):
+        it["category_hints"] = list(it.get("category_hints") or []) + [cfg["category"]]
+    if t and not it.get("gpu_type"):
+        it["gpu_type"] = (cfg.get("hw") or {}).get("gpu") or _env_gpu(t) or None
+    shown = {c for e in (t.events.filter("kb.suggested") if t else []) for c in e["data"].get("cards") or []}
+    cards = [c for c in intent_mod.related_cards(it, cfg) if c["name"] not in shown] if text else []
+    hist, _ = history.load(exclude=(t.id,) if t else ())
+    loaded = kb.load_cards()
+    backlog = {h["id"]: len(distill.pending(h, loaded)) for h in hist}
+    if t and cards:
+        t.events.append("kb.suggested", {"step": step, "cards": [c["name"] for c in cards]})
+    return {"cards": cards, "recall": history.recall(text, hist, min_score=0.15),
+            "backlog": {k: v for k, v in backlog.items() if v},
+            "stale_skills": runtime.stale_skills(os.path.join(util.REPO_ROOT, "skills"))}
+
+
+def _learned_text(d: Dict[str, Any], cards: bool = True) -> str:
+    from drdoom.cockpit import intent as intent_mod
+    from drdoom.cockpit.evolve_cli import recall_text
+
+    out = ""
+    if cards and d["cards"]:
+        out += "\n相关经验（开工前读，结束时逐张评价：doom kb attest）：\n" + "\n".join(intent_mod.card_lines(d["cards"]))
+    if d["recall"]:
+        out += "\n" + recall_text(d["recall"])
+    if d["backlog"]:
+        out += "\n以前的任务还有 %d 条经验没有处理（%s）：doom evolve distill -t <task>" % (
+            sum(d["backlog"].values()), "、".join("%s %d" % kv for kv in sorted(d["backlog"].items())))
+    if d["stale_skills"]:
+        out += "\n已安装的 skill 不是最新版（%s）：doom install-skills --runtime %s" % (
+            "、".join(d["stale_skills"]), d["stale_skills"][0] if len(d["stale_skills"]) == 1 else "both")
+    return out
 
 
 def _spec_md(t: Task) -> str:
@@ -420,10 +467,14 @@ def cmd_ms(a, out: Out) -> None:
             txt += "\n警告：" + "；".join(d["warnings"])
         if d.get("gate"):
             txt += "\n计划需要人批准（gate plan）：用 doom brief 转达，答复后 doom decide --gate plan --quote ..."
+        from drdoom.cockpit import intent as intent_mod
         from drdoom.cockpit.evolve_cli import recall_text
         from drdoom.evolve import calibrate
 
-        for extra in (calibrate.prior_text(d.get("prior") or {}), recall_text(d.get("recall") or [])):
+        found = _learned(t, "%s %s" % (a.title, a.category or ""), "plan")["cards"]
+        d["cards"] = [c["name"] for c in found]
+        card_txt = "相关经验卡：\n" + "\n".join(intent_mod.card_lines(found)) if found else ""
+        for extra in (calibrate.prior_text(d.get("prior") or {}), recall_text(d.get("recall") or []), card_txt):
             txt += "\n" + extra if extra else ""
         out.emit(d, txt)
     elif act == "prep":
@@ -587,8 +638,17 @@ def next_action(t: Task) -> Dict[str, Any]:
     def act(action: str, cmd: str, why: str) -> Dict[str, Any]:
         return {"state": st, "action": action, "cmd": cmd, "why": why, "blocking_reminders": blocking}
 
+    must_settle = (t.cfg.get("evolve") or {}).get("settle_lessons", True)
+    lessons = _open_lessons(t) if must_settle and (st == "done" or t.stopped() or _finished(t)) else 0
+    if lessons:
+        return act("settle_lessons", "doom evolve distill -t %s" % t.id,
+                   "%d lesson(s) of this task are not settled: write a card, reject, or grade the cards used" % lessons)
+    if st == "done":
+        return act("done", "", "nothing left to do")
     if t.stopped():
         return act("wrap_up", "doom report --done", "task stopped by user")
+    if _finished(t):
+        return act("wrap_up", "doom learn && doom report --done", "last milestone was closed as terminal")
     if pend:
         return act("await_user", "doom await", "unanswered gate(s): %s" % [g["data"].get("gate") for g in pend])
     if not t.events.last("decide", pred=lambda e: e["data"].get("gate") == "spec") and t.cfg["gates"]["spec"] == "ask":
@@ -634,6 +694,13 @@ def next_action(t: Task) -> Dict[str, Any]:
     return act("close", 'doom ms close --what ... --why ... --next "..."', "M%d accepted" % pl["n"])
 
 
+def _finished(t: Task) -> bool:
+    from drdoom import campaign as ms
+
+    m = ms.milestones(t)
+    return bool(m and m[-1].get("terminal")) and not ms.current_plan(t)
+
+
 def cmd_audit(a, out: Out) -> None:
     from drdoom.judge import audit
 
@@ -652,6 +719,12 @@ def cmd_report(a, out: Out) -> None:
         from drdoom.ship import final
     except ImportError as e:
         raise DrDoomError("report module unavailable: %s" % e)
+    n = _open_lessons(t) if a.done and (t.cfg.get("evolve") or {}).get("settle_lessons", True) else 0
+    if n and not a.defer_lessons:
+        raise Refused("%d lesson(s) of this task are not settled, so the next task would start without them: "
+                      "doom evolve distill -t %s, then resolve each; or --defer-lessons \"<why>\"" % (n, t.id))
+    if n:
+        t.events.append("evolve.defer", {"open": n, "why": a.defer_lessons})
     if a.done and t.state() != "done":
         t.advance("report", "final report", force=True)
         t.advance("done", "report --done", force=True)
@@ -840,9 +913,10 @@ def cmd_extract(a, out: Out) -> None:
         cfg["workload"] = {"shapes_file": os.path.abspath(a.shapes), "shapes_hash": util.sha256_file(a.shapes)}
     child = Task.create(a.child, cfg)
     parent.events.append("extract", {"child": child.id, "shapes": cfg.get("workload"), "bench": a.bench})
-    out.emit({"child": child.id, "dir": child.dir},
+    learned = _learned(child, child.cfg.get("goal") or a.child, "extract")
+    out.emit({"child": child.id, "dir": child.dir, "learned": learned},
              "已抽出子任务 %s；子任务完成后用 doom overlay apply <name> --type worktree --env <repo>=<child-wt>"
-             " 回填到父任务的 lane，并按父任务的主验收层级重新验收" % child.id)
+             " 回填到父任务的 lane，并按父任务的主验收层级重新验收" % child.id + _learned_text(learned))
 
 
 def cmd_prompt(a, out: Out) -> None:
@@ -867,8 +941,9 @@ def cmd_prompt(a, out: Out) -> None:
         it = intent_mod.parse(text)
         cfg, qs = intent_mod.draft_config(it, a.repo)
         tid = a.id or intent_mod.task_id(it)
-        related = intent_mod.related_cards(it, cfg)
-        spec = intent_mod.spec_text(it, cfg, qs, related)
+        learned = _learned(None, text, "spec", intent=it, cfg=cfg)
+        related = learned["cards"]
+        spec = intent_mod.spec_text(it, cfg, qs, related) + _learned_text(learned, cards=False)
         result.update(related=[h["name"] for h in related])
         result.update(task=tid, intent={k: v for k, v in it.items() if k != "evidence"},
                       evidence=it.get("evidence"), questions=qs, config=cfg)
@@ -990,7 +1065,7 @@ def cmd_survey(a, out: Out) -> None:
 def cmd_kb(a, out: Out) -> None:
     from drdoom.recon import kb
 
-    root = a.dir or os.path.join(util.REPO_ROOT, "knowledge")
+    root = a.dir or kb.kb_root()
     if a.action == "check":
         viol = kb.check(root)
         out.emit({"violations": viol}, "kb check：%s" % ("通过" if not viol else "\n- " + "\n- ".join(map(str, viol))))
@@ -1016,10 +1091,22 @@ def cmd_kb(a, out: Out) -> None:
         if tid:
             Task(tid).events.append("kb." + a.action, res)
         kb.write_index_file(root)
+        res["skills_changed"] = kb.sync_skills(root)
         out.emit(res, "%s %s：%s" % (a.action, res["card"], res.get("retracted") or
                                       "%s，现在 %s" % (res["outcome"], "★" * res["stars"] or "已作废")))
     else:
-        raise DrDoomError("kb promote is in the second batch (not implemented)")
+        if not a.query:
+            ok = [c for c in kb.load_cards(root) if not kb.promotable(c["meta"])]
+            out.emit({"eligible": [{"card": c["file"], "skill": c["meta"].get("promoted")} for c in ok]}, "\n".join(
+                "- %s：%s" % (c["file"], "已在 " + c["meta"]["promoted"] if c["meta"].get("promoted") else "可以进 skill")
+                for c in ok) or "没有够格的卡（需要 2 次独立验证、没有反例）")
+            return
+        try:
+            res = kb.promote(root, a.query[0], a.skill)
+        except (ValueError, FileNotFoundError) as e:
+            raise Refused(str(e))
+        kb.write_index_file(root)
+        out.emit(res, "%s 已进入 %s。让 agent 用上新版 skill：doom install-skills" % (res["card"], res["skill"]))
 
 
 def cmd_serve(a, out: Out) -> None:
@@ -1261,6 +1348,7 @@ def build_parser() -> argparse.ArgumentParser:
     add("audit", cmd_audit, "verify hash chain and recompute all verdicts")
     s = add("report", cmd_report, "final report")
     s.add_argument("--done", action="store_true")
+    s.add_argument("--defer-lessons", metavar="WHY", default="", help="finish although lessons are not settled")
     s = add("learn", cmd_learn, "stage learning report")
     s.add_argument("--round", type=int, default=None)
     s.add_argument("--check", action="store_true")
@@ -1330,6 +1418,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="attest: did the card hold / help on this task")
     s.add_argument("--note", default="", help="attest: what was tried and measured")
     s.add_argument("--why", default="", help="retract: reason")
+    s.add_argument("--skill", default="", help="promote: target skill (default: by the card's category)")
     s = add("serve", cmd_serve, "web dashboard")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8765)

@@ -94,6 +94,23 @@ def install(skills_src_dir: str, runtime: str = "claude", scope: str = "user", p
     return out
 
 
+def stale_skills(skills_src_dir: str, home: Optional[str] = None) -> List[str]:
+    """Runtimes whose installed copy of our skills differs from the repository: their agents still work by
+    the old text. Runtimes without an installed copy are not reported."""
+    out = []
+    for rt in RUNTIMES:
+        root = skill_dir(rt, "user", home=home)
+        for name in list_skills(skills_src_dir):
+            dst = os.path.join(root, name, "SKILL.md")
+            if os.path.isfile(dst):
+                with open(dst, encoding="utf-8") as a, open(os.path.join(skills_src_dir, name, "SKILL.md"),
+                                                              encoding="utf-8") as b:
+                    if a.read() != b.read():
+                        out.append(rt)
+                        break
+    return out
+
+
 def command(runtime: str, prompt: str, cfg: Optional[Dict[str, Any]] = None, model: Optional[str] = None) -> List[str]:
     """Non-interactive command line for a fresh agent session (used by revive and sub-agent launches)."""
     mod = get(runtime)

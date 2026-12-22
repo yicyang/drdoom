@@ -47,7 +47,7 @@
 - **知道先做什么**：解析 profile，计算空闲、launch 开销、roofline、暴露的通信、rank 偏差等信号，按“先便宜后昂贵”的杠杆阶梯给出候选和收益上限，并附上相关的历史经验卡。
 - **数字可信**：只有工具测出的数字算数。官方验收在干净 worktree 里按预登记顺序交替测量，用块配对比值和符号检验判定，可加 A/A 对照；新路径是否真的执行，靠独立采集的日志或 ISA 指纹证明。事件日志有哈希链保护，所有判定都能从原始日志重算。
 - **不跑偏**：状态机、守卫和活性判断只看证据，不看 agent 的自述。人只在需求、计划、偏离承诺、回退这几个点介入。
-- **越用越强**：经验卡带 ★ 信任等级，每次任务都会验证或反驳已有的卡；每个新计划都会看到同类预测过去准不准、哪些相似尝试已经失败过；DrDoom 自身的改动，要先由当前版本在历史任务上回放评判，才能合入。
+- **越用越强**：任务的经验（成功和失败）没处理完就不能收尾，下一个任务一开始就能看到；经验卡带 ★ 信任等级，每次任务都会验证或反驳已有的卡，经两个任务验证的卡会写进 agent 的 skill；每个新计划都会看到同类预测过去准不准、哪些相似尝试已经失败过；DrDoom 自身的改动，要先由当前版本在历史任务上回放评判，才能合入。
 
 核心只用 Python 标准库（≥ 3.8）。真实 GPU 上的结果见 [docs/PILOT-A.md](docs/PILOT-A.md)（SDMA all-reduce overlap 复现，+24.0%）、[docs/PILOT-B.md](docs/PILOT-B.md) 和 [examples/aiter-gdn-8804-opt](examples/aiter-gdn-8804-opt/README.md)（在 aiter PR #8804 之上继续优化 +18.2%）。
 
@@ -337,7 +337,7 @@ doom learn && doom report --done && doom audit
 |---|---|
 | 驾驶舱 | `prompt "<一句话>"`、`brief [--ask --gate K]`、`decide`、`await`、`steer`、`resume`、`status`、`next`、`serve`、`watch`、`notify`、`revive start/stop/status/check`、`install-skills`、`selftest`、`config` |
 | 账本 | `new`、`set key=value --why`、`note`、`audit` |
-| 侦察 | `preflight`、`survey [--query …] [--skip --why]`、`profile --trace …`、`analyze`、`triage`、`hw show/calibrate/isa`、`kb search/new/check/attest/retract` |
+| 侦察 | `preflight`、`survey [--query …] [--skip --why]`、`profile --trace …`、`analyze`、`triage`、`hw show/calibrate/isa`、`kb search/new/check/attest/retract/promote` |
 | 进化 | `evolve status/recall/friction/distill/resolve`、`evolve freeze-replay/replay/admit`（DrDoom 自身的改动） |
 | 实验 | `freeze`、`lane new/set/list`、`try`、`run -- <cmd>`、`overlay apply/drop/status`、`lease status`、`extract`（kernel 子任务） |
 | 裁决与交付 | `ms plan/bootstrap/prep/regate/review/close/push/drop/revoke`、`learn [--check]`、`report [--done]` |
@@ -392,7 +392,7 @@ DD_WORK case=<c> key=<k> value=<v>                 # 实际完成的工作量（
 
 ## 7. 已知限制（v0.1）
 
-- 未实现：serial chain / precision map / serving knee 分析器，量化 / 任务并行 / 并行布局 / 投机解码 playbook，warm A/B，vLLM 与 ATOM 原生 server 适配器（目前需要在 spec 里给出完整启动命令，或用外部生命周期），teachback，`kb promote`，按平面组织的命令组（见 [ARCHITECTURE.md](docs/ARCHITECTURE.md) 后续路线）。
+- 未实现：serial chain / precision map / serving knee 分析器，量化 / 任务并行 / 并行布局 / 投机解码 playbook，warm A/B，vLLM 与 ATOM 原生 server 适配器（目前需要在 spec 里给出完整启动命令，或用外部生命周期），teachback，按平面组织的命令组（见 [ARCHITECTURE.md](docs/ARCHITECTURE.md) 后续路线）。
 - 硬件表：MI308X 需要在本机运行一次 `doom hw calibrate`；MI300X / MI355X 是规格书数值。
 - 容器里的 amd-smi 能看到其他容器的进程，但无法对应到本容器的 PID，所以卡是否被占用按显存和利用率阈值判断。
 - Copilot 的 skill 路径和后台运行参数尚未实测。

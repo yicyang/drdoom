@@ -125,6 +125,81 @@ class EvolveFlowTest(DrDoomTestCase):
         self.assertEqual(self.doom("evolve", "distill", "-t", "d1")["tasks"]["d1"]["candidates"], [])
 
 
+class LearningLoopTest(DrDoomTestCase):
+    """One task learns, the next one works by it. Uses a private knowledge base."""
+
+    def setUp(self):
+        super().setUp()
+        self.kb = os.path.join(self.tmp, "kb")
+        os.makedirs(os.path.join(self.kb, "cards"))
+        os.makedirs(os.path.join(self.kb, "skills", "playbook-kernel"))
+        self.skill = os.path.join(self.kb, "skills", "playbook-kernel", "SKILL.md")
+        with open(self.skill, "w") as f:
+            f.write("---\nname: playbook-kernel\n---\n# body\n")
+        os.environ["DRDOOM_KB_DIR"] = self.kb
+
+    def won(self, tid):
+        """A task that closes one real milestone."""
+        self.toy_task(tid, repo=self.toy_repo("r" + tid), extra={"evolve": {"settle_lessons": True}})
+        self.doom("freeze", "-t", tid)
+        self.doom("lane", "new", "fast", "-t", tid)
+        w = self.wt(tid, "fast", "r" + tid)
+        subprocess.run(["sed", "-i", 's/DEFAULT_IMPL = "naive"/DEFAULT_IMPL = "fast"/', "kernel.py"], cwd=w, check=True)
+        self.doom("try", "-t", tid, "--lane", "fast", "--idea", "fast", "--expect", "1.2")
+        self.doom("ms", "plan", "rmsnorm single pass", "--expect", "1.2", "--lanes", "fast", "-t", tid)
+        self.doom("ms", "prep", "--lane", "fast", "-t", tid)
+        self.doom("ms", "close", "-t", tid, "--what", "rmsnorm 单遍平方和，乘倒数代替除法", "--why", "每元素少三次运算",
+                  "--terminal")
+
+    def fill(self, name):
+        p = os.path.join(self.kb, "cards", name + ".md")
+        s = open(p).read().replace("TODO：一句话结论（≤140 字符，只用相对数字）", "rmsnorm 用单遍平方和并乘倒数，少做除法")
+        with open(p, "w") as f:
+            f.write(s.replace("TODO", "gfx942"))
+
+    def test_success_becomes_a_card_a_suggestion_and_finally_a_skill(self):
+        self.won("k1")
+        self.assertEqual(self.doom("next", "-t", "k1")["action"], "settle_lessons")
+        self.doom("report", "--done", "-t", "k1", expect=3)                  # cannot finish without learning
+        self.assertNotEqual(Task("k1").state(), "done")
+        c = self.doom("evolve", "distill", "-t", "k1")["tasks"]["k1"]["candidates"]
+        self.assertEqual([(x["kind"], x["grade"]) for x in c], [("technique", "paired")])
+        self.doom("evolve", "resolve", c[0]["id"], "--draft", "single-pass-rmsnorm")
+        self.doom("evolve", "resolve", c[0]["id"], "--card", "single-pass-rmsnorm", expect=3)  # still has TODOs
+        self.fill("single-pass-rmsnorm")
+        self.doom("kb", "check")
+        self.assertEqual(self.doom("next", "-t", "k1")["action"], "wrap_up")   # the card cites the evidence
+        self.doom("report", "--done", "-t", "k1")
+        self.assertEqual(self.doom("next", "-t", "k1")["action"], "done")
+
+        # a task created without `doom prompt` still starts with the experience
+        r = self.doom("new", "k2", "--repo", self.toy_repo("rk2"), "--kind", "kernel", "--goal", "优化 rmsnorm kernel 的单遍实现")
+        self.assertEqual([x["name"] for x in r["learned"]["cards"]], ["single-pass-rmsnorm"])
+        self.assertEqual(Task("k2").events.last("kb.suggested")["data"]["cards"], ["single-pass-rmsnorm"])
+        self.doom("kb", "promote", "single-pass-rmsnorm", expect=3)            # one task is not enough
+        self.doom("kb", "attest", "single-pass-rmsnorm", "--outcome", "confirm", "--note", "+8% on k2", "-t", "k2")
+        self.doom("kb", "promote", "single-pass-rmsnorm")
+        self.assertIn("single-pass-rmsnorm", open(self.skill).read())
+        self.doom("kb", "attest", "single-pass-rmsnorm", "--outcome", "refute", "--note", "flat on k3", "-t", "k3x", expect=None)
+        kb.attest(self.kb, "single-pass-rmsnorm", "refute", "flat on k4", task="k4")
+        kb.sync_skills(self.kb)
+        self.assertNotIn("single-pass-rmsnorm", open(self.skill).read())       # a counterexample takes it back
+
+    def test_mistaken_lesson_is_no_longer_recalled(self):
+        self.toy_task("m1")
+        self.doom("note", "--kind", "deadend", "SDMA overlap 在 decode 上不触发", "-t", "m1")
+        self.assertTrue(self.doom("evolve", "recall", "decode 上用 SDMA overlap")["hits"])
+        cid = self.doom("evolve", "distill", "-t", "m1")["tasks"]["m1"]["candidates"][0]["id"]
+        self.doom("evolve", "resolve", cid, "--wrong", "--why", "日志显示已触发")
+        self.assertEqual(self.doom("evolve", "recall", "decode 上用 SDMA overlap")["hits"], [])
+
+    def test_deferring_is_possible_but_recorded(self):
+        self.won("p1")
+        self.doom("report", "--done", "--defer-lessons", "机器要释放", "-t", "p1")
+        self.assertEqual(Task("p1").events.last("evolve.defer")["data"], {"open": 1, "why": "机器要释放"})
+        self.assertEqual(self.doom("next", "-t", "p1")["action"], "settle_lessons")  # not forgotten
+
+
 class ReplayTest(DrDoomTestCase):
     def test_repo_samples_replay_exactly_and_hold_some_out(self):
         corpus = replay.load()

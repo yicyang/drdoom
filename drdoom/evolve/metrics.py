@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from drdoom.evolve import calibrate, distill, friction, history
+from drdoom.recon import kb
 from drdoom.util import median
 
 MIN_TREND = 6
@@ -23,7 +24,9 @@ def row(h: Dict[str, Any], task_dir: str, cards: List[Dict[str, Any]]) -> Dict[s
             "blind_error": median(errs) if errs else None,
             "friction": len(friction.of_task(h, task_dir)),
             "asked": sum(1 for e in evs if e["kind"] == "brief" and e["data"].get("ask")),
-            "open_lessons": len(distill.pending(h, cards))}
+            "lessons": len(distill.candidates(h, cards)), "open_lessons": len(distill.pending(h, cards)),
+            "suggested": len({c for e in evs if e["kind"] == "kb.suggested" for c in e["data"].get("cards") or []}),
+            "ungraded": len(distill.ungraded_cards(h))}
 
 
 def trend(rows: List[Dict[str, Any]], key: str) -> Dict[str, Any]:
@@ -39,6 +42,10 @@ def summary(hist: List[Dict[str, Any]], dirs: Dict[str, str], cards: List[Dict[s
     rows = [row(h, dirs[h["id"]], cards) for h in hist]
     closed, revoked = sum(r["closed"] + r["revoked"] for r in rows), sum(r["revoked"] for r in rows)
     lo, hi = calibrate.wilson(revoked, closed)
-    return {"tasks": rows, "backtest": calibrate.backtest(calibrate.observations(hist)),
+    loop = {"lessons": sum(r["lessons"] for r in rows), "suggested": sum(r["suggested"] for r in rows),
+            "promoted": sum(1 for c in cards if c["meta"].get("promoted") and not kb.promotable(c["meta"]))}
+    loop["settled"] = loop["lessons"] - sum(r["open_lessons"] for r in rows)
+    loop["graded"] = loop["suggested"] - sum(r["ungraded"] for r in rows)
+    return {"tasks": rows, "loop": loop, "backtest": calibrate.backtest(calibrate.observations(hist)),
             "revoked": {"k": revoked, "n": closed, "lo": lo, "hi": hi},
             "trends": {k: trend(rows, k) for k in ("first_verdict_h", "blind_error", "friction", "asked")}}

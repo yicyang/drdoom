@@ -457,12 +457,27 @@ def _card_path(root: Optional[str], name: str) -> str:
     return path
 
 
-def _rewrite(path: str, meta: Dict[str, Any], body: str) -> None:
+def rewrite(path: str, meta: Dict[str, Any], body: str) -> None:
     text = dump_frontmatter(meta) + "\n" + body.lstrip("\n")
     util.write_text(path, text if text.endswith("\n") else text + "\n")
 
 
+def locked(root: Optional[str]):
+    """Two agents finishing at once must not lose each other's update."""
+    return util.file_lock(os.path.join(root or kb_root(), ".kb.lock"))
+
+
 def attest(root: Optional[str], name: str, outcome: str, note: str, task: str = "") -> Dict[str, Any]:
+    with locked(root):
+        return _attest(root, name, outcome, note, task)
+
+
+def retract(root: Optional[str], name: str, why: str) -> Dict[str, Any]:
+    with locked(root):
+        return _retract(root, name, why)
+
+
+def _attest(root: Optional[str], name: str, outcome: str, note: str, task: str = "") -> Dict[str, Any]:
     """Record what happened when a card was reused: ``confirm`` adds a confirmation and evidence,
     ``refute`` adds a contradiction (the card drops to ★ until its scope is fixed by hand)."""
     if outcome not in OUTCOMES:
@@ -496,12 +511,12 @@ def attest(root: Optional[str], name: str, outcome: str, note: str, task: str = 
         if meta.get("confidence") == "high":
             meta["confidence"] = "medium"
     meta["last_seen"] = datetime.date.today().isoformat()
-    _rewrite(path, meta, card["body"])
+    rewrite(path, meta, card["body"])
     return {"card": name, "outcome": outcome, "confirms": meta.get("confirms"),
             "contradicts": len(meta.get("contradicts") or []), "stars": stars(meta)}
 
 
-def retract(root: Optional[str], name: str, why: str) -> Dict[str, Any]:
+def _retract(root: Optional[str], name: str, why: str) -> Dict[str, Any]:
     """Take a card out of search and spec suggestions; the file stays as history."""
     if not why.strip():
         raise ValueError("retracting a card needs a reason")
@@ -510,5 +525,78 @@ def retract(root: Optional[str], name: str, why: str) -> Dict[str, Any]:
     meta = dict(card["meta"])
     meta["lifecycle"] = "retracted"
     meta["retracted"] = "%s: %s" % (datetime.date.today().isoformat(), why.strip())
-    _rewrite(path, meta, card["body"])
+    rewrite(path, meta, card["body"])
     return {"card": name, "retracted": meta["retracted"]}
+
+
+# ---------------------------------------------------------------- promote: cards -> skills
+PROMOTED_HEAD = "## 已验证经验（由 doom kb promote 维护，不要手改）"
+SKILL_OF = {"kernel": "playbook-kernel", "comm-overlap": "playbook-comm-overlap", "tuning": "playbook-tuning",
+            "launch": "playbook-launch", "sched": "playbook-sched", "measurement": "drdoom-measure"}
+
+
+def skills_root(root: Optional[str] = None) -> str:
+    """The skills fed by a knowledge base: the repository's for its own cards, ``<kb>/skills`` for any other
+    (a private or test knowledge base must not rewrite the shipped skills)."""
+    root = root or kb_root()
+    own = os.path.realpath(root) == os.path.realpath(os.path.join(REPO_ROOT, "knowledge"))
+    return os.path.join(REPO_ROOT if own else root, "skills")
+
+
+def promotable(meta: Dict[str, Any]) -> str:
+    """Empty when a card may shape what agents do by default, else the reason it may not."""
+    if meta.get("lifecycle") == "retracted":
+        return "已作废"
+    if meta.get("contradicts"):
+        return "有未处理的反例"
+    if meta.get("misleading"):
+        return "有任务标为误导"
+    if not isinstance(meta.get("confirms"), int) or meta["confirms"] < 2:
+        return "需要至少 2 次独立验证（现在 %s）" % meta.get("confirms")
+    return ""
+
+
+def promote(root: Optional[str], name: str, skill: str = "", skills: Optional[str] = None) -> Dict[str, Any]:
+    """Make a verified card part of a skill, so every later agent works by it without searching."""
+    skills = skills or skills_root(root)
+    with locked(root):
+        path = _card_path(root, name)
+        card = load_card(path)
+        meta = dict(card["meta"])
+        why = promotable(meta)
+        if why:
+            raise ValueError("%s 不能进 skill：%s" % (name, why))
+        skill = skill or SKILL_OF.get(str((meta.get("applies") or {}).get("category") or ""), "")
+        if not skill or not os.path.isfile(os.path.join(skills, skill, "SKILL.md")):
+            raise ValueError("--skill is required: one of %s" % ", ".join(
+                sorted(os.listdir(skills)) if os.path.isdir(skills) else ["(no skills under %s)" % skills]))
+        meta["promoted"] = skill
+        rewrite(path, meta, card["body"])
+    return {"card": name, "skill": skill, "changed": sync_skills(root, skills)}
+
+
+def sync_skills(root: Optional[str] = None, skills: Optional[str] = None) -> List[str]:
+    """Regenerate the managed section of every skill from the cards. A card that is refuted, retracted or
+    called misleading later drops out by itself. Returns the skills whose text changed."""
+    skills = skills or skills_root(root)
+    if not os.path.isdir(skills):
+        return []
+    lines: Dict[str, List[str]] = {}
+    for c in load_cards(root):
+        m = c["meta"]
+        if m.get("promoted") and not promotable(m):
+            lines.setdefault(m["promoted"], []).append("- %s `%s`：%s（适用：%s；验证 %d 次；详见 knowledge/cards/%s.md）" % (
+                star_text(m), c["file"], m.get("summary", ""), _applies_text(m.get("applies")), m["confirms"], c["file"]))
+    changed = []
+    for skill in sorted(os.listdir(skills)):
+        path = os.path.join(skills, skill, "SKILL.md")
+        if not os.path.isfile(path):
+            continue
+        old = util.read_text(path)
+        body = re.sub(r"\n*%s\n.*?(?=\n## |\Z)" % re.escape(PROMOTED_HEAD), "\n", old, flags=re.S).rstrip("\n") + "\n"
+        if skill in lines:
+            body += "\n%s\n%s\n" % (PROMOTED_HEAD, "\n".join(sorted(lines[skill])))
+        if body != old:
+            util.write_text(path, body)
+            changed.append(skill)
+    return changed

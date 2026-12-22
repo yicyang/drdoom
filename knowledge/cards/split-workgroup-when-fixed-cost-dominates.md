@@ -7,11 +7,12 @@ applies:
   framework: aiter
   category: kernel
   regime: 每个 WG 有较重的前置工作（conv、norm、规约、barrier、原子计数），小 batch decode
-confidence: medium
+confidence: low
 confirms: 1
 last_seen: 2026-12-17
 evidence:
-  - gdn8792 lane splitv：(request, v-head) 拆给 2 / 4 个 WG，所有 shape 慢 15% 到 27% 以上，正确性全过
+  - gdn8792#73：小 batch 只到带宽约一半，受每个 WG 的固定串行开销限制
+  - gdn8792#76（lane splitv，自测）：(request, v-head) 拆给 2 / 4 个 WG，所有 shape 慢 15% 到 27% 以上，正确性全过
 source: doom 实验 gdn8792（aiter PR #8792 的 fused GDN decode），MI308X，2026-12
 ---
 **现象**：小 batch 只有约 0.5× 的 HBM 带宽，看起来像 WG 太少。

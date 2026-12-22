@@ -342,16 +342,20 @@ def spec_text(intent: Dict[str, Any], cfg: Dict[str, Any], qs: List[Dict[str, An
     if related is not None:
         if related:
             lines.append("6. 相关经验（开工前读；是否采纳写进第一份 brief）：")
-            lines += ["   - [%s %s] %s：%s%s%s" % (
+            lines += ["   " + x for x in card_lines(related)]
+        else:
+            lines.append("6. 相关经验：经验库里没有适用的卡")
+    return "\n".join(lines)
+
+
+def card_lines(related: List[Dict[str, Any]]) -> List[str]:
+    return ["- [%s %s] %s：%s%s%s" % (
                 h.get("kind"), "★" * int(h.get("stars") or 1), h["name"], h.get("summary", ""),
                 "（有反例，先读反例）" if h.get("contradicted") else "",
                 "（%s；满足任一条件才值得重测：%s）" % ({"falsified": "已被配对 A/B 证伪", "repairable": "工程失败，可修"}
                                                   .get(h.get("failure"), h.get("failure")), "；".join(h["retest_when"]))
                 if h.get("kind") == "dead-end" and h.get("retest_when") else "")
                 for h in related]
-        else:
-            lines.append("6. 相关经验：经验库里没有适用的卡")
-    return "\n".join(lines)
 
 
 def orchestrator_prompt(task_id_: str, text: str, skills_dir: str, follow_up: bool = False) -> str:

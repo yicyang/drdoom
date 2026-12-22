@@ -1,7 +1,7 @@
 # DrDoom 的自进化（RSI）
 
 > 问题：doom 能不能在每次任务之后，靠自己积累的证据逐步变强？
-> 结论：**闭环已接上（`doom evolve`），但知识入库、判定核心的改动仍由人把关**。目前的历史任务还不足以证明它确实变强了，见第 7 节的实测数据。
+> 结论：**闭环已接上并在历史任务上实际转过一圈；判定核心的改动仍由人把关**。目前的数据还不足以证明它确实变强了，见第 7 节。
 
 | 层 | 状态 | 入口 |
 |---|---|---|
@@ -116,6 +116,19 @@ gdn8792（继续优化 PR #8792）和 gdn8804（验证 PR #8804）两次实验�
 
 ## 6. 已经落地的部分
 
+**第六轮（复查闭环，2026-12-22）**：第五轮只建好了机制，复查发现 9 个真实任务里经验卡推荐、评价、经验处理**一次都没发生过**。原因和修正：
+
+| 断点 | 修正 |
+|---|---|
+| 只有 `doom prompt` 会推荐经验 | `doom new`、`extract`、`ms plan` 都会推荐经验卡、召回相似失败、提示积压和过期的 skill |
+| 经验没处理也能收尾 | `doom next` 要求先处理；`report --done` 会拒绝，除非用 `--defer-lessons` 写明原因 |
+| 只从失败里学 | 已关闭的里程碑也成为提炼候选 |
+| 错误的笔记会一直被召回 | `resolve --wrong` 撤销。pilot-b 的“SDMA overlap 在 decode 上不触发”就是一例：已被日志证据推翻，却仍被推给后面的任务 |
+| 验证过的经验不改变 agent 的默认做法 | `doom kb promote` 把有 2 次独立验证、没有反例的卡写进 skill；之后出现反例会自动移出 |
+| `doom kb` 无视 `kb_dir` 配置 | 已修；非仓库知识库不会改仓库自带的 skill |
+
+随后处理了 34 条历史经验中的 33 条：新增 8 张卡，3 张进入 skill。剩下 1 条（q38 的 decode 融合）等正式验收。
+
 **第五轮（借鉴 NVIDIA 社区的自进化方案，来源见 [PRIOR-ART.md](PRIOR-ART.md) 第 5 节）**：新增 `drdoom/evolve/` 平面，接上 L2–L4，用法和实测数据见第 7 节。
 
 **第四轮（借鉴 NVIDIA 侧的同类工具，见 [PRIOR-ART.md](PRIOR-ART.md)）**：
@@ -145,19 +158,23 @@ gdn8792（继续优化 PR #8792）和 gdn8804（验证 PR #8804）两次实验�
 
 | 时机 | 发生什么 |
 |---|---|
+| 建任务（`prompt` / `new` / `extract`） | 列出适用的经验卡、相似的失败尝试、以前任务积压的经验、已安装 skill 是否过期；推荐过的卡记进 `kb.suggested`，结束时要评价 |
 | `doom ms plan` | 显示同类历史的“实测 / 预测”和通过率，召回其他任务里失败过的相似尝试；两者都写进 `ms.plan` 事件，以后可以核对建议准不准 |
 | 命令被守卫拒绝、报错，或用 `--force` 强行通过 | 记进任务目录的 `friction.jsonl`。只记命令名和 doom 自己的报错，不记参数 |
-| `doom learn` / `doom report` | 提示还有几条经验没有处理 |
+| 任务收尾 | `doom next` 返回 `settle_lessons`；经验没处理完，`doom report --done` 会拒绝 |
 
 ### 任务结束后：提炼
 
 ```bash
-doom evolve distill -t <task>          # 从死路、结论、被撤回的计划、明显的预测偏差里列出候选
-doom evolve resolve <task>#<seq> --card <卡名>          # 已写成卡
-doom evolve resolve <task>#<seq> --reject --why "…"     # 不值得留
+doom evolve distill -t <task>          # 从成功的里程碑、死路、结论、被撤回的计划、预测偏差里列出候选
+doom evolve resolve <task>#<seq> --draft <新卡名>       # 起草一张卡，事实已填好，判断留 TODO
+doom evolve resolve <task>#<seq> --card <卡名>          # 已写成卡（卡的 evidence 引用该经验也算）
+doom evolve resolve <task>#<seq> --reject --why "…"     # 不值得留；失败记录仍会被召回
+doom evolve resolve <task>#<seq> --wrong --why "…"      # 当时判断错了；不再召回
 doom kb attest <卡名> --outcome confirm|refute|misleading|not-applicable --note "…" -t <task>
 ```
 
+- **从经验到能力**：`doom kb promote` 列出够格的卡，`doom kb promote <卡名>` 把它写进对应 skill，再 `doom install-skills` 让 agent 用上。卡后来被反驳、作废或标为误导时，会自动从 skill 移出。
 - 候选不会自动入库。只有 agent 自述、没有配对验收支持的候选，对应的卡 `confidence` 只能是 `low`，直到别的任务验证。
 - 同一个任务不能验证自己写的卡，也不能重复验证同一张卡。
 - 被两个任务标为 `misleading` 的卡通不过 `kb check`，必须收窄适用范围，而不是在末尾加一句警告。

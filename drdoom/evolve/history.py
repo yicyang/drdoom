@@ -100,16 +100,20 @@ def usable(o: Dict[str, Any]) -> bool:
 
 
 def attempts(hist: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Failures any task recorded: dead-end notes and dropped plans."""
+    """Failures any task recorded: dead-end notes and dropped plans, minus those later found to be wrong."""
     out = []
     for h in hist:
+        wrong = {r for e in h["events"] if e["kind"] == "evolve.resolve" and e["data"].get("as") == "wrong"
+                 for r in (e["data"].get("refs") or [])}
         for e in h["events"]:
-            if e["kind"] == "note" and e["data"].get("kind") == "deadend":
-                out.append({"task": h["id"], "seq": e["seq"], "source": "note", "text": e["data"].get("text") or ""})
+            if e["kind"] == "note" and e["data"].get("kind") == "deadend" and "#%d" % e["seq"] not in wrong:
+                out.append({"task": h["id"], "seq": e["seq"], "source": "note", "grade": "self-reported",
+                            "text": e["data"].get("text") or ""})
         for o in outcomes(h):
-            if o["dropped"] and not o["closed"]:
+            if o["dropped"] and not o["closed"] and "#%d" % o["seq"] not in wrong:
                 res = "%s %+.1f%%" % (o["verdict"], o["gain"] * 100) if o["gain"] is not None else "未验收"
                 out.append({"task": h["id"], "seq": o["seq"], "source": "plan",
+                            "grade": "paired" if o["verdict"] in DECIDED else "self-reported",
                             "text": "%s（%s）%s" % (o["title"], res, "：" + o["why"] if o["why"] else "")})
     return out
 
@@ -136,7 +140,7 @@ def recall(text: str, hist: List[Dict[str, Any]], limit: int = 3, min_score: flo
             continue  # the same note recorded twice
         seen.append(a["_tok"])
         out.append({"task": a["task"], "seq": a["seq"], "source": a["source"], "text": a["text"],
-                    "score": round(score, 2)})
+                    "grade": a["grade"], "score": round(score, 2)})
         if len(out) >= limit:
             break
     return out

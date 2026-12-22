@@ -19,10 +19,15 @@ description: Produce DrDoom stage learning reports (LEARN-R<k>.md) and knowledge
 - 被多个任务验证过的规律，整理成给 claude-skills 的修改建议，由人提交 PR。
 
 ## 任务结束时：处理经验
-1. `doom evolve distill -t <task>` 列出候选。每条都要处理：写成卡（或并入“相近的卡”）后 `doom evolve resolve <id> --card <卡名>`；不值得留就 `--reject --why`。不要为了清空列表而写卡。
+1. `doom evolve distill -t <task>` 列出候选（成功和失败都有）。每条都要处理，否则 `doom report --done` 会拒绝：
+   - 有相近的卡：把新证据并入那张卡；没有：`--draft <新卡名>` 起草，补完 TODO，再 `--card <卡名>`；
+   - 单个参数点、会过期的快照、笔误：`--reject --why`。不要为了清空列表而写卡；
+   - 事后发现当时判断错了：`--wrong --why`，否则它会继续误导后面的任务。
 2. 标着“agent 自述”的候选没有配对验收支持，卡的 `confidence` 写 `low`。
 3. 给 spec 推荐过的每张卡打分：`doom kb attest <卡> --outcome ... --note "<做了什么、测到什么>" -t <task>`。`confirm` 成立并验证；`refute` 结论不成立；`misleading` 内容没错但把这次任务带偏了；`not-applicable` 不该出现在这里。
 4. 卡被标为误导时收窄 `applies` 或改写 summary，不要在正文末尾加警告。
+5. `doom kb promote` 看有没有卡攒够 2 次独立验证；有就 `doom kb promote <卡名>` 写进 skill，再 `doom install-skills`。
+6. `knowledge/` 和 `skills/` 的改动提交到仓库，否则换一台机器经验就丢了。
 
 ## 改进 DrDoom 自己
 1. `doom evolve friction` 看反复出现的摩擦。先查日志确认是工具的问题，还是守卫拦得对（拦得对就改做法，不改工具）。

@@ -63,3 +63,6 @@ DD_INFO key=<k> value=<v>
 - [perf-ab-hygiene](https://github.com/yicyang/claude-skills/blob/fa4daa4b9c36bef23b0aae2f49250835194c70a9/plugins/perf-engineering/skills/perf-ab-hygiene/SKILL.md)
 - [serving-benchmark-sweep](https://github.com/yicyang/claude-skills/blob/fa4daa4b9c36bef23b0aae2f49250835194c70a9/plugins/perf-engineering/skills/serving-benchmark-sweep/SKILL.md)、[amd-serving-bench](https://github.com/yicyang/claude-skills/blob/fa4daa4b9c36bef23b0aae2f49250835194c70a9/plugins/rocm-inference-runbooks/skills/amd-serving-bench/SKILL.md)
 - [multi-rank-trace-capture](https://github.com/yicyang/claude-skills/blob/fa4daa4b9c36bef23b0aae2f49250835194c70a9/plugins/perf-engineering/skills/multi-rank-trace-capture/SKILL.md)
+
+## 已验证经验（由 doom kb promote 维护，不要手改）
+- ★★★ `prewarm-each-arms-jit-cache-before-measuring`：每条 lane 的 JIT 缓存是隔离的，新臂第一次跑会在测量窗口内编译，单元作废重来；冻结和验收前，先用完整 workload 把每个臂各预热一遍（适用：gfx942 · any · measurement · 用 aiter / FlyDSL / Triton 等运行时编译的 serving 或 step 级 bench，单个单元要跑好几分钟；验证 2 次；详见 knowledge/cards/prewarm-each-arms-jit-cache-before-measuring.md）

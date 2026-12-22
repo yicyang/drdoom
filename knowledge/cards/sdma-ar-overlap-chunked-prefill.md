@@ -15,6 +15,7 @@ evidence:
   - sglang_sdma 分支 qwen35-sdma-ar-overlap @ e7095ae815
   - doom 试点 A（pilot-a，M1 accepted strong；chunks=2/8 对 4 均 regressed）
 source: Qwen3.5-35B-A3B-FP8 TP2 SDMA AR overlap 评估，2026-11-27
+promoted: playbook-comm-overlap
 ---
 **场景**：TP2 prefill profile 里 all-reduce 是最大单项（约占 GPU 时间 28%，高于 MoE / GEMM），
 RCCL 已接近 xGMI 带宽上限——通信没法再变快，只能藏到计算后面。

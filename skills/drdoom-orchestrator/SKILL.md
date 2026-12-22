@@ -19,6 +19,7 @@ description: Orchestrate a long-horizon DrDoom (doom CLI) GPU inference optimiza
 | 阶段 | 命令 | 你要做的判断 |
 |---|---|---|
 | 需求确认（一次问齐） | `doom brief "<问题清单>" --ask --gate spec`；人答复后 `doom decide "<摘要>" --gate spec --quote "<原话>"` | 指标、workload、精度参考与容差（量化任务必须问）、可用 GPU、推送目标、预算。问法参考 [grilling](https://github.com/yicyang/claude-skills/blob/fa4daa4b9c36bef23b0aae2f49250835194c70a9/plugins/agent-workflow/skills/grilling/SKILL.md)：每个问题都附推荐答案 |
+| 读以前的经验 | 建任务时的输出会列出相关经验卡、相似的失败尝试和积压 | 采纳或不采纳都写进第一份 brief；标着“agent 自述”的失败先核实再相信；提示 skill 过期就先 `doom install-skills` |
 | 建任务 | `doom new <id> --repo <path>[:dep] --kind kernel\|layer\|pipeline --level <lv> --bench "<cmd>" --correctness "<cmd>"` | 多仓库时，要改的仓库设为 target，只读依赖设为 dep |
 | 环境 | `doom preflight` | verdict=block 时先解决阻断项 |
 | 冻结 | `doom freeze` | 噪声底太大（> 3%）时先改 bench（更多重复、固定 workload），再冻结 |

@@ -109,6 +109,8 @@ DEFAULTS: Dict[str, Any] = {
     "triage": {"route": "auto"},  # auto | manual
     # prior-art survey before the first milestone: community implementations to use or adapt
     "survey": {"required": True, "sources": [], "refresh_hours": 24, "limit": 8},
+    # `doom report --done` waits until every lesson of the task is settled (doom evolve distill)
+    "evolve": {"settle_lessons": True},
     "hw": {"gpu": ""},
     "workload": {},
 }

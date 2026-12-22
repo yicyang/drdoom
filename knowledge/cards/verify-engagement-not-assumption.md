@@ -11,6 +11,7 @@ confidence: medium
 confirms: 1
 last_seen: 2026-12-17
 evidence:
+  - pilot-b#24：主指标噪声超限，判定 noisy，没有结论
   - doom 试点 B（pilot-b）：engage 候选臂每个生命周期都有命中、参考臂为零
 source: doom 试点 B，Qwen3.5-35B-A3B-FP8 TP2，MI308X
 ---

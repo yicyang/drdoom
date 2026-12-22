@@ -85,7 +85,7 @@ An AI agent (Claude Code or GitHub Copilot) optimizes autonomously for hours und
   - Whether the new code path actually ran is proven by independently collected logs or ISA fingerprints.
   - The event log is hash-chained, and every verdict can be recomputed from the raw logs.
 - **No drifting off course.** The state machine, guards and liveness checks look only at evidence, never at the agent's own account. Humans step in only for requirements, plans, deviations from a promise, and rollbacks.
-- **Gets stronger with use.** Knowledge cards carry ★ trust grades, and every task confirms or refutes existing cards. Each new plan is shown what similar past predictions were worth and which similar attempts already failed. A change to DrDoom itself is judged by the version in use, on replayed past tasks, before it can be merged.
+- **Gets stronger with use.** A task cannot finish until its lessons, successes and failures alike, are settled, and the next task starts with them. Knowledge cards carry ★ trust grades, and every task confirms or refutes existing cards; cards confirmed by two tasks become part of the agents' skills. Each new plan is shown what similar past predictions were worth and which similar attempts already failed. A change to DrDoom itself is judged by the version in use, on replayed past tasks, before it can be merged.
 
 The core uses only the Python standard library (3.8 or later).
 
@@ -382,7 +382,7 @@ You can also create a task from a template: `doom new <id> --from-json templates
 |---|---|
 | cockpit | `prompt "<sentence>"`, `brief [--ask --gate K]`, `decide`, `await`, `steer`, `resume`, `status`, `next`, `serve`, `watch`, `notify`, `revive start/stop/status/check`, `install-skills`, `selftest`, `config` |
 | ledger | `new`, `set key=value --why`, `note`, `audit` |
-| recon | `preflight`, `survey [--query …] [--skip --why]`, `profile --trace …`, `analyze`, `triage`, `hw show/calibrate/isa`, `kb search/new/check/attest/retract` |
+| recon | `preflight`, `survey [--query …] [--skip --why]`, `profile --trace …`, `analyze`, `triage`, `hw show/calibrate/isa`, `kb search/new/check/attest/retract/promote` |
 | evolve | `evolve status/recall/friction/distill/resolve`, `evolve freeze-replay/replay/admit` (changes to DrDoom itself) |
 | lab | `freeze`, `lane new/set/list`, `try`, `run -- <cmd>`, `overlay apply/drop/status`, `lease status`, `extract` (kernel sub-task) |
 | judge & ship | `ms plan/bootstrap/prep/regate/review/close/push/drop/revoke`, `learn [--check]`, `report [--done]` |
@@ -456,7 +456,7 @@ Copilot's skill paths and command flags have not been tested yet. If the skills 
   - playbooks: quantization, task parallelism, parallel layout, speculative decoding;
   - warm A/B;
   - native server adapters for vLLM and ATOM (for now, give the full launch command in the spec, or use an external lifecycle);
-  - teachback and `kb promote`;
+  - teachback;
   - command groups organized by plane (see the roadmap in [ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 - Hardware table: MI308X needs one local run of `doom hw calibrate`; the MI300X and MI355X values come from the spec sheets.
 - Inside a container, amd-smi sees other containers' processes but cannot map them to this container's PIDs. Whether a GPU is busy is therefore judged by memory and utilization thresholds.

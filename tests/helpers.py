@@ -63,7 +63,7 @@ class DrDoomTestCase(unittest.TestCase):
                "metric": {"name": "latency_us", "direction": "min", "target": 1.5},
                "gates": {"spec": "notify", "plan": gates_plan,
                          "engage": {"level": "observed", "log_patterns": [r"\[toy\] impl=fast"]}},
-               "git": {"push": "auto"}, "survey": {"required": False}}
+               "git": {"push": "auto"}, "survey": {"required": False}, "evolve": {"settle_lessons": False}}
         for k, v in (extra or {}).items():
             cfg[k] = v
         path = os.path.join(self.tmp, tid + ".json")
